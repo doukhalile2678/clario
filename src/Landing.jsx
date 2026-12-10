@@ -22,7 +22,7 @@ export default function Landing({ join }) {
     return () => document.body.classList.remove('landing-body')
   }, [])
 
-  // Hero visible ou dépassé : le bouton « Lancez-vous gratuitement » de la barre n'apparaît qu'après lui
+  // Hero visible ou non : la mosaïque animée s'arrête quand on ne la voit plus
   const heroRef = useRef(null)
   const [heroVisible, setHeroVisible] = useState(true)
   useEffect(() => {
@@ -45,19 +45,8 @@ export default function Landing({ join }) {
             <a href="#etudiants">Pour les étudiants</a>
             <a href="#rejoindre">Rejoindre</a>
           </div>
-          <div className={`ld-nav-actions${heroVisible ? '' : ' with-cta'}`}>
+          <div className="ld-nav-actions">
             <Link className="ld-nav-login" to="/prof/connexion">Se connecter</Link>
-            {/* Glisse dans la barre une fois le hero dépassé (sa place est nulle avant) */}
-            <div className="ld-nav-cta-slot">
-              <Link
-                className="ld-btn ld-btn-sm ld-nav-cta"
-                to="/prof/connexion?mode=inscription"
-                aria-hidden={heroVisible}
-                tabIndex={heroVisible ? -1 : undefined}
-              >
-                Lancez-vous gratuitement
-              </Link>
-            </div>
           </div>
         </div>
       </nav>

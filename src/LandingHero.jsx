@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ClarioLogo from './ClarioLogo.jsx'
 
@@ -23,7 +23,7 @@ function ChangingWord() {
 }
 
 /** Champ e-mail en pilule : étiquette flottante, contour vert citron, bouton rond →. */
-function StartForm() {
+function StartForm({ inputRef }) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
@@ -41,6 +41,7 @@ function StartForm() {
     <form className="ld-start-form" onSubmit={submit} noValidate>
       <div className={`ld-email${error ? ' invalid' : ''}`}>
         <input
+          ref={inputRef}
           id="ld-hero-email"
           type="email"
           inputMode="email"
@@ -59,6 +60,135 @@ function StartForm() {
       {/* Hauteur réservée : le message n'insère rien dans la page */}
       <p id="ld-hero-email-msg" className="ld-email-msg" role="status" aria-live="polite">{error}</p>
     </form>
+  )
+}
+
+// ---------- Carte « Lancez-vous gratuitement » : à sa place, puis flottante en bas de l'écran ----------
+const FLOAT_AFTER = 40 // px défilés avant que la carte se détache
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const isPhone = () => window.matchMedia?.('(max-width: 640px)').matches
+
+/**
+ * Carte sombre d'inscription. Au chargement : sous la carte claire. Dès qu'on défile : barre
+ * flottante en bas de l'écran (même élément : le champ garde sa saisie et son focus).
+ * Le passage d'un état à l'autre glisse (FLIP, transform uniquement) ; l'emplacement garde
+ * sa hauteur, donc rien ne bouge dans la page. Elle s'efface près de la section « Rejoindre »
+ * et du pied de page, sauf si le visiteur est en train d'écrire.
+ */
+function StartCard() {
+  const cardRef = useRef(null)
+  const inputRef = useRef(null)
+  const first = useRef(null)
+  const [floating, setFloating] = useState(false)
+  const [nearEnd, setNearEnd] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const [phone, setPhone] = useState(isPhone)
+  const [expanded, setExpanded] = useState(false)
+  const [slotHeight, setSlotHeight] = useState(null)
+
+  // Hauteur de l'emplacement (mesurée à sa place) : la page ne bouge pas quand la carte se détache
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el || floating) return undefined
+    const ro = new ResizeObserver(() => setSlotHeight(el.offsetHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [floating])
+
+  // Détachement dès qu'on défile, retour à sa place en haut de page
+  useEffect(() => {
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const next = window.scrollY > FLOAT_AFTER
+        setFloating((cur) => {
+          if (cur !== next && cardRef.current) first.current = cardRef.current.getBoundingClientRect()
+          return next
+        })
+      })
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
+  }, [])
+
+  // Glissement entre les deux places (de l'ancienne position vers la nouvelle)
+  useLayoutEffect(() => {
+    const el = cardRef.current
+    const from = first.current
+    first.current = null
+    if (!el || !from || reducedMotion()) return
+    const to = el.getBoundingClientRect()
+    const dx = from.left - to.left
+    const dy = from.top - to.top
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
+    el.animate(
+      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+      { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' },
+    )
+  }, [floating])
+
+  // Section « Rejoindre » ou pied de page visible : la barre s'efface (pas de doublon)
+  useEffect(() => {
+    const targets = [document.getElementById('rejoindre'), document.querySelector('.ld-footer')].filter(Boolean)
+    if (!targets.length || !('IntersectionObserver' in window)) return undefined
+    const seen = new Map()
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => seen.set(e.target, e.isIntersecting))
+      setNearEnd([...seen.values()].some(Boolean))
+    }, { rootMargin: '0px 0px -15% 0px' })
+    targets.forEach((t) => io.observe(t))
+    return () => io.disconnect()
+  }, [])
+
+  // Téléphone : barre compacte en mode flottant
+  useEffect(() => {
+    const m = window.matchMedia?.('(max-width: 640px)')
+    if (!m) return undefined
+    const onChange = (e) => setPhone(e.matches)
+    m.addEventListener?.('change', onChange)
+    return () => m.removeEventListener?.('change', onChange)
+  }, [])
+  useEffect(() => { if (!floating) setExpanded(false) }, [floating])
+
+  const expand = useCallback(() => {
+    setExpanded(true)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }, [])
+
+  const compact = floating && phone && !expanded
+  // Jamais cachée pendant la saisie
+  const away = floating && nearEnd && !typing
+
+  return (
+    <div className="ld-start-slot" style={slotHeight ? { minHeight: slotHeight } : undefined}>
+      <div
+        ref={cardRef}
+        className={`ld-start-card${floating ? ' floating' : ''}${compact ? ' compact' : ''}${away ? ' away' : ''}`}
+        aria-hidden={away || undefined}
+        inert={away || undefined}
+        onFocus={() => setTyping(true)}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTyping(false) }}
+      >
+        <div className="ld-in ld-d1">
+          {compact && (
+            <button type="button" className="ld-start-compact" onClick={expand} aria-expanded={false}>
+              <span>Lancez-vous gratuitement</span>
+              <span className="ld-email-go" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </span>
+            </button>
+          )}
+          {/* Toujours présent (caché en mode compact) : la saisie n'est jamais perdue */}
+          <div className="ld-start-body" hidden={compact}>
+            <h2>Lancez-vous gratuitement</h2>
+            <p className="ld-start-sub">Pour les enseignants · sans carte bancaire</p>
+            <StartForm inputRef={inputRef} />
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -156,11 +286,7 @@ export default function LandingHero({ heroRef, visible }) {
           <h1>Sachez quand votre amphi<br /><ChangingWord /></h1>
           <p>Les étudiants signalent anonymement qu'ils sont perdus et posent leurs questions. L'IA vous dit quoi réexpliquer, en direct.</p>
         </div>
-        <div className="ld-start-card ld-in ld-d1">
-          <h2>Lancez-vous gratuitement</h2>
-          <p className="ld-start-sub">Pour les enseignants · sans carte bancaire</p>
-          <StartForm />
-        </div>
+        <StartCard />
         <a className="ld-hero-student ld-in ld-d2" href="#rejoindre">Étudiant ? Rejoindre une salle avec un code →</a>
       </div>
 
