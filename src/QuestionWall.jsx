@@ -3,6 +3,7 @@ import { EMOJIS } from './useRoomQuestions.js'
 
 const FLIP_MS = 600
 const RISE_MS = 3000
+const MAX_STAGGER = 30
 
 function scoreOf(counts) {
   let score = 0
@@ -10,7 +11,7 @@ function scoreOf(counts) {
   return score
 }
 
-export default function QuestionWall({ questions, reactions, action }) {
+export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange }) {
   const ranked = useMemo(() =>
     questions
       .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
@@ -23,6 +24,8 @@ export default function QuestionWall({ questions, reactions, action }) {
   const prevScore = useRef(new Map())
   const [rising, setRising] = useState({}) // id -> { rank, stamp }
   const timers = useRef([])
+  const rankCallback = useRef(onRankChange)
+  rankCallback.current = onRankChange
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
@@ -53,7 +56,9 @@ export default function QuestionWall({ questions, reactions, action }) {
     })
     prevRank.current = new Map(ranked.map((q, i) => [q.id, i]))
     prevScore.current = new Map(ranked.map((q) => [q.id, q.score]))
-    if (Object.keys(ups).length === 0) return
+    const list = Object.values(ups)
+    if (list.length === 0) return
+    rankCallback.current?.(list.some((u) => u.rank === 1) ? 'first' : 'rise')
     setRising((r) => ({ ...r, ...ups }))
     timers.current.push(setTimeout(() => {
       setRising((r) => {
@@ -67,7 +72,7 @@ export default function QuestionWall({ questions, reactions, action }) {
   const n = questions.length
 
   return (
-    <section className="wall">
+    <section className={`wall${scanning ? ' is-scanning' : ''}`}>
       <div className="wall-head">
         <h3 className="wall-title">{n} question{n > 1 ? 's' : ''} reçue{n > 1 ? 's' : ''}</h3>
         {action}
@@ -75,9 +80,10 @@ export default function QuestionWall({ questions, reactions, action }) {
       {n === 0 ? (
         <p className="wall-empty">Les questions des étudiants apparaîtront ici.</p>
       ) : (
-        <ol className="wall-list">
+        <ol className={`wall-list${revealing ? ' revealing' : ''}`}>
           {ranked.map((q, i) => {
             const rise = rising[q.id]
+            const tag = tags?.[q.id]
             return (
               <li
                 key={q.id}
@@ -85,7 +91,8 @@ export default function QuestionWall({ questions, reactions, action }) {
                   if (el) nodes.current.set(q.id, el)
                   else { nodes.current.delete(q.id); tops.current.delete(q.id) }
                 }}
-                className={`wall-item${i === 0 ? ' first' : ''}${rise ? ' rising' : ''}`}
+                style={{ '--i': Math.min(i, MAX_STAGGER) }}
+                className={`wall-item${i === 0 ? ' first' : ''}${rise ? ' rising' : ''}${tag?.offTopic ? ' off-topic' : ''}`}
               >
                 <div className="wall-rank">{i === 0 ? '👑' : i + 1}</div>
                 <div className="wall-body">
@@ -94,18 +101,31 @@ export default function QuestionWall({ questions, reactions, action }) {
                     {rise && <span key={rise.stamp} className="badge up">↑ Monte au rang {rise.rank}</span>}
                   </div>
                   <p className="wall-text">{q.texte}</p>
-                  <div className="chips">
-                    {EMOJIS.filter((e) => q.counts[e]?.total > 0).map((e) => (
-                      <span key={e} className="chip">
-                        {e} <span key={q.counts[e].total} className="pop">{q.counts[e].total}</span>
+                  <div className="wall-foot">
+                    <div className="chips">
+                      {EMOJIS.filter((e) => q.counts[e]?.total > 0).map((e) => (
+                        <span key={e} className="chip">
+                          {e} <span key={q.counts[e].total} className="pop">{q.counts[e].total}</span>
+                        </span>
+                      ))}
+                    </div>
+                    {tag && (
+                      <span className="theme-tag" style={{ background: tag.color.bg, color: tag.color.fg }}>
+                        ✓ {tag.label}
                       </span>
-                    ))}
+                    )}
                   </div>
                 </div>
               </li>
             )
           })}
         </ol>
+      )}
+      {scanning && (
+        <div className="scan-overlay">
+          <div className="scan-beam" />
+          <div className="scan-pill">✦ L'IA lit les {n} question{n > 1 ? 's' : ''}…</div>
+        </div>
       )}
     </section>
   )

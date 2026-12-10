@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from './supabase.js'
 import LostRing from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
 import Logo from './Logo.jsx'
+import FloatLayer, { useFloats } from './FloatLayer.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
+import { rankThemes, questionTags } from './themeUtils.js'
+import * as sound from './sound.js'
 
 const REFRESH_MS = 15000
 const QUESTIONS_POLL_MS = 3000
+const MIN_SCAN_MS = 2000
+const REVEAL_STEP_MS = 80
+const MAX_FLOATS_PER_UPDATE = 15
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export default function ProfRoom({ room, onNewRoom }) {
   const phaseKey = `clario_phase_${room.id}`
@@ -17,12 +24,33 @@ export default function ProfRoom({ room, onNewRoom }) {
   const [lost, setLost] = useState(0)
   const [live, setLive] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
-  const { questions, reactions, error: questionsError } = useRoomQuestions(room.id, QUESTIONS_POLL_MS)
+  const { questions, reactions, loaded, error: questionsError } = useRoomQuestions(room.id, QUESTIONS_POLL_MS)
   const [themes, setThemes] = useState([])
-  const [analysing, setAnalysing] = useState(false)
-  const [aiMessage, setAiMessage] = useState(null) // { type: 'error' | 'info', text }
+  const [analysing, setAnalysing] = useState(false)   // scan en cours
+  const [revealing, setRevealing] = useState(false)   // questions qui redeviennent nettes
+  const [panelReady, setPanelReady] = useState(true)
+  const [panelKey, setPanelKey] = useState(0)
+  const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text }
+  const [soundOn, setSoundOn] = useState(sound.isEnabled())
+  const { items: floats, spawn, done: floatDone } = useFloats()
+
+  const phaseRef = useRef(phase)
+  phaseRef.current = phase
+  const spawnRef = useRef(spawn)
+  spawnRef.current = spawn
+  const timers = useRef([])
+  const prevReactions = useRef(null)
 
   const joinUrl = `${window.location.origin}/?code=${room.code}`
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+
+  // Le navigateur n'autorise le son qu'après un geste : premier clic n'importe où
+  useEffect(() => {
+    const onFirstClick = () => sound.unlock()
+    document.addEventListener('pointerdown', onFirstClick, { once: true })
+    return () => document.removeEventListener('pointerdown', onFirstClick)
+  }, [])
 
   const loadMembers = useCallback(async () => {
     const { count, error } = await supabase
@@ -48,10 +76,13 @@ export default function ProfRoom({ room, onNewRoom }) {
       .channel(`prof-room-${room.id}`)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'room_members', filter: `room_id=eq.${room.id}` },
-        loadMembers)
+        () => loadMembers())
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'signals', filter: `room_id=eq.${room.id}` },
-        loadLost)
+        () => {
+          loadLost()
+          if (phaseRef.current === 'cours') spawnRef.current(['😵'])
+        })
       .subscribe((status) => setLive(status === 'SUBSCRIBED'))
 
     const timer = setInterval(() => { loadMembers(); loadLost() }, REFRESH_MS)
@@ -60,6 +91,22 @@ export default function ProfRoom({ room, onNewRoom }) {
       supabase.removeChannel(channel)
     }
   }, [room.id, loadMembers, loadLost])
+
+  // Nouvelles réactions = compteurs qui augmentent entre deux lectures
+  useEffect(() => {
+    if (!loaded) return
+    const prev = prevReactions.current
+    prevReactions.current = reactions
+    if (!prev || phaseRef.current !== 'cours') return
+    const fresh = []
+    for (const [qid, counts] of Object.entries(reactions)) {
+      for (const [emoji, v] of Object.entries(counts)) {
+        const diff = v.total - (prev[qid]?.[emoji]?.total ?? 0)
+        for (let i = 0; i < diff && fresh.length < MAX_FLOATS_PER_UPDATE; i++) fresh.push(emoji)
+      }
+    }
+    if (fresh.length) spawn(fresh, (emoji) => sound.play(emoji))
+  }, [reactions, loaded, spawn])
 
   const loadThemes = useCallback(async () => {
     const { data, error } = await supabase
@@ -82,29 +129,74 @@ export default function ProfRoom({ room, onNewRoom }) {
     return () => { supabase.removeChannel(channel) }
   }, [room.id, loadThemes])
 
+  const rankedThemes = useMemo(() => rankThemes(themes, reactions), [themes, reactions])
+  const tags = useMemo(() => (analysing ? {} : questionTags(rankedThemes)), [analysing, rankedThemes])
+
   async function analyse() {
-    setAnalysing(true)
+    if (analysing || revealing) return
+    sound.unlock()
     setAiMessage(null)
+    setPanelReady(false)
+    setAnalysing(true)
+    const stopScanSound = sound.startScan()
+    const startedAt = performance.now()
+
     const { data, error } = await supabase.functions.invoke('analyze-questions', {
       body: { room_id: room.id },
     })
-    setAnalysing(false)
+    await wait(Math.max(0, MIN_SCAN_MS - (performance.now() - startedAt)))
+
+    let errorText = null
     if (error) {
-      let text = error.message
+      errorText = error.message
       try {
         const payload = await error.context?.json()
-        if (payload?.error) text = payload.error
+        if (payload?.error) errorText = payload.error
       } catch { /* réponse non JSON */ }
-      setAiMessage({ type: 'error', text: `Analyse impossible : ${text}` })
+    } else {
+      await loadThemes()
+    }
+    stopScanSound()
+    setAnalysing(false)
+
+    if (errorText) {
+      setPanelReady(true)
+      setAiMessage({ type: 'error', text: `Analyse impossible : ${errorText}` })
       return
     }
-    if (data?.message) setAiMessage({ type: 'info', text: data.message })
-    loadThemes()
+    if (data?.message) {
+      setPanelReady(true)
+      setAiMessage({ type: 'info', text: data.message })
+      return
+    }
+
+    // Les questions redeviennent nettes une par une, puis le bloc Thèmes arrive
+    setRevealing(true)
+    sound.play('tada')
+    const revealMs = Math.min(questions.length, 30) * REVEAL_STEP_MS + 700
+    timers.current.push(setTimeout(() => {
+      setRevealing(false)
+      setPanelKey((k) => k + 1)
+      setPanelReady(true)
+    }, revealMs))
   }
 
   function startCourse() {
+    sound.unlock()
     localStorage.setItem(phaseKey, 'cours')
     setPhase('cours')
+  }
+
+  function toggleSound() {
+    const next = !soundOn
+    sound.setEnabled(next)
+    setSoundOn(next)
+    if (next) sound.play('👍')
+  }
+
+  function testSound() {
+    sound.unlock()
+    sound.play('test', { force: true })
   }
 
   function toggleFullscreen() {
@@ -125,7 +217,10 @@ export default function ProfRoom({ room, onNewRoom }) {
         <header className="welcome-top">
           <Logo size="md" />
           <h2 className="screen-title">{room.titre}</h2>
-          <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
+          <div className="bar-actions">
+            <button className="secondary small" onClick={testSound}>Tester le son</button>
+            <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
+          </div>
         </header>
         <div className="welcome-body">
           <div className="qr welcome-qr">
@@ -157,6 +252,15 @@ export default function ProfRoom({ room, onNewRoom }) {
         </div>
         <span className={`live ${live ? 'on' : ''}`}><i /> {live ? 'En direct' : 'Connexion…'}</span>
         <div className="bar-actions">
+          <button
+            className="secondary small sound-toggle"
+            onClick={toggleSound}
+            title={soundOn ? 'Couper le son' : 'Activer le son'}
+            aria-label={soundOn ? 'Couper le son' : 'Activer le son'}
+          >
+            {soundOn ? '🔊' : '🔇'}
+          </button>
+          <button className="secondary small" onClick={testSound}>Tester le son</button>
           <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
           <button className="secondary small" onClick={newRoom}>Nouvelle salle</button>
         </div>
@@ -170,23 +274,34 @@ export default function ProfRoom({ room, onNewRoom }) {
         </div>
       )}
 
-      <main className={`course-main${themes.length ? ' with-themes' : ''}`}>
+      <main className={`course-main${themes.length > 0 && panelReady ? ' with-themes' : ''}`}>
         <aside className="course-ring">
           <LostRing lost={lost} total={members} />
         </aside>
         <QuestionWall
           questions={questions}
           reactions={reactions}
+          scanning={analysing}
+          revealing={revealing}
+          tags={tags}
+          onRankChange={(kind) => sound.play(kind)}
           action={
-            <button className="ai-button" onClick={analyse} disabled={analysing}>
+            <button className="ai-button" onClick={analyse} disabled={analysing || revealing}>
               {analysing ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}
             </button>
           }
         />
-        {themes.length > 0 && (
-          <ThemesPanel themes={themes} reactions={reactions} analysing={analysing} onAnalyse={analyse} />
+        {themes.length > 0 && panelReady && (
+          <ThemesPanel
+            key={panelKey}
+            ranked={rankedThemes}
+            analysing={analysing || revealing}
+            onAnalyse={analyse}
+          />
         )}
       </main>
+
+      <FloatLayer items={floats} onDone={floatDone} />
 
       {qrOpen && (
         <div className="qr-overlay" onClick={() => setQrOpen(false)}>

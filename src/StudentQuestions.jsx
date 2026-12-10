@@ -42,6 +42,7 @@ export default function StudentQuestions({ roomId }) {
   // Uniquement via set_reaction ; affichage optimiste annulé en cas de refus
   async function react(questionId, emoji) {
     setOpenId(null)
+    navigator.vibrate?.(12) // petite vibration, pas de son côté étudiant
     const before = reactions[questionId] ?? {}
     const next = {}
     for (const [k, v] of Object.entries(before)) next[k] = { ...v }

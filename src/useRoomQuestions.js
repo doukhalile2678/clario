@@ -22,6 +22,7 @@ export default function useRoomQuestions(roomId, pollMs) {
   const [questions, setQuestions] = useState([])
   const [reactions, setReactions] = useState({})
   const [error, setError] = useState('')
+  const [loaded, setLoaded] = useState(false) // première lecture réussie
   const running = useRef(false)
   const queued = useRef(false)
   const pending = useRef(0) // réactions en cours d'envoi : ne pas écraser l'affichage optimiste
@@ -43,6 +44,7 @@ export default function useRoomQuestions(roomId, pollMs) {
       setQuestions(q.data ?? [])
       if (pending.current === 0) setReactions(toReactionMap(r.data))
       setError('')
+      setLoaded(true)
     } catch (err) {
       setError(`Impossible de lire les questions : ${err?.message || 'problème de connexion'}`)
     } finally {
@@ -69,5 +71,5 @@ export default function useRoomQuestions(roomId, pollMs) {
     }
   }, [roomId, pollMs, reload])
 
-  return { questions, reactions, setReactions, error, reload, pending }
+  return { questions, reactions, setReactions, loaded, error, reload, pending }
 }

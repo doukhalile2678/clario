@@ -541,3 +541,129 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
     scroll-behavior: auto !important;
   }
 }
+
+/* =====================================================================
+   Réactions flottantes (comme un live) — uniquement transform et opacity
+   ===================================================================== */
+.float-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+.float-item {
+  position: absolute;
+  right: calc(2.5vw + var(--x));
+  bottom: 2vh;
+  line-height: 1;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: float-up var(--dur) cubic-bezier(.25, .6, .35, 1) forwards;
+}
+.float-wobble {
+  display: inline-block;
+  will-change: transform;
+  animation: float-wobble var(--wobble) ease-in-out infinite alternate;
+}
+@keyframes float-up {
+  0%   { transform: translateY(0) scale(.5); opacity: 0; }
+  10%  { transform: translateY(-6vh) scale(1); opacity: 1; }
+  70%  { opacity: .95; }
+  100% { transform: translateY(-90vh) scale(1.05); opacity: 0; }
+}
+@keyframes float-wobble {
+  from { transform: translateX(calc(var(--drift) * -1)) rotate(-8deg); }
+  to   { transform: translateX(var(--drift)) rotate(8deg); }
+}
+
+.sound-toggle { min-width: 44px; padding-left: 10px; padding-right: 10px; }
+
+/* =====================================================================
+   Analyse IA : flou, scanner, révélation, étiquettes de thème
+   ===================================================================== */
+.wall { position: relative; overflow: hidden; }
+.wall-item { transition: filter .35s ease, opacity .35s ease; }
+.wall.is-scanning .wall-item { filter: blur(5px); opacity: .7; }
+
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.scan-beam {
+  position: absolute;
+  inset: 0;
+  animation: scan-sweep 1.8s ease-in-out infinite alternate;
+}
+.scan-beam::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 6px;
+  background: #C6F432;
+  border-top: 1px solid #65A30D;
+  border-bottom: 1px solid #65A30D;
+}
+@keyframes scan-sweep {
+  from { transform: translateY(0); }
+  to   { transform: translateY(calc(100% - 6px)); }
+}
+.scan-pill {
+  position: relative;
+  padding: 14px 26px;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 6px 24px rgba(12, 14, 18, .10);
+  font-size: clamp(1rem, 2.6vh, 1.5rem);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.wall-list.revealing .wall-item {
+  animation: unblur .5s ease both;
+  animation-delay: calc(var(--i) * 80ms);
+}
+@keyframes unblur {
+  from { filter: blur(5px); opacity: .7; }
+  to   { filter: var(--rest-filter, blur(0)); opacity: var(--rest-opacity, 1); }
+}
+.wall-item.off-topic { --rest-filter: grayscale(1); --rest-opacity: .5; filter: grayscale(1); opacity: .5; }
+
+.wall-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.theme-tag {
+  flex: none;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: .85rem;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wall-list.revealing .theme-tag {
+  animation: tag-in .4s cubic-bezier(.3, 1.4, .6, 1) both;
+  animation-delay: calc(var(--i) * 80ms + 150ms);
+}
+@keyframes tag-in {
+  from { opacity: 0; transform: scale(.6); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.theme-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: .3em;
+  border-radius: 999px;
+}
+.theme-top strong { flex: 1; min-width: 0; }
+.theme-card { animation-delay: calc(var(--i) * 70ms); animation-fill-mode: both; }
