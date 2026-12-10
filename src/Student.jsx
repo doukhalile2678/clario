@@ -83,7 +83,9 @@ export default function Student() {
     </>
   )
 
-  if (!fromQr) return <Landing>{joinForm}</Landing>
+  if (!fromQr) {
+    return <Landing join={{ code, setCode, busy, error, submit: () => join(code) }} />
+  }
 
   return (
     <main className="page">

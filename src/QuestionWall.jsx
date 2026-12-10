@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EMOJIS } from './useRoomQuestions.js'
+import { MAX_REVEAL_STAGGER } from './analysisTiming.js'
 
 const FLIP_MS = 600
 const RISE_MS = 3000
-const MAX_STAGGER = 30
 
 function scoreOf(counts) {
   let score = 0
@@ -91,7 +91,7 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
                   if (el) nodes.current.set(q.id, el)
                   else { nodes.current.delete(q.id); tops.current.delete(q.id) }
                 }}
-                style={{ '--i': Math.min(i, MAX_STAGGER) }}
+                style={{ '--i': Math.min(i, MAX_REVEAL_STAGGER) }}
                 className={`wall-item${i === 0 ? ' first' : ''}${rise ? ' rising' : ''}${tag?.offTopic ? ' off-topic' : ''}`}
               >
                 <div className="wall-rank">{i === 0 ? '👑' : i + 1}</div>

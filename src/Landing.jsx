@@ -1,152 +1,160 @@
 import { useEffect, useState } from 'react'
-import Logo, { SLOGAN } from './Logo.jsx'
-import LostRing from './LostRing.jsx'
+import { RingDemo, WallDemo, AnalysisDemo } from './LandingDemos.jsx'
 
-// Données factices pour l'aperçu animé (aucune base de données)
-const QUESTIONS = [
-  { id: 'a', texte: 'Pourquoi faut-il un cas de base dans une fonction récursive ?', before: { '👍': 6, '🤯': 2 }, after: { '👍': 7, '🤯': 2 } },
-  { id: 'b', texte: 'C’est quoi la différence entre récursif et itératif ?', before: { '👍': 4, '💡': 1 }, after: { '👍': 4, '💡': 2 } },
-  { id: 'c', texte: 'Que se passe-t-il dans la pile d’appels ?', before: { '🔥': 2 }, after: { '🔥': 3 } },
-  { id: 'd', texte: 'Je ne comprends pas comment factorielle(3) se déroule étape par étape', before: { '👍': 1 }, after: { '👍': 5, '🤯': 6, '🔥': 2 } },
-]
-const EMOJIS = ['👍', '🤯', '🔥', '💡']
-const FLOATERS = ['🤯', '👍', '🔥', '🤯', '💡', '👍', '🤯']
+const WORDS = ['décroche.', 'doute.', 'a une question.', 'a tout compris.']
 
-const STEPS = [
-  { id: '1', title: 'Le prof ouvre une salle', text: 'Un clic, et il projette le QR code. Aucune préparation.' },
-  { id: '2', title: 'Les étudiants s’expriment', text: 'Ils signalent « Je suis perdu », posent leurs questions et réagissent, de façon anonyme.' },
-  { id: '3', title: 'L’IA fait le tri', text: 'Elle regroupe les questions par thème et indique les priorités à réexpliquer.' },
-]
-const WHY = [
-  { title: 'Un signal continu', text: 'Le prof voit en direct la part de la salle qui décroche, pas seulement à la fin.' },
-  { title: 'Zéro préparation', text: 'Pas de quiz à écrire : on crée la salle et on projette le QR code.' },
-  { title: '100 % anonyme', text: 'Personne ne voit qui a posé quelle question, pas même le prof.' },
-  { title: 'Pensé pour les grands amphis', text: '200 étudiants, des dizaines de questions : l’IA les résume en quelques thèmes.' },
-]
-const SUPABASE = [
-  { title: 'Auth anonyme', text: 'Les étudiants rejoignent sans compte ; le prof se connecte par email.' },
-  { title: 'Realtime', text: 'Signaux, questions et réactions arrivent en direct sur l’écran projeté.' },
-  { title: 'Row Level Security', text: 'Chaque salle est cloisonnée, et l’auteur d’une question reste illisible.' },
-  { title: 'Edge Function + IA', text: 'Une fonction appelle Groq pour regrouper les questions par thème.' },
-  { title: 'Postgres', text: 'Vues, fonctions et droits par colonne font le gros du travail.' },
-]
-
-function Preview() {
-  const [step, setStep] = useState(0)
+function ChangingWord() {
+  const [index, setIndex] = useState(0)
+  const [hidden, setHidden] = useState(false)
   useEffect(() => {
-    const t = setInterval(() => setStep((s) => (s + 1) % 2), 3500)
-    return () => clearInterval(t)
+    let swap
+    const timer = setInterval(() => {
+      setHidden(true)
+      swap = setTimeout(() => {
+        setIndex((i) => (i + 1) % WORDS.length)
+        setHidden(false)
+      }, 400)
+    }, 2600)
+    return () => { clearInterval(timer); clearTimeout(swap) }
   }, [])
+  return <span className={`ld-word${hidden ? ' hidden' : ''}`}>{WORDS[index]}</span>
+}
 
-  const score = (c) => Object.entries(c).reduce((n, [e, v]) => n + v * (e === '🤯' ? 2 : 1), 0)
-  const list = QUESTIONS
-    .map((q) => ({ ...q, counts: step ? q.after : q.before }))
-    .sort((a, b) => score(b.counts) - score(a.counts))
-  const pct = step ? 58 : 12
-
+function Points({ items }) {
   return (
-    <div className="preview" aria-label="Aperçu de l'écran du prof">
-      <div className="preview-bar">
-        <Logo size="sm" />
-        <span className="preview-live"><i /> En direct</span>
-      </div>
-      <div className="preview-body">
-        <div className="preview-ring">
-          <LostRing lost={Math.round(pct * 2)} total={200} />
-        </div>
-        <ol className="preview-wall">
-          {list.map((q, i) => {
-            const rising = step === 1 && q.id === 'd'
-            return (
-              <li key={`${q.id}-${step}`} className={`pv-item${i === 0 ? ' first' : ''}${rising ? ' rising' : ''}`}>
-                <span className="pv-rank">{i === 0 ? '👑' : i + 1}</span>
-                <div className="pv-main">
-                  {rising && <span className="pv-badge up">↑ Monte au rang 1</span>}
-                  {!rising && i === 0 && <span className="pv-badge prio">Priorité</span>}
-                  <p>{q.texte}</p>
-                  <div className="pv-chips">
-                    {EMOJIS.filter((e) => q.counts[e]).map((e) => (
-                      <span key={e} className="pv-chip">{e} {q.counts[e]}</span>
-                    ))}
-                  </div>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-      <div className="preview-floats" aria-hidden="true">
-        {FLOATERS.map((e, i) => (
-          <span key={i} style={{ '--d': `${i * 0.55}s`, '--x': `${(i * 23) % 70}px` }}>{e}</span>
-        ))}
-      </div>
+    <div className="ld-points">
+      {items.map((t) => <span key={t}><span className="ld-arrow">→ </span>{t}</span>)}
     </div>
   )
 }
 
-export default function Landing({ children }) {
-  function scrollToJoin() {
-    document.getElementById('rejoindre')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    setTimeout(() => document.querySelector('#rejoindre input')?.focus({ preventScroll: true }), 500)
-  }
+/**
+ * Landing page sombre (docs/landing-reference.html).
+ * `join` = le parcours étudiant existant : { code, setCode, busy, error, submit }
+ */
+export default function Landing({ join }) {
+  useEffect(() => {
+    document.body.classList.add('landing-body')
+    return () => document.body.classList.remove('landing-body')
+  }, [])
 
   return (
-    <div className="landing">
-      <section className="lp-hero">
-        <Logo size="lg" />
-        <h1>Dans un amphi de 200, personne n'ose dire qu'il est perdu.</h1>
-        <p className="lp-slogan">{SLOGAN}</p>
-        <div className="lp-cta">
-          <button onClick={scrollToJoin} className="lp-primary">Rejoindre une salle</button>
-          <a className="lp-secondary" href="/prof">Essayer la démo prof</a>
+    <div className="ld">
+      <nav className="ld-nav">
+        <div className="ld-wrap ld-nav-inner">
+          <a href="#haut" className="ld-logo">Clario <span className="ld-ai">AI</span></a>
+          <div className="ld-links">
+            <a href="#prof">Pour les profs</a>
+            <a href="#etudiants">Pour les étudiants</a>
+            <a href="#rejoindre">Rejoindre</a>
+          </div>
+          <a className="ld-btn ld-btn-sm" href="/prof">Essayer la démo</a>
+        </div>
+      </nav>
+
+      <header id="haut" className="ld-hero">
+        <div className="ld-wrap ld-hero-inner">
+          <h1 className="ld-in">Sachez quand votre amphi<br /><ChangingWord /></h1>
+          <p className="ld-in ld-d1 ld-lead">
+            Les étudiants signalent anonymement qu'ils sont perdus et posent leurs questions. L'IA vous dit quoi réexpliquer, en direct.
+          </p>
+          <div className="ld-in ld-d2 ld-cta">
+            <a className="ld-btn" href="/prof">Essayer la démo prof</a>
+            <a className="ld-btn2" href="#rejoindre">Rejoindre une salle</a>
+          </div>
+        </div>
+      </header>
+
+      <section id="prof" className="ld-section">
+        <div className="ld-wrap">
+          <h2 className="ld-rev ld-h2">Tout ce que l'estrade<br />vous cache.</h2>
+
+          <div className="ld-rev ld-row">
+            <RingDemo />
+            <div className="ld-text">
+              <h3>Une jauge qui ne ment pas</h3>
+              <p>Un bouton « Je suis perdu » sur chaque téléphone. Vous voyez le décrochage au moment où il arrive.</p>
+              <Points items={['Mise à jour en temps réel', 'Vert, orange, rouge : lisible de loin', 'Un signal expire après 2 minutes']} />
+            </div>
+          </div>
+
+          <div className="ld-rev ld-row reverse">
+            <div className="ld-text">
+              <h3>Les questions qui comptent remontent</h3>
+              <p>Questions anonymes, réactions emoji : la plus partagée passe en tête, sous vos yeux.</p>
+              <Points items={['Personne ne sait qui a demandé quoi', '🤯 compte double dans le classement', 'Réactions qui flottent à l’écran']} />
+            </div>
+            <WallDemo />
+          </div>
+
+          <div className="ld-rev ld-row">
+            <AnalysisDemo />
+            <div className="ld-text">
+              <h3>L'IA fait le tri pour vous</h3>
+              <p>Un clic sur « Analyser » : les questions sont regroupées par thème et classées par priorité.</p>
+              <Points items={['Jusqu’à 8 thèmes, résumés en une phrase', 'Les hors-sujet mis de côté', 'Relancez l’analyse quand vous voulez']} />
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="lp-section">
-        <Preview />
-      </section>
+      <div className="ld-stats">
+        <div className="ld-wrap ld-stats-grid">
+          <div><strong>0</strong><span>compte à créer pour les étudiants</span></div>
+          <div><strong>30 s</strong><span>pour ouvrir une salle</span></div>
+          <div><strong>100 %</strong><span>anonyme</span></div>
+          <div><strong>1 clic</strong><span>pour l'analyse IA</span></div>
+        </div>
+      </div>
 
-      <section className="lp-section">
-        <h2>Comment ça marche</h2>
-        <div className="lp-grid three">
-          {STEPS.map((s) => (
-            <article key={s.id} className="lp-card">
-              <span className="lp-num">{s.id}</span>
-              <h3>{s.title}</h3>
-              <p>{s.text}</p>
-            </article>
-          ))}
+      <section id="etudiants" className="ld-section">
+        <div className="ld-rev ld-wrap">
+          <h2 className="ld-h2">Et pour les étudiants ?</h2>
+          <p className="ld-sub">Être entendu sans lever la main, et repartir avec ce qu'il faut réviser.</p>
+          <div className="ld-cards">
+            <div className="ld-lift"><div className="ld-card-title">✓ Question traitée</div><p>Une notification quand le prof répond à ta question.</p></div>
+            <div className="ld-lift"><div className="ld-card-title">✦ Résumé IA</div><p>Après le cours, ce que la classe n'a pas compris, expliqué simplement.</p></div>
+            <div className="ld-lift"><div className="ld-card-title">⟲ Mes questions</div><p>L'historique de tes questions et des réponses, sur ton téléphone.</p></div>
+          </div>
         </div>
       </section>
 
-      <section className="lp-section">
-        <h2>Pourquoi c'est différent</h2>
-        <div className="lp-grid two">
-          {WHY.map((w) => (
-            <article key={w.title} className="lp-card">
-              <h3>{w.title}</h3>
-              <p>{w.text}</p>
-            </article>
-          ))}
+      <section id="rejoindre" className="ld-section ld-center">
+        <div className="ld-rev ld-wrap">
+          <h2 className="ld-h2">Rejoins ton cours en 3 étapes.</h2>
+          <p className="ld-sub ld-sub-center">Pas d'appli à installer, pas de compte.</p>
+          <div className="ld-steps">
+            <div><span className="ld-step-num">01</span><h4>Scanne le QR code</h4><p>Ou tape le code affiché au tableau.</p></div>
+            <div><span className="ld-step-num">02</span><h4>Signale et questionne</h4><p>« Je suis perdu », une question, un emoji.</p></div>
+            <div><span className="ld-step-num">03</span><h4>Suis la réponse</h4><p>Le prof réexplique, tu reçois le résumé.</p></div>
+          </div>
+          <form className="ld-form" onSubmit={(e) => { e.preventDefault(); join.submit() }}>
+            <label className="ld-field">
+              <span className="ld-sr">Code de la salle</span>
+              <input
+                type="text"
+                maxLength={6}
+                autoComplete="off"
+                placeholder="Code de la salle (ex. K7MXP4)"
+                value={join.code}
+                onChange={(e) => join.setCode(e.target.value.toUpperCase())}
+              />
+            </label>
+            <button className="ld-btn" type="submit" disabled={join.busy || join.code.trim().length !== 6}>
+              {join.busy ? 'Connexion…' : 'Rejoindre'}
+            </button>
+          </form>
+          {join.error && <p className="ld-error" role="alert">{join.error}</p>}
+          <p className="ld-teacher">Vous êtes enseignant·e ? <a href="/prof">Essayer la démo prof →</a></p>
         </div>
       </section>
 
-      <section className="lp-section">
-        <h2>Propulsé par Supabase</h2>
-        <div className="lp-grid three">
-          {SUPABASE.map((f) => (
-            <article key={f.title} className="lp-card small">
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
-            </article>
-          ))}
+      <footer className="ld-footer">
+        <div className="ld-wrap ld-footer-inner">
+          <span className="ld-footer-logo">Clario <span>AI</span></span>
+          <span>L'assistant IA qui dit au prof ce que la salle n'a pas compris.</span>
         </div>
-      </section>
-
-      <section className="lp-section lp-join" id="rejoindre">
-        <h2>Rejoindre une salle</h2>
-        {children}
-      </section>
+      </footer>
     </div>
   )
 }

@@ -4,6 +4,18 @@ const MAX_ON_SCREEN = 40
 
 let nextId = 0
 
+/** Emojis des réactions apparues entre deux lectures (compteurs qui augmentent). */
+export function newReactionEmojis(prev, next, max = 15) {
+  const fresh = []
+  for (const [qid, counts] of Object.entries(next)) {
+    for (const [emoji, v] of Object.entries(counts)) {
+      const diff = v.total - (prev[qid]?.[emoji]?.total ?? 0)
+      for (let i = 0; i < diff && fresh.length < max; i++) fresh.push(emoji)
+    }
+  }
+  return fresh
+}
+
 /**
  * Emojis qui montent comme dans un live. spawn(['👍','🔥'], onEach)
  * étale les arrivées groupées sur 1 à 2 s et limite à 40 emojis à l'écran.
@@ -44,9 +56,10 @@ export function useFloats() {
   return { items, spawn, done }
 }
 
-export default function FloatLayer({ items, onDone }) {
+// contained : la couche reste dans son conteneur (aperçu de la landing) au lieu de couvrir l'écran
+export default function FloatLayer({ items, onDone, contained = false }) {
   return (
-    <div className="float-layer" aria-hidden="true">
+    <div className={`float-layer${contained ? ' contained' : ''}`} aria-hidden="true">
       {items.map((it) => (
         <span
           key={it.id}

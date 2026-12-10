@@ -5,15 +5,14 @@ import LostRing from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
 import Logo from './Logo.jsx'
-import FloatLayer, { useFloats } from './FloatLayer.jsx'
+import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import { rankThemes, questionTags } from './themeUtils.js'
 import * as sound from './sound.js'
+import { MIN_SCAN_MS, revealDuration } from './analysisTiming.js'
 
 const REFRESH_MS = 15000
 const QUESTIONS_POLL_MS = 3000
-const MIN_SCAN_MS = 2000
-const REVEAL_STEP_MS = 80
 const MAX_FLOATS_PER_UPDATE = 15
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -98,13 +97,7 @@ export default function ProfRoom({ room, onNewRoom }) {
     const prev = prevReactions.current
     prevReactions.current = reactions
     if (!prev || phaseRef.current !== 'cours') return
-    const fresh = []
-    for (const [qid, counts] of Object.entries(reactions)) {
-      for (const [emoji, v] of Object.entries(counts)) {
-        const diff = v.total - (prev[qid]?.[emoji]?.total ?? 0)
-        for (let i = 0; i < diff && fresh.length < MAX_FLOATS_PER_UPDATE; i++) fresh.push(emoji)
-      }
-    }
+    const fresh = newReactionEmojis(prev, reactions, MAX_FLOATS_PER_UPDATE)
     if (fresh.length) spawn(fresh, (emoji) => sound.play(emoji))
   }, [reactions, loaded, spawn])
 
@@ -173,7 +166,7 @@ export default function ProfRoom({ room, onNewRoom }) {
     // Les questions redeviennent nettes une par une, puis le bloc Thèmes arrive
     setRevealing(true)
     sound.play('tada')
-    const revealMs = Math.min(questions.length, 30) * REVEAL_STEP_MS + 700
+    const revealMs = revealDuration(questions.length)
     timers.current.push(setTimeout(() => {
       setRevealing(false)
       setPanelKey((k) => k + 1)
