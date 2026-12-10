@@ -425,7 +425,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           scanning={analysing}
           revealing={revealing}
           tags={tags}
-          onRankChange={(kind) => sound.play(kind)}
+          onRankChange={(kind, step) => sound.play(kind, { step })}
           onToggleAnswered={toggleAnswered}
           onHide={hideQuestion}
           action={

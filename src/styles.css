@@ -2030,3 +2030,61 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
   .react-opt.hover .react-glyph, .react-opt:hover .react-glyph { transform: none; }
   .react-opt.hover { background: var(--chip); }
 }
+
+/* =====================================================================
+   Étudiant : aucun décalage de mise en page
+   ===================================================================== */
+html:has(body.student-app), body.student-app { overscroll-behavior: none; }
+.lost-button { touch-action: manipulation; will-change: transform; }
+/* Message sous « Je suis perdu » : hauteur réservée à l'avance (2 lignes) */
+.lost-status {
+  width: 100%;
+  height: 2.9em;
+  margin: -8px 0 0;
+  overflow: hidden;
+  text-align: center;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.lost-status.is-error { color: var(--error-text); font-weight: 600; }
+body.student-dark .lost-status.is-error { color: #FF8A7A; }
+/* Une seule ligne de puces : réagir ne change pas la hauteur de la bulle */
+.q-item .chips { flex-wrap: nowrap; min-width: 0; }
+/* Messages (question envoyée / refusée, erreurs) : toasts en position fixe */
+.st-toasts {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 55;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.st-toast {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 4px solid #FF5A47;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .2);
+  text-align: center;
+  font-weight: 600;
+  animation: st-toast-in .25s ease both;
+}
+.st-toast.is-error { background: var(--error-bg); color: var(--error-text); border-color: var(--error-bg); }
+@keyframes st-toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .st-toast { animation: none; } }
+
+/* Mur : la question qui grimpe reste soulevée pendant toute la montée */
+.wall-item { transition: filter .35s ease, opacity .35s ease, transform .3s ease; }
+.wall-item[data-move="up"] { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) { .wall-item[data-move="up"] { transform: none; } }

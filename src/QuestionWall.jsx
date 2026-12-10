@@ -2,8 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EMOJIS } from './useRoomQuestions.js'
 import { MAX_REVEAL_STAGGER } from './analysisTiming.js'
 
-const MOVE_MS = 800          // déplacement lors d'un dépassement
-const MOVE_EASE = 'cubic-bezier(.34, 1.32, .5, 1)' // léger rebond
+const STEP_MS = 250          // un échange entre voisins
+const MAX_CLIMB_MS = 2500    // une montée complète dure au plus 2,5 s
+const BASE_MS = 450          // déplacements simples (nouvelle question, question traitée…)
+const STEP_EASE = 'cubic-bezier(.3, 1.15, .5, 1)' // léger rebond à chaque marche
+const LIFT = 1.04            // la question qui grimpe reste soulevée
 const DOWN_MS = 1500         // « ↓ » sur la question dépassée
 const RISE_MS = 3000         // badge « ↑ Dépasse X questions »
 const BURST_MS = 900         // couronne + particules quand une question passe première
@@ -13,11 +16,36 @@ const PARTICLES = Array.from({ length: 12 }, (_, i) => ({
 }))
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i])
 
 function scoreOf(counts) {
   let score = 0
   for (const [emoji, v] of Object.entries(counts ?? {})) score += v.total * (emoji === '🤯' ? 2 : 1)
   return score
+}
+
+/**
+ * De l'ordre affiché vers l'ordre réel : les questions retirées disparaissent, les nouvelles
+ * sont placées directement (base) ; puis la suite d'échanges entre voisins (tri par insertion)
+ * qui fait monter chaque question marche par marche jusqu'à son rang.
+ */
+function planClimb(display, target) {
+  const keep = new Set(target)
+  const base = display.filter((id) => keep.has(id))
+  for (const id of target) {
+    if (!base.includes(id)) base.splice(Math.min(target.indexOf(id), base.length), 0, id)
+  }
+  const work = [...base]
+  const steps = []
+  for (let i = 0; i < target.length; i++) {
+    let j = work.indexOf(target[i])
+    while (j > i) {
+      ;[work[j - 1], work[j]] = [work[j], work[j - 1]]
+      steps.push({ order: [...work], climber: work[j - 1], passed: work[j] })
+      j--
+    }
+  }
+  return { base, steps }
 }
 
 export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide }) {
@@ -28,15 +56,19 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
       .sort((a, b) => (a.answered_at ? 1 : 0) - (b.answered_at ? 1 : 0)
         || b.score - a.score || new Date(a.created_at) - new Date(b.created_at)),
   [questions, reactions])
+  const byId = useMemo(() => new Map(ranked.map((q) => [q.id, q])), [ranked])
+
+  // Ordre AFFICHÉ, distinct de l'ordre réel : il le rejoint marche par marche
+  const [order, setOrder] = useState(() => ranked.map((q) => q.id))
+  const [settled, setSettled] = useState(0) // fin d'une montée : relance la comparaison
+  const climbing = useRef(false)
+  const shownScore = useRef(new Map(ranked.map((q) => [q.id, q.score])))
+  const stepInfo = useRef(null) // { climber, passed, lifted, firstStep, dur } pendant un échange
 
   const nodes = useRef(new Map())
   const tops = useRef(new Map())
-  const prevRank = useRef(new Map())
-  const prevScore = useRef(new Map())
-  const [rising, setRising] = useState({}) // id -> { rank, passed, stamp }
+  const [rising, setRising] = useState({}) // id -> { passed, stamp }
   const [burst, setBurst] = useState(null) // { id, stamp } : question qui vient de passer première
-  const layoutIdx = useRef(new Map())
-  const layoutScore = useRef(new Map())
   const moveTimers = useRef(new Map())
   const timers = useRef([])
   const rankCallback = useRef(onRankChange)
@@ -47,99 +79,125 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
     moveTimers.current.forEach(clearTimeout)
   }, [])
 
-  // Marque une carte pendant un temps donné (data-move="up" | "down"), sans re-rendu React
-  function markMove(id, el, move, ms) {
+  // Marque une carte (data-move="up" | "down"), sans re-rendu React
+  function markMove(id, move, ms) {
+    const el = nodes.current.get(id)
+    if (!el) return
     clearTimeout(moveTimers.current.get(id))
     el.dataset.move = move
-    moveTimers.current.set(id, setTimeout(() => { delete el.dataset.move }, ms))
+    if (ms) moveTimers.current.set(id, setTimeout(() => { if (el.dataset.move === move) delete el.dataset.move }, ms))
+  }
+  function unmark(id) {
+    const el = nodes.current.get(id)
+    clearTimeout(moveTimers.current.get(id))
+    if (el) delete el.dataset.move
   }
 
-  // FLIP (Web Animations, uniquement transform) : First → Last → Invert → Play.
-  // Une question qui en dépasse d'autres se soulève et passe PAR-DESSUS ;
-  // les questions dépassées reculent et s'assombrissent brièvement.
-  useLayoutEffect(() => {
-    const reduce = reducedMotion()
-    const oldIdx = layoutIdx.current
-    const oldScore = layoutScore.current
-    const newIdx = new Map(ranked.map((q, i) => [q.id, i]))
-
-    // Questions qui montent grâce à de nouvelles réactions
-    const lifted = []
-    for (const q of ranked) {
-      const o = oldIdx.get(q.id)
-      const n = newIdx.get(q.id)
-      if (o !== undefined && n < o && !q.answered_at && q.score > (oldScore.get(q.id) ?? 0)) lifted.push({ id: q.id, o, n })
-    }
-
-    for (const [id, el] of nodes.current) {
-      const newTop = el.offsetTop
-      const oldTop = tops.current.get(id)
-      const o = oldIdx.get(id)
-      const n = newIdx.get(id)
-      const q = ranked[n]
-      let move = null
-      if (lifted.some((l) => l.id === id)) move = 'up'
-      else if (o !== undefined && n > o && !q?.answered_at && lifted.some((l) => l.o > o && l.n <= n)) move = 'down'
-
-      if (!reduce && oldTop !== undefined && oldTop !== newTop && el.animate) {
-        const dy = oldTop - newTop
-        const frames = move === 'up'
-          ? [
-              { transform: `translateY(${dy}px) scale(1)` },
-              { transform: `translateY(${Math.round(dy * 0.45)}px) scale(1.04)`, offset: 0.45 },
-              { transform: 'translateY(0) scale(1)' },
-            ]
-          : move === 'down'
-            ? [
-                { transform: `translateY(${dy}px) scale(1)` },
-                { transform: `translateY(${Math.round(dy * 0.5)}px) scale(.98)`, offset: 0.5 },
-                { transform: 'translateY(0) scale(1)' },
-              ]
-            : [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }]
-        el.getAnimations?.().forEach((a) => { if (a.id === 'flip') a.cancel() })
-        const anim = el.animate(frames, { duration: MOVE_MS, easing: MOVE_EASE })
-        anim.id = 'flip'
-      }
-      if (move === 'up') markMove(id, el, 'up', MOVE_MS)
-      if (move === 'down') markMove(id, el, 'down', DOWN_MS)
-      tops.current.set(id, newTop)
-    }
-
-    layoutIdx.current = newIdx
-    layoutScore.current = new Map(ranked.map((q) => [q.id, q.score]))
-  }, [ranked])
-
-  // Détecter les questions qui montent grâce à de nouvelles réactions
-  useEffect(() => {
+  function arrive(climbs, finalOrder) {
+    const stamp = Date.now()
     const ups = {}
-    ranked.forEach((q, i) => {
-      const before = prevRank.current.get(q.id)
-      if (before !== undefined && i < before && q.score > (prevScore.current.get(q.id) ?? 0)) {
-        ups[q.id] = { rank: i + 1, passed: before - i, stamp: Date.now() }
-      }
-    })
-    prevRank.current = new Map(ranked.map((q, i) => [q.id, i]))
-    prevScore.current = new Map(ranked.map((q) => [q.id, q.score]))
-    const list = Object.values(ups)
-    if (list.length === 0) return
-    rankCallback.current?.(list.some((u) => u.rank === 1) ? 'first' : 'rise')
+    for (const [id, passed] of climbs) ups[id] = { passed, stamp }
+    if (!Object.keys(ups).length) return
     setRising((r) => ({ ...r, ...ups }))
-    // Nouvelle question en tête : couronne qui tombe, particules, bordure qui pulse
-    const newFirst = Object.keys(ups).find((id) => ups[id].rank === 1)
-    if (newFirst) {
-      const stamp = ups[newFirst].stamp
-      setBurst({ id: newFirst, stamp })
-      timers.current.push(setTimeout(() => setBurst((b) => (b?.stamp === stamp ? null : b)), BURST_MS))
-    }
     timers.current.push(setTimeout(() => {
       setRising((r) => {
         const copy = { ...r }
-        for (const id of Object.keys(ups)) if (copy[id]?.stamp === ups[id].stamp) delete copy[id]
+        for (const id of Object.keys(ups)) if (copy[id]?.stamp === stamp) delete copy[id]
         return copy
       })
     }, RISE_MS))
-  }, [ranked])
+    // Arrivée en tête : couronne qui tombe, particules, bordure qui pulse
+    const leader = finalOrder.find((id) => !byId.get(id)?.answered_at)
+    if (leader && ups[leader]) {
+      setBurst({ id: leader, stamp })
+      rankCallback.current?.('first')
+      timers.current.push(setTimeout(() => setBurst((b) => (b?.stamp === stamp ? null : b)), BURST_MS))
+    }
+  }
 
+  // Quand l'ordre réel change : montée en cascade (les changements suivants attendent la fin)
+  useEffect(() => {
+    if (climbing.current) return
+    const target = ranked.map((q) => q.id)
+    if (sameOrder(order, target)) {
+      shownScore.current = new Map(ranked.map((q) => [q.id, q.score]))
+      return
+    }
+    const { base, steps } = planClimb(order, target)
+    // Ne « grimpent » que les questions qui ont gagné des points (nouvelles réactions)
+    const earned = new Set(steps
+      .map((st) => st.climber)
+      .filter((id) => !byId.get(id)?.answered_at && (byId.get(id)?.score ?? 0) > (shownScore.current.get(id) ?? 0)))
+    const climbs = new Map() // id -> nombre de questions dépassées
+    for (const st of steps) if (earned.has(st.climber)) climbs.set(st.climber, (climbs.get(st.climber) ?? 0) + 1)
+    shownScore.current = new Map(ranked.map((q) => [q.id, q.score]))
+
+    if (reducedMotion() || earned.size === 0) {
+      // Pas de montée à jouer (ou mouvements réduits) : nouvel ordre direct, badges seulement
+      stepInfo.current = { dur: BASE_MS }
+      setOrder(target)
+      if (earned.size && reducedMotion()) rankCallback.current?.('rise')
+      arrive(climbs, target)
+      return
+    }
+
+    climbing.current = true
+    stepInfo.current = { dur: BASE_MS }
+    if (!sameOrder(base, order)) setOrder(base)
+    const per = Math.min(STEP_MS, MAX_CLIMB_MS / steps.length)
+    const climbed = new Map()
+    steps.forEach((st, k) => {
+      timers.current.push(setTimeout(() => {
+        const lifted = earned.has(st.climber)
+        const count = climbed.get(st.climber) ?? 0
+        climbed.set(st.climber, count + 1)
+        stepInfo.current = { ...st, lifted, firstStep: count === 0, dur: per }
+        setOrder(st.order)
+        if (lifted) rankCallback.current?.('step', count)
+      }, k * per))
+    })
+    timers.current.push(setTimeout(() => {
+      for (const id of earned) unmark(id)
+      stepInfo.current = null
+      climbing.current = false
+      arrive(climbs, steps[steps.length - 1].order)
+      setSettled((x) => x + 1)
+    }, steps.length * per + 60))
+  }, [ranked, order, settled])
+
+  // FLIP (Web Animations, uniquement transform) à chaque changement de l'ordre affiché
+  useLayoutEffect(() => {
+    const info = stepInfo.current
+    const reduce = reducedMotion()
+    for (const [id, el] of nodes.current) {
+      const newTop = el.offsetTop
+      const oldTop = tops.current.get(id)
+      tops.current.set(id, newTop)
+      const isClimber = info?.climber === id && info.lifted
+      const isPassed = info?.passed === id && info.lifted
+      if (isClimber) markMove(id, 'up') // reste soulevée jusqu'à l'arrivée
+      if (isPassed) markMove(id, 'down', DOWN_MS)
+      if (reduce || oldTop === undefined || oldTop === newTop || !el.animate) continue
+      const dy = oldTop - newTop
+      const frames = isClimber
+        ? [
+            { transform: `translateY(${dy}px) scale(${info.firstStep ? 1 : LIFT})` },
+            { transform: `translateY(0) scale(${LIFT})` },
+          ]
+        : isPassed
+          ? [
+              { transform: `translateY(${dy}px) scale(1)` },
+              { transform: `translateY(${Math.round(dy * 0.4)}px) scale(.98)`, offset: 0.5 },
+              { transform: 'translateY(0) scale(1)' },
+            ]
+          : [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }]
+      el.getAnimations?.().forEach((a) => { if (a.id === 'flip') a.cancel() })
+      const anim = el.animate(frames, { duration: info?.dur ?? BASE_MS, easing: STEP_EASE })
+      anim.id = 'flip'
+    }
+  }, [order])
+
+  const shown = order.map((id) => byId.get(id)).filter(Boolean)
   const n = questions.length
 
   return (
@@ -152,7 +210,7 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
         <p className="wall-empty">Les questions des étudiants apparaîtront ici.</p>
       ) : (
         <ol className={`wall-list${revealing ? ' revealing' : ''}`}>
-          {ranked.map((q, i) => {
+          {shown.map((q, i) => {
             const rise = rising[q.id]
             const tag = tags?.[q.id]
             const answered = !!q.answered_at

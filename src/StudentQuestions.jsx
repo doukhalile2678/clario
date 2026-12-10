@@ -162,8 +162,14 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
         <button type="submit" disabled={sending || !texte.trim()}>Envoyer</button>
       </form>
 
-      {notice && <p className="toast">{notice}</p>}
-      {error && <p className="error-banner">{error}</p>}
+      {/* Messages en position fixe : aucun décalage de la page */}
+      {(notice || error) && createPortal(
+        <div className="st-toasts" role="status" aria-live="polite">
+          {notice && <p className="st-toast">{notice}</p>}
+          {error && <p className="st-toast is-error">{error}</p>}
+        </div>,
+        document.body,
+      )}
 
       {questions.length === 0 ? (
         <p className="discreet">Aucune question pour l'instant.</p>

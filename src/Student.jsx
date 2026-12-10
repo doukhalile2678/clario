@@ -12,6 +12,7 @@ import MyQuestions from './MyQuestions.jsx'
 import useMyQuestions from './useMyQuestions.js'
 import useStudentTheme, { ThemeToggle } from './studentTheme.jsx'
 import useAppLike from './appLike.js'
+import useLayoutShiftLog from './layoutShiftLog.js'
 
 // « Mes cours » : toutes les salles rejointes sur ce téléphone
 const ROOMS_KEY = 'clario_student_rooms'
@@ -137,6 +138,8 @@ export default function Student() {
   const theme = useStudentTheme(!showLanding)
   // Comportement d'appli (pas de sélection, pas de menu à l'appui long…) hors landing
   useAppLike(!showLanding)
+  // Développement : affiche dans la console tout décalage de mise en page (doit rester à 0)
+  useLayoutShiftLog()
 
   if (openRoom) return <Room room={openRoom} theme={theme} onBack={() => setOpenId(null)} />
 
@@ -245,6 +248,8 @@ function Room({ room, theme, onBack }) {
   useEffect(() => () => clearTimeout(toastTimer.current), [])
   const [tab, setTab] = useState('today')
   const [status, setStatus] = useState('')
+  const statusTimer = useRef(null)
+  useEffect(() => () => clearTimeout(statusTimer.current), [])
   const [busy, setBusy] = useState(false)
   // Effet « enfoncé » dès le contact du doigt (pointerdown), sans attendre le clic
   const [pressed, setPressed] = useState(false)
@@ -265,6 +270,8 @@ function Room({ room, theme, onBack }) {
     const { error } = await supabase.from('signals').insert({ room_id: room.id })
     setBusy(false)
     setStatus(error ? `Erreur : ${error.message}` : 'Signal envoyé ✔ L’enseignant·e est prévenu·e.')
+    clearTimeout(statusTimer.current)
+    statusTimer.current = setTimeout(() => setStatus(''), 5000)
   }
 
   return (
@@ -324,7 +331,10 @@ function Room({ room, theme, onBack }) {
           >
             Je suis perdu 😵
           </button>
-          {status && <p className="info">{status}</p>}
+          {/* Zone de hauteur fixe déjà réservée : le message n'insère rien dans la page */}
+          <p className={`lost-status${status.startsWith('Erreur') ? ' is-error' : ''}`} role="status" aria-live="polite">
+            {status}
+          </p>
           <StudentQuestions roomId={room.id} sessionId={current.id} data={data} />
         </>
       )}

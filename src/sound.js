@@ -124,7 +124,14 @@ function note(c, { freq, type = 'sine', start = 0, dur = 0.18, gain = 0.12, atta
   osc.stop(t + dur + 0.05)
 }
 
+// Montée en cascade : une note par marche, un degré plus haut à chaque fois
+const STEP_SCALE = [N.E4, N.G4, N.A4, N.C5, N.D5, N.E5, N.G5, N.A5, N.C6]
+
 const SOUNDS = {
+  step: (c, { step = 0 } = {}) => {
+    const freq = STEP_SCALE[Math.min(step, STEP_SCALE.length - 1)]
+    note(c, { freq, dur: 0.12, gain: 0.05, attack: 0.01, cutoff: 2200 })
+  },
   // 👍 grave et rond
   '👍': (c) => {
     note(c, { freq: N.G3, dur: 0.2, gain: 0.2, cutoff: 1200 })
@@ -168,7 +175,7 @@ const SOUNDS = {
 }
 
 /** Joue un son (respecte le choix 🔊/🔇 et les limites de fréquence). */
-export function play(name, { force = false } = {}) {
+export function play(name, { force = false, step = 0 } = {}) {
   if (!enabled && !force) return
   const c = getCtx()
   if (!c || !SOUNDS[name]) return
@@ -180,7 +187,7 @@ export function play(name, { force = false } = {}) {
     lastRank = now
   }
   lastAny = now
-  SOUNDS[name](c)
+  SOUNDS[name](c, { step })
 }
 
 /** Souffle filtré très léger pendant le scan de l'IA. Renvoie la fonction qui l'arrête. */
