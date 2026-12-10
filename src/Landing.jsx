@@ -1,26 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ClarioLogo from './ClarioLogo.jsx'
 import { RingDemo, WallDemo, AnalysisDemo } from './LandingDemos.jsx'
-
-const WORDS = ['décroche.', 'doute.', 'a une question.', 'a tout compris.']
-
-function ChangingWord() {
-  const [index, setIndex] = useState(0)
-  const [hidden, setHidden] = useState(false)
-  useEffect(() => {
-    let swap
-    const timer = setInterval(() => {
-      setHidden(true)
-      swap = setTimeout(() => {
-        setIndex((i) => (i + 1) % WORDS.length)
-        setHidden(false)
-      }, 400)
-    }, 2600)
-    return () => { clearInterval(timer); clearTimeout(swap) }
-  }, [])
-  return <span className={`ld-word${hidden ? ' hidden' : ''}`}>{WORDS[index]}</span>
-}
+import LandingHero from './LandingHero.jsx'
 
 function Points({ items }) {
   return (
@@ -40,6 +22,17 @@ export default function Landing({ join }) {
     return () => document.body.classList.remove('landing-body')
   }, [])
 
+  // Hero visible ou dépassé : le bouton « Lancez-vous gratuitement » de la barre n'apparaît qu'après lui
+  const heroRef = useRef(null)
+  const [heroVisible, setHeroVisible] = useState(true)
+  useEffect(() => {
+    const el = heroRef.current
+    if (!el || !('IntersectionObserver' in window)) return undefined
+    const observer = new IntersectionObserver(([entry]) => setHeroVisible(entry.isIntersecting), { rootMargin: '-70px 0px 0px 0px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div className="ld">
       <nav className="ld-nav">
@@ -52,26 +45,24 @@ export default function Landing({ join }) {
             <a href="#etudiants">Pour les étudiants</a>
             <a href="#rejoindre">Rejoindre</a>
           </div>
-          <Link className="ld-btn ld-btn-sm" to="/prof/connexion?mode=inscription">Créer mon espace prof</Link>
+          <div className={`ld-nav-actions${heroVisible ? '' : ' with-cta'}`}>
+            <Link className="ld-nav-login" to="/prof/connexion">Se connecter</Link>
+            {/* Glisse dans la barre une fois le hero dépassé (sa place est nulle avant) */}
+            <div className="ld-nav-cta-slot">
+              <Link
+                className="ld-btn ld-btn-sm ld-nav-cta"
+                to="/prof/connexion?mode=inscription"
+                aria-hidden={heroVisible}
+                tabIndex={heroVisible ? -1 : undefined}
+              >
+                Lancez-vous gratuitement
+              </Link>
+            </div>
+          </div>
         </div>
       </nav>
 
-      <header id="haut" className="ld-hero">
-        <div className="ld-wrap ld-hero-inner">
-          {/* Le déclic : la spirale se dénoue et s'allume, en boucle */}
-          <div className="ld-in ld-hero-logo">
-            <ClarioLogo symbolOnly size={96} animated loop />
-          </div>
-          <h1 className="ld-in">Sachez quand votre amphi<br /><ChangingWord /></h1>
-          <p className="ld-in ld-d1 ld-lead">
-            Les étudiants signalent anonymement qu'ils sont perdus et posent leurs questions. L'IA vous dit quoi réexpliquer, en direct.
-          </p>
-          <div className="ld-in ld-d2 ld-cta">
-            <Link className="ld-btn" to="/prof/connexion?mode=inscription">Créer mon espace prof</Link>
-            <a className="ld-btn2" href="#rejoindre">Rejoindre une salle</a>
-          </div>
-        </div>
-      </header>
+      <LandingHero heroRef={heroRef} visible={heroVisible} />
 
       <section id="prof" className="ld-section">
         <div className="ld-wrap">

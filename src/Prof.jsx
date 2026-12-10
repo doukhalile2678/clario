@@ -98,8 +98,10 @@ function LoginForm() {
 }
 
 function SignupForm() {
+  const [params] = useSearchParams()
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  // Adresse saisie sur la landing (« Lancez-vous gratuitement ») : préremplie
+  const [email, setEmail] = useState(() => (params.get('email') ?? '').slice(0, 254))
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')

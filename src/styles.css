@@ -2292,3 +2292,252 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
 .print-qr-logo { line-height: 0; margin-bottom: 4px; }
 /* Écran de séance : petit symbole en tête de la barre (se redessine après l'analyse IA) */
 .course-logo { flex: none; display: inline-flex; align-items: center; }
+
+/* =====================================================================
+   Landing : hero en deux cartes sur une mosaïque animée de l'interface
+   ===================================================================== */
+.ld-hero2 {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  overflow: clip;
+  min-height: max(640px, calc(100vh - 70px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 24px 72px;
+  background: #0B0B0C;
+}
+
+/* Mosaïque inclinée : colonnes qui défilent (transform uniquement) */
+.ld-mosaic { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.ld-mosaic-tilt {
+  position: absolute;
+  top: -30%;
+  left: -12%;
+  width: 124%;
+  height: 160%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 22px;
+  transform: rotate(-8deg);
+}
+.ld-mcol { min-width: 0; overflow: hidden; }
+.ld-mcol-track {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  animation: ld-col-up var(--dur, 50s) linear infinite;
+}
+.ld-mcol.down .ld-mcol-track { animation-name: ld-col-down; }
+.ld-mosaic.paused .ld-mcol-track { animation-play-state: paused; }
+@keyframes ld-col-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@keyframes ld-col-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+.ld-mcell { padding-bottom: 22px; }
+
+/* Petites cartes d'interface (décor, derrière le voile) */
+.mz-tile {
+  border-radius: 18px;
+  background: #17181B;
+  border: 1px solid #25262B;
+  padding: 16px;
+  color: #F4F4F1;
+  font-family: 'Outfit', sans-serif;
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .8);
+}
+.mz-q p { margin: 0 0 10px; font-weight: 600; font-size: 15px; line-height: 1.3; }
+.mz-chips { display: flex; gap: 8px; font-size: 13px; color: #C9CBD0; }
+.mz-chips span { background: #25262B; padding: 3px 9px; border-radius: 999px; }
+.mz-kicker { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #9CA0A7; }
+.mz-small { font-size: 12px; color: #9CA0A7; }
+.mz-ring { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mz-ring .mz-kicker { align-self: flex-start; }
+.mz-ring-circle {
+  --p: 20;
+  width: 96px; height: 96px; border-radius: 50%;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(closest-side, #17181B 76%, transparent 77%),
+    conic-gradient(#4ADE80 calc(var(--p) * 1%), #25262B 0);
+}
+.mz-ring-circle b { font-size: 20px; }
+.mz-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mz-qr-grid {
+  display: grid; grid-template-columns: repeat(11, 1fr); gap: 2px;
+  width: 110px; padding: 8px; background: #FFFFFF; border-radius: 10px;
+}
+.mz-qr-grid i { aspect-ratio: 1; border-radius: 2px; }
+.mz-qr-grid i.on { background: #0B0B0C; }
+.mz-code { background: #C6F432; color: #0B0B0C; padding: 3px 10px; border-radius: 8px; letter-spacing: .12em; font-size: 15px; }
+.mz-rise { border: 1.5px solid #38BDF8; }
+.mz-rise-badge { display: inline-block; background: #0C2A3A; color: #7DD3FC; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+.mz-rise p { margin: 10px 0 0; font-weight: 600; font-size: 15px; line-height: 1.3; }
+.mz-themes { display: flex; flex-direction: column; gap: 8px; border: 1.5px solid #C6F432; }
+.mz-theme { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.mz-theme i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.mz-theme em { margin-left: auto; font-style: normal; font-size: 11px; background: #C6F432; color: #0B0B0C; padding: 2px 8px; border-radius: 999px; }
+.mz-lost { display: grid; place-items: center; padding: 22px 12px; background: #2A1414; border-color: #7F1D1D; }
+.mz-lost span { font-size: 17px; font-weight: 800; color: #FCA5A5; }
+.mz-live { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+.mz-live i { width: 10px; height: 10px; border-radius: 50%; background: #4ADE80; flex: none; }
+
+/* Voile sombre : les deux cartes ressortent */
+.ld-hero2-veil {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 48%, rgba(11, 11, 12, .92) 0%, rgba(11, 11, 12, .7) 55%, rgba(11, 11, 12, .45) 100%),
+    linear-gradient(180deg, rgba(11, 11, 12, .85) 0%, rgba(11, 11, 12, 0) 18%, rgba(11, 11, 12, 0) 78%, #0B0B0C 100%);
+}
+
+/* Les deux cartes empilées */
+.ld-hero2-stack { width: 100%; max-width: 620px; display: flex; flex-direction: column; align-items: stretch; }
+.ld-hero-card {
+  position: relative;
+  z-index: 1;
+  background: #F4F4F1;
+  color: #0C0E12;
+  border-radius: 28px;
+  padding: 36px 40px 34px;
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .75), 0 2px 6px rgba(0, 0, 0, .25);
+}
+.ld-hero-card h1 {
+  margin: 22px 0 0;
+  font-weight: 800;
+  font-size: clamp(34px, 5.6vw, 54px);
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  color: #0C0E12;
+}
+.ld-hero-card .ld-word { color: #4D7C0F; }
+.ld-hero-card p { margin: 16px 0 0; font-size: 17px; line-height: 1.55; color: #3A3D44; }
+
+.ld-start-card {
+  position: relative;
+  z-index: 0;
+  margin-top: -28px; /* glissée sous la carte claire */
+  padding: 54px 40px 18px;
+  background: #0B0B0C;
+  border: 1px solid #25262B;
+  border-radius: 0 0 28px 28px;
+  color: #F4F4F1;
+}
+.ld-start-card h2 { margin: 0; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -.02em; }
+.ld-start-sub { margin: 4px 0 18px; font-size: 14px; color: #9CA0A7; }
+
+/* Champ e-mail en pilule, étiquette flottante */
+.ld-email { position: relative; }
+.ld-email input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 60px;
+  padding: 24px 70px 6px 24px;
+  border: 1px solid #3A3B40;
+  border-radius: 999px;
+  background: #17181B;
+  color: #F4F4F1;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.ld-email input:focus { border-color: #C6F432; box-shadow: 0 0 0 3px rgba(198, 244, 50, .45); outline: none; }
+.ld-email.invalid input { border-color: #F87171; }
+.ld-email label {
+  position: absolute;
+  left: 25px;
+  top: 50%;
+  transform: translateY(-50%);
+  transform-origin: left center;
+  color: #9CA0A7;
+  font-weight: 500;
+  font-size: 16px;
+  pointer-events: none;
+  transition: transform .2s ease, color .2s ease;
+}
+.ld-email input:focus + label,
+.ld-email input:not(:placeholder-shown) + label { transform: translateY(-115%) scale(.75); }
+.ld-email input:focus + label { color: #C6F432; }
+.ld-email-go {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #C6F432;
+  color: #0B0B0C;
+  cursor: pointer;
+  transition: transform .2s ease, background-color .2s ease;
+}
+.ld-email-go:hover { transform: scale(1.08); background: #D4F75E; }
+.ld-email-go:focus-visible { outline: 2px solid #F4F4F1; outline-offset: 3px; }
+.ld-email-msg { min-height: 22px; margin: 6px 0 0 24px; font-size: 13px; color: #F87171; }
+
+.ld-hero-student { margin-top: 20px; align-self: center; font-size: 15px; color: #C9CBD0; text-align: center; }
+.ld .ld-hero-student:hover { color: #C6F432; }
+
+/* Bouton ⏸ / ▶ de la mosaïque */
+.ld-mosaic-toggle {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  z-index: 2;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #3A3B40;
+  background: rgba(23, 24, 27, .85);
+  color: #F4F4F1;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ld-mosaic-toggle:hover { background: #25262B; }
+.ld-mosaic-toggle:focus-visible { outline: 2px solid #C6F432; outline-offset: 3px; }
+
+/* Barre : « Se connecter » + bouton qui glisse une fois le hero dépassé */
+.ld-nav-actions {
+  display: grid;
+  grid-template-columns: auto 0fr;
+  align-items: center;
+  column-gap: 0;
+  transition: grid-template-columns .35s ease, column-gap .35s ease;
+}
+.ld-nav-actions.with-cta { grid-template-columns: auto 1fr; column-gap: 18px; }
+.ld-nav-login { font-size: 15px; font-weight: 600; color: #F4F4F1; white-space: nowrap; }
+.ld-nav-cta-slot { min-width: 0; overflow: hidden; padding: 4px 0; }
+.ld-nav-cta {
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(16px);
+  transition: opacity .3s ease, transform .3s ease, visibility 0s linear .3s;
+}
+.ld-nav-actions.with-cta .ld-nav-cta { opacity: 1; visibility: visible; transform: none; transition: opacity .3s ease .05s, transform .3s ease .05s, visibility 0s; }
+
+/* Téléphone : cartes pleine largeur (marges 16 px), mosaïque en 2 colonnes */
+@media (max-width: 640px) {
+  .ld-hero2 { padding: 28px 16px 72px; min-height: 0; }
+  .ld-hero-card { padding: 26px 22px 24px; border-radius: 24px; }
+  .ld-start-card { padding: 46px 22px 14px; border-radius: 0 0 24px 24px; }
+  .ld-hero-card p { font-size: 16px; }
+  .ld-start-card h2 { font-size: 22px; }
+  .ld-mosaic-tilt { grid-template-columns: repeat(2, minmax(0, 1fr)); left: -20%; width: 140%; }
+  .ld-mcol:nth-child(n + 3) { display: none; }
+  /* Barre compacte : pas de bouton (le champ e-mail est dans le hero) */
+  .ld-nav-inner { gap: 10px 16px; padding-top: 8px; padding-bottom: 8px; }
+  .ld-links { gap: 16px; font-size: 14px; }
+  .ld-nav-cta-slot { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-mcol-track { animation: none; }
+  .ld-mosaic-toggle { display: none; }
+  .ld-email input, .ld-email label, .ld-email-go, .ld-nav-cta, .ld-nav-actions { transition: none; }
+}
