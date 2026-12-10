@@ -1741,15 +1741,15 @@ body.print-body { background: #FFFFFF; color: #000000; }
 /* =====================================================================
    Étudiant : effet lumineux « séance en cours » (salle ouverte, main.is-live)
    ===================================================================== */
-.student-root { --halo: rgba(198, 244, 50, .18); }
-body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
+.student-root { --halo: rgba(198, 244, 50, .08); }
+body.student-dark .student-root { --halo: rgba(198, 244, 50, .10); }
 .st-halo {
   position: fixed;
-  top: -220px;
+  top: -14vh;
   left: 50%;
   z-index: -1; /* derrière tout le contenu */
-  width: min(900px, 170vw);
-  height: 560px;
+  width: min(760px, 150vw);
+  height: 54vh; /* le halo s’arrête vers 40 % de la hauteur de l’écran */
   transform: translateX(-50%);
   pointer-events: none;
   opacity: 0;
@@ -1760,11 +1760,11 @@ body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
   inset: 0;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--halo), rgba(198, 244, 50, 0));
-  animation: st-breathe 5s ease-in-out infinite;
+  animation: st-breathe 6s ease-in-out infinite;
 }
 @keyframes st-breathe {
-  0%, 100% { opacity: .7; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.08); }
+  0%, 100% { opacity: .8; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.02); }
 }
 .student-root.is-live .st-halo { opacity: 1; }
 
@@ -1781,7 +1781,7 @@ body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
 .st-status.is-live {
   background: var(--done-bg);
   color: var(--done-text);
-  box-shadow: 0 0 0 3px rgba(198, 244, 50, .22), 0 0 18px rgba(74, 222, 128, .35);
+  box-shadow: 0 0 8px rgba(198, 244, 50, .25);
 }
 .st-dot {
   position: relative;
@@ -1806,9 +1806,10 @@ body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
   100% { transform: scale(3.2); opacity: 0; }
 }
 
-/* Pastille du code : fine lueur vert citron pendant la séance */
+/* Pastille du code : fine bordure vert citron pendant la séance (sans lueur) */
 .st-code { transition: box-shadow .6s ease; }
-.student-root.is-live .st-code { box-shadow: 0 0 0 1px rgba(198, 244, 50, .7), 0 0 16px rgba(198, 244, 50, .45); }
+.student-root.is-live .st-code { box-shadow: 0 0 0 1px #A8D41E; }
+body.student-dark .student-root.is-live .st-code { box-shadow: 0 0 0 1px #C6F432; }
 
 @media (prefers-reduced-motion: reduce) {
   .st-halo i { animation: none; opacity: 1; }
