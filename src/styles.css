@@ -963,3 +963,135 @@ body.landing-body { background: #0B0B0C; }
 @media (prefers-reduced-motion: reduce) {
   .ld *, .ld *::before, .ld *::after { animation: none !important; transition: none !important; }
 }
+
+/* =====================================================================
+   Séances : « Mes salles », « Mes cours », historique, questions traitées
+   ===================================================================== */
+.page-wide { max-width: 860px; }
+.rooms-title { margin: 0; font-size: clamp(1.8rem, 5vw, 2.4rem); font-weight: 900; letter-spacing: -.02em; }
+.new-room { flex-direction: row; align-items: flex-end; flex-wrap: wrap; }
+.new-room label { flex: 1 1 260px; }
+.rooms-list, .courses-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.room-item { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 18px 20px; }
+.room-item-main { min-width: 0; flex: 1 1 260px; }
+.room-item-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.room-item-title strong { font-size: 1.2rem; font-weight: 800; }
+.room-item-meta { margin: 4px 0 0; color: var(--muted); font-size: .92rem; }
+.room-item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+button.danger { color: #DC2626; border-color: #F3C4C4; }
+.live-badge { background: #DCFCE7; color: #166534; }
+.badge.done { background: #DCFCE7; color: #166534; }
+
+/* Salle du prof hors séance */
+.room-offline { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.room-offline-info { flex: 1 1 280px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.room-offline-info .page-kicker { margin: 0; }
+.room-offline-title { margin: 0; font-size: clamp(1.6rem, 4vw, 2.2rem); font-weight: 900; letter-spacing: -.02em; }
+.room-offline-hint { text-align: left; margin: 0; }
+.code-badge {
+  padding: 6px 22px;
+  border-radius: 20px;
+  background: var(--lime);
+  color: var(--text);
+  font-size: clamp(2.4rem, 7vw, 3.6rem);
+  font-weight: 900;
+  letter-spacing: .1em;
+  line-height: 1.1;
+}
+.start-session { background: var(--lime); color: var(--on-lime); font-size: 1.15rem; font-weight: 800; padding: 14px 24px; border-radius: 16px; }
+.room-offline-qr { flex: none; width: 240px; }
+.room-offline-qr svg { width: 100%; height: auto; display: block; }
+
+/* Historique des séances */
+.history-section { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.history-section h2 { margin: 0; font-size: 1.4rem; font-weight: 800; }
+.history { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.history-session {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  padding: 4px 18px;
+}
+.history-session summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+.history-session summary::-webkit-details-marker { display: none; }
+.history-session summary::before { content: '▸'; color: var(--muted); margin-right: -4px; transition: transform .2s ease; }
+.history-session[open] summary::before { transform: rotate(90deg); }
+.history-date { flex: 1; font-weight: 700; }
+.history-meta { color: var(--muted); font-size: .9rem; font-weight: 600; }
+.history-block { padding-bottom: 14px; }
+.history-block h4 { margin: 4px 0 8px; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.history-themes, .history-questions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.history-themes li { display: flex; gap: 10px; align-items: flex-start; }
+.history-themes p { margin: 2px 0 0; color: var(--text-2); font-size: .92rem; }
+.history-questions li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+}
+.history-questions li.answered { background: #F0FDF4; border-color: #BBF7D0; }
+.history-questions p { margin: 0 0 6px; word-break: break-word; }
+.history-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Mur : questions traitées */
+.wall-item.answered { background: #F0FDF4; border-color: #86EFAC; }
+.wall-item.answered .wall-text { color: var(--text-2); }
+.wall-item.answered .wall-rank { color: #16A34A; }
+.answer-btn {
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 14px;
+  border: 2px solid var(--btn2-border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+.answer-btn:hover { border-color: #16A34A; color: #16A34A; }
+.answer-btn.on { background: #16A34A; border-color: #16A34A; color: #FFFFFF; }
+
+/* Étudiant : salle et « Mes cours » */
+.session-banner {
+  width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid #D97706;
+  font-weight: 600;
+  text-align: center;
+}
+.auth-tabs button:disabled { opacity: .4; }
+.room-head { flex-wrap: wrap; }
+.course-item { flex-direction: row; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; }
+.course-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.course-name { font-size: 1.15rem; font-weight: 800; }
+.course-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.small-pill { padding: 3px 10px; font-size: .85rem; }
+.course-forget { flex: none; }
+.courses-add { margin: 8px 0 0; font-size: 1.1rem; font-weight: 800; }

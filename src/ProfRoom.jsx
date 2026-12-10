@@ -16,14 +16,19 @@ const QUESTIONS_POLL_MS = 3000
 const MAX_FLOATS_PER_UPDATE = 15
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export default function ProfRoom({ room, onNewRoom }) {
-  const phaseKey = `clario_phase_${room.id}`
+export default function ProfRoom({ room, session, onEndSession }) {
+  const phaseKey = `clario_phase_${session.id}`
   const [phase, setPhase] = useState(() => localStorage.getItem(phaseKey) || 'accueil')
   const [members, setMembers] = useState(0)
   const [lost, setLost] = useState(0)
   const [live, setLive] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
-  const { questions, reactions, loaded, error: questionsError } = useRoomQuestions(room.id, QUESTIONS_POLL_MS)
+  const { questions: roomQuestions, reactions, loaded, error: questionsError, reload: reloadQuestions } =
+    useRoomQuestions(room.id, QUESTIONS_POLL_MS)
+  // Le mur ne montre que les questions de la séance en cours
+  const questions = useMemo(
+    () => roomQuestions.filter((q) => q.session_id === session.id),
+    [roomQuestions, session.id])
   const [themes, setThemes] = useState([])
   const [analysing, setAnalysing] = useState(false)   // scan en cours
   const [revealing, setRevealing] = useState(false)   // questions qui redeviennent nettes
@@ -104,11 +109,11 @@ export default function ProfRoom({ room, onNewRoom }) {
   const loadThemes = useCallback(async () => {
     const { data, error } = await supabase
       .from('themes')
-      .select('id, room_id, titre, resume, question_ids, created_at')
-      .eq('room_id', room.id)
+      .select('id, room_id, session_id, titre, resume, question_ids, created_at')
+      .eq('session_id', session.id)
       .order('created_at', { ascending: true })
     if (!error) setThemes(data ?? [])
-  }, [room.id])
+  }, [session.id])
 
   // Thèmes : lecture initiale + Realtime comme simple signal de relecture
   useEffect(() => {
@@ -197,9 +202,18 @@ export default function ProfRoom({ room, onNewRoom }) {
     else document.documentElement.requestFullscreen?.()
   }
 
-  function newRoom() {
-    localStorage.removeItem(phaseKey)
-    onNewRoom()
+  async function endSession() {
+    const problem = await onEndSession()
+    if (problem) setAiMessage({ type: 'error', text: problem })
+  }
+
+  async function toggleAnswered(question) {
+    const { error } = await supabase.rpc('set_answered', {
+      p_question_id: question.id,
+      p_answered: !question.answered_at,
+    })
+    if (error) setAiMessage({ type: 'error', text: `Impossible de marquer la question : ${error.message}` })
+    reloadQuestions()
   }
 
   const connected = `${members} étudiant${members > 1 ? 's' : ''} connecté${members > 1 ? 's' : ''}`
@@ -213,6 +227,7 @@ export default function ProfRoom({ room, onNewRoom }) {
           <div className="bar-actions">
             <button className="secondary small" onClick={testSound}>Tester le son</button>
             <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
+            <button className="secondary small" onClick={endSession}>Terminer la séance</button>
           </div>
         </header>
         <div className="welcome-body">
@@ -255,7 +270,7 @@ export default function ProfRoom({ room, onNewRoom }) {
           </button>
           <button className="secondary small" onClick={testSound}>Tester le son</button>
           <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
-          <button className="secondary small" onClick={newRoom}>Nouvelle salle</button>
+          <button className="secondary small" onClick={endSession}>Terminer la séance</button>
         </div>
       </header>
 
@@ -278,6 +293,7 @@ export default function ProfRoom({ room, onNewRoom }) {
           revealing={revealing}
           tags={tags}
           onRankChange={(kind) => sound.play(kind)}
+          onToggleAnswered={toggleAnswered}
           action={
             <button className="ai-button" onClick={analyse} disabled={analysing || revealing}>
               {analysing ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}

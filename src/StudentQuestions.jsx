@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
-import useRoomQuestions, { EMOJIS } from './useRoomQuestions.js'
+import { EMOJIS } from './useRoomQuestions.js'
 
 const LONG_PRESS_MS = 500
 
-export default function StudentQuestions({ roomId }) {
-  const { questions, reactions, setReactions, error, reload, pending } = useRoomQuestions(roomId, 10000)
+// data = résultat de useRoomQuestions(roomId), partagé avec l'onglet Historique
+export default function StudentQuestions({ roomId, sessionId, data }) {
+  const { questions: roomQuestions, reactions, setReactions, error, reload, pending } = data
+  // Onglet « Aujourd'hui » : uniquement les questions de la séance en cours
+  const questions = useMemo(
+    () => roomQuestions.filter((q) => q.session_id === sessionId),
+    [roomQuestions, sessionId])
   const [texte, setTexte] = useState('')
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
@@ -153,6 +158,7 @@ function QuestionItem({ question, counts, open, onOpen, onToggle, onPick }) {
           ))}
         </div>
       )}
+      {question.answered_at && <span className="badge done">✓ Traitée</span>}
       <p className="q-text">{question.texte}</p>
       <div className="q-footer">
         <div className="chips">

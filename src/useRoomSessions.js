@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useState } from 'react'
+import { supabase } from './supabase.js'
+
+/**
+ * Séances d'une salle (la plus récente d'abord) et séance en cours.
+ * Realtime sur sessions = simple signal de relecture ; relecture de secours régulière.
+ */
+export default function useRoomSessions(roomId, pollMs = 20000) {
+  const [sessions, setSessions] = useState([])
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+
+  const reload = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('id, room_id, started_at, ended_at')
+      .eq('room_id', roomId)
+      .order('started_at', { ascending: false })
+    if (error) {
+      setError(`Impossible de lire les séances : ${error.message}`)
+      return
+    }
+    setSessions(data ?? [])
+    setError('')
+    setLoaded(true)
+  }, [roomId])
+
+  useEffect(() => {
+    reload()
+    const channel = supabase
+      .channel(`sessions-${roomId}-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'sessions', filter: `room_id=eq.${roomId}` },
+        () => reload())
+      .subscribe()
+    const timer = pollMs ? setInterval(reload, pollMs) : null
+    return () => {
+      if (timer) clearInterval(timer)
+      supabase.removeChannel(channel)
+    }
+  }, [roomId, pollMs, reload])
+
+  const current = sessions.find((s) => !s.ended_at) ?? null
+  return { sessions, current, loaded, error, reload }
+}
+
+/** « Mardi 9 décembre 2026 · 14:05 » */
+export function formatSessionDate(iso) {
+  const d = new Date(iso)
+  const day = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${time}`
+}
+
+/** « 9 déc. 2026 » */
+export function formatShortDate(iso) {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+}

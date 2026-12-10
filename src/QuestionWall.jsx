@@ -11,11 +11,13 @@ function scoreOf(counts) {
   return score
 }
 
-export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange }) {
+export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered }) {
   const ranked = useMemo(() =>
     questions
       .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
-      .sort((a, b) => b.score - a.score || new Date(a.created_at) - new Date(b.created_at)),
+      // Les questions traitées descendent en bas du mur
+      .sort((a, b) => (a.answered_at ? 1 : 0) - (b.answered_at ? 1 : 0)
+        || b.score - a.score || new Date(a.created_at) - new Date(b.created_at)),
   [questions, reactions])
 
   const nodes = useRef(new Map())
@@ -84,6 +86,8 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
           {ranked.map((q, i) => {
             const rise = rising[q.id]
             const tag = tags?.[q.id]
+            const answered = !!q.answered_at
+            const lead = i === 0 && !answered
             return (
               <li
                 key={q.id}
@@ -92,12 +96,13 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
                   else { nodes.current.delete(q.id); tops.current.delete(q.id) }
                 }}
                 style={{ '--i': Math.min(i, MAX_REVEAL_STAGGER) }}
-                className={`wall-item${i === 0 ? ' first' : ''}${rise ? ' rising' : ''}${tag?.offTopic ? ' off-topic' : ''}`}
+                className={`wall-item${lead ? ' first' : ''}${rise ? ' rising' : ''}${tag?.offTopic ? ' off-topic' : ''}${answered ? ' answered' : ''}`}
               >
-                <div className="wall-rank">{i === 0 ? '👑' : i + 1}</div>
+                <div className="wall-rank">{answered ? '✓' : lead ? '👑' : i + 1}</div>
                 <div className="wall-body">
                   <div className="wall-badges">
-                    {i === 0 && <span className="badge prio">Priorité</span>}
+                    {lead && <span className="badge prio">Priorité</span>}
+                    {answered && <span className="badge done">✓ Traitée</span>}
                     {rise && <span key={rise.stamp} className="badge up">↑ Monte au rang {rise.rank}</span>}
                   </div>
                   <p className="wall-text">{q.texte}</p>
@@ -116,6 +121,18 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
                     )}
                   </div>
                 </div>
+                {onToggleAnswered && (
+                  <button
+                    type="button"
+                    className={`answer-btn${answered ? ' on' : ''}`}
+                    onClick={() => onToggleAnswered(q)}
+                    title={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
+                    aria-label={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
+                    aria-pressed={answered}
+                  >
+                    ✓
+                  </button>
+                )}
               </li>
             )
           })}

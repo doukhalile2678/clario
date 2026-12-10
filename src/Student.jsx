@@ -1,10 +1,32 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
 import StudentQuestions from './StudentQuestions.jsx'
+import SessionHistory from './SessionHistory.jsx'
 import Logo from './Logo.jsx'
 import Landing from './Landing.jsx'
+import useRoomQuestions from './useRoomQuestions.js'
+import useRoomSessions from './useRoomSessions.js'
 
-const ROOM_KEY = 'clario_student_room'
+// « Mes cours » : toutes les salles rejointes sur ce téléphone
+const ROOMS_KEY = 'clario_student_rooms'
+const LEGACY_KEY = 'clario_student_room' // ancienne version : une seule salle
+
+function loadRooms() {
+  try {
+    const list = JSON.parse(localStorage.getItem(ROOMS_KEY))
+    if (Array.isArray(list)) return list
+  } catch { /* ignoré */ }
+  try {
+    const old = JSON.parse(localStorage.getItem(LEGACY_KEY))
+    if (old?.id) return [old]
+  } catch { /* ignoré */ }
+  return []
+}
+
+function saveRooms(list) {
+  localStorage.setItem(ROOMS_KEY, JSON.stringify(list))
+  localStorage.removeItem(LEGACY_KEY)
+}
 
 async function ensureSession() {
   const { data } = await supabase.auth.getSession()
@@ -14,8 +36,11 @@ async function ensureSession() {
 }
 
 export default function Student() {
-  const [room, setRoom] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(ROOM_KEY)) } catch { return null }
+  const [rooms, setRooms] = useState(loadRooms)
+  // Une seule salle mémorisée : on l'ouvre directement ; plusieurs : l'étudiant choisit
+  const [openId, setOpenId] = useState(() => {
+    const list = loadRooms()
+    return list.length === 1 ? list[0].id : null
   })
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -24,16 +49,26 @@ export default function Student() {
   // Arrivée par QR code (?code=) : on garde l'écran étudiant simple, sans landing
   const [fromQr] = useState(() => new URLSearchParams(window.location.search).has('code'))
 
+  const updateRooms = useCallback((fn) => {
+    setRooms((list) => {
+      const next = fn(list)
+      saveRooms(next)
+      return next
+    })
+  }, [])
+
   async function join(rawCode) {
     setError('')
     setBusy(true)
     try {
       await ensureSession()
-      const { data, error } = await supabase.rpc('join_room', { p_code: rawCode.trim().toUpperCase() })
+      const clean = rawCode.trim().toUpperCase()
+      const { data, error } = await supabase.rpc('join_room', { p_code: clean })
       if (error) throw error
-      const joined = { ...(Array.isArray(data) ? data[0] : data), code: rawCode.trim().toUpperCase() }
-      localStorage.setItem(ROOM_KEY, JSON.stringify(joined))
-      setRoom(joined)
+      const joined = { ...(Array.isArray(data) ? data[0] : data), code: clean }
+      updateRooms((list) => [joined, ...list.filter((r) => r.id !== joined.id)])
+      setOpenId(joined.id)
+      setCode('')
     } catch (err) {
       setError(err.message ?? 'Impossible de rejoindre la salle.')
     } finally {
@@ -53,12 +88,18 @@ export default function Student() {
     join(urlCode)
   }, [])
 
-  function leave() {
-    localStorage.removeItem(ROOM_KEY)
-    setRoom(null)
+  function forget(id) {
+    updateRooms((list) => list.filter((r) => r.id !== id))
+    if (openId === id) setOpenId(null)
   }
 
-  if (room) return <Room room={room} onLeave={leave} />
+  // Titres à jour (le prof peut renommer une matière)
+  const refreshTitles = useCallback((fresh) => {
+    updateRooms((list) => list.map((r) => {
+      const f = fresh.find((x) => x.id === r.id)
+      return f && f.titre !== r.titre ? { ...r, titre: f.titre } : r
+    }))
+  }, [updateRooms])
 
   const joinForm = (
     <>
@@ -83,6 +124,17 @@ export default function Student() {
     </>
   )
 
+  const openRoom = rooms.find((r) => r.id === openId)
+  if (openRoom) return <Room room={openRoom} onBack={() => setOpenId(null)} />
+
+  if (rooms.length > 0) {
+    return (
+      <MyCourses rooms={rooms} onOpen={setOpenId} onForget={forget} onTitles={refreshTitles}>
+        {joinForm}
+      </MyCourses>
+    )
+  }
+
   if (!fromQr) {
     return <Landing join={{ code, setCode, busy, error, submit: () => join(code) }} />
   }
@@ -95,9 +147,81 @@ export default function Student() {
   )
 }
 
-function Room({ room, onLeave }) {
+// ---------- « Mes cours » ----------
+function MyCourses({ rooms, onOpen, onForget, onTitles, children }) {
+  const [liveRooms, setLiveRooms] = useState(() => new Set())
+  const ids = rooms.map((r) => r.id).join(',')
+
+  const refresh = useCallback(async () => {
+    const list = ids.split(',').filter(Boolean)
+    if (!list.length) return
+    const { data } = await supabase.from('sessions').select('room_id').in('room_id', list).is('ended_at', null)
+    if (data) setLiveRooms(new Set(data.map((s) => s.room_id)))
+    const { data: fresh } = await supabase.from('rooms').select('id, titre').in('id', list)
+    if (fresh?.length) onTitles(fresh)
+  }, [ids, onTitles])
+
+  useEffect(() => {
+    refresh()
+    const channel = supabase
+      .channel(`my-courses-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'sessions', filter: `room_id=in.(${ids})` },
+        () => refresh())
+      .subscribe()
+    const timer = setInterval(refresh, 30000)
+    return () => {
+      clearInterval(timer)
+      supabase.removeChannel(channel)
+    }
+  }, [ids, refresh])
+
+  return (
+    <main className="page">
+      <Logo size="lg" />
+      <h1 className="rooms-title">Mes cours</h1>
+      <ul className="courses-list">
+        {rooms.map((r) => (
+          <li key={r.id} className="card course-item">
+            <button type="button" className="course-open" onClick={() => onOpen(r.id)}>
+              <span className="course-name">{r.titre}</span>
+              <span className="course-meta">
+                {r.code && <span className="code-pill small-pill">{r.code}</span>}
+                {liveRooms.has(r.id) && <span className="badge live-badge">● En cours</span>}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="secondary small course-forget"
+              onClick={() => { if (window.confirm(`Retirer « ${r.titre} » de tes cours sur ce téléphone ?`)) onForget(r.id) }}
+              aria-label={`Retirer ${r.titre}`}
+            >
+              Retirer
+            </button>
+          </li>
+        ))}
+      </ul>
+      <h2 className="courses-add">Ajouter un cours</h2>
+      {children}
+    </main>
+  )
+}
+
+// ---------- Une salle : « Aujourd'hui » et « Historique » ----------
+function Room({ room, onBack }) {
+  const { sessions, current, loaded } = useRoomSessions(room.id)
+  const data = useRoomQuestions(room.id, 10000)
+  const [tab, setTab] = useState('today')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  const live = !!current
+
+  // Passage en séance / hors séance en direct
+  useEffect(() => {
+    if (!loaded) return
+    setTab(live ? 'today' : 'history')
+    setStatus('')
+  }, [live, loaded])
 
   async function sendSignal() {
     setBusy(true)
@@ -111,17 +235,50 @@ function Room({ room, onLeave }) {
     <main className="page">
       <header className="topbar">
         <Logo size="sm" />
-        <button className="secondary small" onClick={onLeave}>Quitter</button>
+        <button className="secondary small" onClick={onBack}>Mes cours</button>
       </header>
       <div className="room-head">
         <strong className="room-title">{room.titre}</strong>
+        {live && <span className="badge live-badge">● En cours</span>}
         {room.code && <span className="code-pill">{room.code}</span>}
       </div>
-      <button className="lost-button" onClick={sendSignal} disabled={busy}>
-        Je suis perdu 😵
-      </button>
-      {status && <p className="info">{status}</p>}
-      <StudentQuestions roomId={room.id} />
+
+      {loaded && !live && (
+        <p className="session-banner">Pas de séance en cours. Tu peux consulter l'historique.</p>
+      )}
+
+      <div className="auth-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'today'} disabled={!live}
+          className={tab === 'today' ? 'active' : ''} onClick={() => setTab('today')}>
+          Aujourd'hui
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'history'}
+          className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
+          Historique
+        </button>
+      </div>
+
+      {!loaded && <p className="info">Chargement…</p>}
+
+      {loaded && tab === 'today' && live && (
+        <>
+          <button className="lost-button" onClick={sendSignal} disabled={busy}>
+            Je suis perdu 😵
+          </button>
+          {status && <p className="info">{status}</p>}
+          <StudentQuestions roomId={room.id} sessionId={current.id} data={data} />
+        </>
+      )}
+
+      {loaded && tab === 'history' && (
+        <SessionHistory
+          sessions={sessions}
+          questions={data.questions}
+          reactions={data.reactions}
+          openAll
+          emptyText="Aucune séance passée pour l'instant."
+        />
+      )}
     </main>
   )
 }

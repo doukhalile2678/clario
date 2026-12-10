@@ -34,7 +34,7 @@ export default function useRoomQuestions(roomId, pollMs) {
       const [q, r] = await Promise.all([
         supabase
           .from('questions')
-          .select('id, room_id, texte, created_at')
+          .select('id, room_id, session_id, texte, created_at, answered_at')
           .eq('room_id', roomId)
           .order('created_at', { ascending: true }),
         supabase.rpc('get_room_reactions', { p_room_id: roomId }),
@@ -58,7 +58,7 @@ export default function useRoomQuestions(roomId, pollMs) {
     const channel = supabase
       .channel(`questions-${roomId}-${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'questions', filter: `room_id=eq.${roomId}` },
+        { event: '*', schema: 'public', table: 'questions', filter: `room_id=eq.${roomId}` },
         () => reload())
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'reactions' },

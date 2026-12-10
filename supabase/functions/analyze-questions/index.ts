@@ -1,6 +1,6 @@
 // =====================================================================
 //  Clario AI — Edge Function « analyze-questions »
-//  Regroupe par thèmes (via Groq) les questions des 15 dernières minutes.
+//  Regroupe par thèmes (via Groq) les questions de la SÉANCE EN COURS de la salle.
 //  Fichier unique, à coller dans : Supabase > Edge Functions > Deploy a new function
 //  Secrets requis : GROQ_API_KEY, GROQ_MODEL
 //  (SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement)
@@ -13,7 +13,6 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-const WINDOW_MINUTES = 15
 const MAX_QUESTIONS = 200
 const MAX_THEMES = 8
 const GROQ_TIMEOUT_MS = 30_000
@@ -145,13 +144,20 @@ Deno.serve(async (req) => {
     if (!room) return fail(404, 'Salle introuvable.')
     if (room.prof_id !== userId) return fail(403, 'Accès refusé : seul le prof de cette salle peut lancer l’analyse.')
 
-    // ---- 4. Questions des 15 dernières minutes ----
-    const since = new Date(Date.now() - WINDOW_MINUTES * 60_000).toISOString()
+    // ---- 4. Séance en cours et ses questions ----
+    const { data: session, error: sError } = await admin
+      .from('sessions')
+      .select('id')
+      .eq('room_id', roomId)
+      .is('ended_at', null)
+      .maybeSingle()
+    if (sError) return fail(500, `Lecture de la séance impossible : ${sError.message}`)
+    if (!session) return fail(409, 'Aucune séance en cours : démarrez une séance pour analyser ses questions.')
+
     const { data: questions, error: qError } = await admin
       .from('questions')
       .select('id, texte')
-      .eq('room_id', roomId)
-      .gte('created_at', since)
+      .eq('session_id', session.id)
       .order('created_at', { ascending: true })
       .limit(MAX_QUESTIONS)
     if (qError) return fail(500, `Lecture des questions impossible : ${qError.message}`)
@@ -159,7 +165,7 @@ Deno.serve(async (req) => {
       return json(200, {
         themes: [],
         analysed: 0,
-        message: `Aucune question dans les ${WINDOW_MINUTES} dernières minutes : rien à analyser.`,
+        message: 'Aucune question dans cette séance pour l\u2019instant : rien à analyser.',
       })
     }
 
@@ -211,18 +217,18 @@ Deno.serve(async (req) => {
     }
     if (themes.length === 0) return fail(502, 'L’IA n’a renvoyé aucun thème exploitable. Relancez l’analyse.')
 
-    // ---- 7. Remplacer les anciens thèmes de la salle ----
+    // ---- 7. Remplacer les thèmes de CETTE séance (ceux des séances passées restent) ----
     const { data: inserted, error: insError } = await admin
       .from('themes')
-      .insert(themes.map((t) => ({ room_id: roomId, ...t })))
-      .select('id, room_id, titre, resume, question_ids, created_at')
+      .insert(themes.map((t) => ({ room_id: roomId, session_id: session.id, ...t })))
+      .select('id, room_id, session_id, titre, resume, question_ids, created_at')
     if (insError) return fail(500, `Enregistrement des thèmes impossible : ${insError.message}`)
 
     const newIds = inserted!.map((t) => t.id)
     const { error: delError } = await admin
       .from('themes')
       .delete()
-      .eq('room_id', roomId)
+      .eq('session_id', session.id)
       .not('id', 'in', `(${newIds.join(',')})`)
     if (delError) return fail(500, `Suppression des anciens thèmes impossible : ${delError.message}`)
 
