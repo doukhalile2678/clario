@@ -3,8 +3,12 @@
 //  (animations ET sons), avec le modèle actuel : salles, séances,
 //  présence Realtime, anti-spam.
 //
-//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants]
+//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade]
 //           (15 étudiants par défaut, 30 au maximum)
+//
+//  --cascade : test court de la montée en cascade sur le mur. 6 questions,
+//              puis (après Entrée) 8 étudiants différents mettent 🤯 sur la
+//              DERNIÈRE question, un toutes les 400 ms.
 //
 //  Le script ne modifie rien dans l'appli : il se comporte exactement comme
 //  des téléphones d'étudiants (connexion anonyme, join_room, signals,
@@ -188,25 +192,32 @@ const EMOJIS = ['👍', '🤯', '🔥', '💡']
 
 // ---------- Programme principal ----------
 async function main() {
-  const code = (process.argv[2] ?? '').trim().toUpperCase()
-  const wanted = Number.parseInt(process.argv[3] ?? `${DEFAULT_STUDENTS}`, 10)
+  const args = process.argv.slice(2)
+  const cascade = args.includes('--cascade')
+  const positional = args.filter((a) => !a.startsWith('--'))
+  const code = (positional[0] ?? '').trim().toUpperCase()
+  const wanted = Number.parseInt(positional[1] ?? `${DEFAULT_STUDENTS}`, 10)
 
   if (!URL || !KEY) {
     console.log(c.red('\n  Variables manquantes. Lance le script avec :'))
-    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants]\n')
+    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade]\n')
     process.exit(1)
   }
   if (!/^[A-Z0-9]{6}$/.test(code)) {
     console.log(c.red('\n  Code de salle manquant ou invalide (6 caractères).'))
-    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants]\n')
+    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade]\n')
     process.exit(1)
   }
   if (!Number.isFinite(wanted) || wanted < 1) {
     console.log(c.red('\n  Le nombre d\'étudiants doit être un entier entre 1 et 30.\n'))
     process.exit(1)
   }
-  const count = Math.min(wanted, MAX_STUDENTS)
+  let count = Math.min(wanted, MAX_STUDENTS)
   if (wanted > MAX_STUDENTS) warn(`Maximum ${MAX_STUDENTS} étudiants : on en simule ${MAX_STUDENTS}.`)
+  if (cascade && count < CASCADE_REACTORS) {
+    warn(`Mode --cascade : il faut ${CASCADE_REACTORS} étudiants différents, on en simule ${CASCADE_REACTORS}.`)
+    count = CASCADE_REACTORS
+  }
 
   rl = readline.createInterface({ input: process.stdin, output: process.stdout })
   rl.on('SIGINT', () => shutdown(130))
@@ -254,6 +265,8 @@ async function main() {
   const session = open
   ok(`Salle « ${room.titre} » trouvée, séance en cours depuis ${new Date(session.started_at).toLocaleTimeString('fr-FR')}`)
   log(c.dim('Les étudiants simulés resteront membres de la salle (comme de vrais étudiants).'))
+
+  if (cascade) return runCascade({ code, room, session, first, count })
 
   box('AVANT DE COMMENCER', [
     '1. Ouvre /prof sur l\'écran (ou le vidéoprojecteur), dans la salle :',
@@ -575,6 +588,124 @@ async function main() {
     box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)
   }
   await shutdown(errors.length ? 1 : 0)
+}
+
+// =====================================================================
+//  --cascade : test court de la montée en cascade
+// =====================================================================
+const CASCADE_REACTORS = 8
+const CASCADE_GAP_MS = 400
+const CASCADE_QUESTIONS = [
+  'Comment factorielle(3) se déroule étape par étape ?',
+  'Pourquoi faut-il un cas de base ?',
+  'Que se passe-t-il dans la pile d’appels ?',
+  'Récursif ou itératif : lequel choisir ?',
+  'C’est quoi exactement un stack overflow ?',
+  'Fibonacci récursif, pourquoi c’est si lent ?', // la DERNIÈRE : elle va grimper
+]
+
+async function runCascade({ code, room, session, first, count }) {
+  box('MODE --cascade · AVANT DE COMMENCER', [
+    '1. Ouvre /prof dans la salle et clique « Commencer le cours → »',
+    '   (le mur des questions doit être visible).',
+    '2. Clique une fois « Tester le son » et monte le volume.',
+  ])
+  await waitEnter('Prêt ? Appuie sur Entrée…')
+
+  // Connexion des étudiants (présence comprise)
+  log(c.bold(`Connexion de ${count} étudiants…`))
+  try {
+    await first.track(room.id)
+  } catch (e) {
+    fail('Connexion', `${first.name} : ${e.message}`)
+  }
+  for (let i = 1; i < count && !shuttingDown; i++) {
+    const s = new Student(i)
+    try {
+      await s.signIn()
+    } catch (e) {
+      if (isRateLimit(e)) {
+        explainRateLimit()
+        warn(`On continue avec les ${students.filter((x) => x.present).length} étudiants déjà connectés.`)
+        break
+      }
+      fail('Connexion', `${s.name} : connexion anonyme refusée (${e.message})`)
+      continue
+    }
+    students.push(s)
+    try {
+      await s.join(code)
+      await s.track(room.id)
+    } catch (e) {
+      fail('Connexion', `${s.name} : ${e.message}`)
+    }
+    await jitter(150, 300)
+  }
+  const present = students.filter((s) => s.present)
+  ok(`${present.length} étudiant(s) connecté(s)`)
+  if (present.length === 0) return shutdown(1)
+
+  // 6 questions, chacune par un étudiant différent (anti-spam respecté)
+  log(c.bold(`${CASCADE_QUESTIONS.length} questions…`))
+  for (let i = 0; i < CASCADE_QUESTIONS.length && !shuttingDown; i++) {
+    const s = present[i % present.length]
+    try {
+      await s.ask(room.id, CASCADE_QUESTIONS[i])
+      ok(`${s.name} : « ${CASCADE_QUESTIONS[i]} »`)
+    } catch (e) {
+      fail('Questions', `${s.name} : ${e.message}`)
+    }
+    await jitter(900, 1400)
+  }
+
+  // La DERNIÈRE question posée (la plus récente de la séance)
+  await sleep(800)
+  const { data: last, error } = await first.client
+    .from('questions')
+    .select('id, texte, created_at')
+    .eq('room_id', room.id)
+    .eq('session_id', session.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error || !last) {
+    fail('Questions', `dernière question introuvable : ${error?.message ?? 'aucune question visible'}`)
+    return shutdown(1)
+  }
+
+  const reactors = present.slice(-CASCADE_REACTORS).reverse()
+  box('CASCADE — À VÉRIFIER', [
+    `« ${short(last.texte, 50)} » est en bas du mur.`,
+    `${reactors.length} étudiants différents vont mettre 🤯 dessus, un toutes les 400 ms :`,
+    '☐ elle monte MARCHE PAR MARCHE (un échange avec chaque voisine, pas de saut)',
+    '☐ elle reste soulevée (plus grande, lueur bleue) pendant toute la montée',
+    '☐ son numéro de rang défile à chaque marche',
+    '☐ chaque question dépassée fléchit et affiche « ↓ »',
+    '☐ une note douce par marche, un peu plus haute à chaque fois',
+    '☐ arrivée 1re : badge « ↑ Dépasse X questions », couronne 👑 qui tombe,',
+    '  particules vert citron, bordure qui pulse deux fois, accord égrené',
+    '☐ la hauteur du mur ne change pas pendant la montée',
+    'Note : dès le 1er 🤯 elle a assez de points pour passer 1re ;',
+    'les suivants vérifient qu\'elle y reste (compteur 🤯 qui fait « pop »).',
+  ])
+  await waitEnter('Appuie sur Entrée pour lancer les 🤯…')
+
+  for (const s of reactors) {
+    if (shuttingDown) return
+    try {
+      await s.react(last.id, '🤯')
+      ok(`${s.name} : 🤯`)
+    } catch (e) {
+      fail('Cascade', `${s.name} : ${e.message}`)
+    }
+    await sleep(CASCADE_GAP_MS)
+  }
+  await sleep(3000)
+
+  if (errors.length === 0) box('RÉSUMÉ', ['Aucune erreur côté étudiants simulés. ✔'], c.green)
+  else box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)
+  await waitEnter('Appuie sur Entrée pour déconnecter les étudiants et quitter…')
+  return shutdown(errors.length ? 1 : 0)
 }
 
 function short(text, max = 42) {
