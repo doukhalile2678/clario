@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { supabase } from './supabase.js'
+import Logo from './Logo.jsx'
 
 const AuthContext = createContext({ user: null, loading: true })
 
@@ -37,7 +38,14 @@ export function useProf() {
 export function RequireProf({ children }) {
   const { prof, loading } = useProf()
   const location = useLocation()
-  if (loading) return <main className="page"><p className="info">Chargement…</p></main>
+  if (loading) {
+    return (
+      <main className="page">
+        <Logo size="lg" animated />
+        <p className="info">Chargement…</p>
+      </main>
+    )
+  }
   if (!prof) {
     // Ancien lien /prof?mode=signup (landing, favoris) : ouvre directement l'inscription
     const signup = new URLSearchParams(location.search).get('mode') === 'signup'

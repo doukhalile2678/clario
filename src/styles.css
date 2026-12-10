@@ -1726,7 +1726,7 @@ body.print-body { background: #FFFFFF; color: #000000; }
 }
 .print-qr h1 { margin: 0; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 2.6rem; letter-spacing: -.02em; }
 .print-qr-hint, .print-qr-or { margin: 0; font-size: 1.2rem; color: #333333; }
-.print-qr svg { width: min(560px, 80vw); height: auto; display: block; }
+.print-qr > svg { width: min(560px, 80vw); height: auto; display: block; } /* le QR seulement, pas le logo */
 .print-qr-code {
   font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 4.5rem; letter-spacing: .14em;
   padding: 4px 24px; border: 3px solid #000000; border-radius: 18px; color: #000000;
@@ -2280,3 +2280,15 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: none; }
 }
+
+/* =====================================================================
+   Logo « Le déclic » (composant ClarioLogo) : intégration
+   ===================================================================== */
+.logo-link { display: inline-flex; align-items: center; color: inherit; }
+.brand-lg .logo-link { padding: 4px 0; }
+.ld-logo { text-decoration: none; color: #F4F4F1; }
+.ld-hero-logo { margin-bottom: 22px; line-height: 0; }
+.ld-footer-logo { display: inline-flex; align-items: center; }
+.print-qr-logo { line-height: 0; margin-bottom: 4px; }
+/* Écran de séance : petit symbole en tête de la barre (se redessine après l'analyse IA) */
+.course-logo { flex: none; display: inline-flex; align-items: center; }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import ClarioLogo from './ClarioLogo.jsx'
 
 /** Ouvre la page imprimable du QR d'une salle dans un nouvel onglet. */
 export function openPrintQr(room) {
@@ -24,6 +25,7 @@ export default function PrintQr() {
 
   return (
     <main className="print-qr">
+      <div className="print-qr-logo"><ClarioLogo size={26} theme="light" /></div>
       <h1>{titre}</h1>
       <p className="print-qr-hint">Scannez le QR code pour rejoindre la salle</p>
       <QRCodeSVG value={joinUrl} size={560} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />

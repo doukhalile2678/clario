@@ -6,6 +6,7 @@ import LostRing, { lostPercent } from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
 import Logo from './Logo.jsx'
+import { ClarioSymbol } from './ClarioLogo.jsx'
 import { Crumbs } from './ProfHeader.jsx'
 import { profRoomPath } from './profRooms.js'
 import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
@@ -51,6 +52,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [revealing, setRevealing] = useState(false)   // questions qui redeviennent nettes
   const [panelReady, setPanelReady] = useState(true)
   const [panelKey, setPanelKey] = useState(0)
+  const [logoReplay, setLogoReplay] = useState(0) // analyse IA terminée : le petit logo se redessine
   const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text }
   const [soundOn, setSoundOn] = useState(sound.isEnabled())
   const [volume, setVolume] = useState(sound.getVolume())
@@ -227,6 +229,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     // Les questions redeviennent nettes une par une, puis le bloc Thèmes arrive
     setRevealing(true)
     sound.play('tada')
+    setLogoReplay((n) => n + 1)
     const revealMs = revealDuration(questions.length)
     timers.current.push(setTimeout(() => {
       setRevealing(false)
@@ -394,6 +397,9 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     <div className="screen course">
       <div className="pf-halo pf-halo-course" aria-hidden="true" />
       <header className="course-bar">
+        <span className="course-logo" title="Clario AI">
+          <ClarioSymbol key={logoReplay} size={30} animated={logoReplay > 0} title="Clario AI" />
+        </span>
         <button className="mini-qr" onClick={() => setQrOpen(true)} title="Agrandir le QR code" aria-label="Agrandir le QR code">
           <QRCodeSVG value={joinUrl} size={96} marginSize={1} bgColor="#FFFFFF" fgColor="#000000" />
         </button>

@@ -26,7 +26,7 @@ export function ProfLoginPage() {
 
   return (
     <main className="page">
-      <Logo size="lg" slogan />
+      <Logo size="lg" slogan animated />
       <p className="page-kicker">Espace enseignant·e</p>
 
       <div className="auth-tabs" role="tablist">

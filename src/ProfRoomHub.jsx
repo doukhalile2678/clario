@@ -8,6 +8,7 @@ import { useRoomNudges } from './realtime.js'
 import { signOutProf, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { deleteRoom, profRoomPath, renameRoom, sessionPath } from './profRooms.js'
+import Logo from './Logo.jsx'
 
 /** Salle lue d'après l'adresse /prof/salles/:id (le prof ne voit que les siennes). */
 function useProfRoom(id) {
@@ -35,6 +36,8 @@ function useProfRoom(id) {
 function RoomMessage({ text, error }) {
   return (
     <main className="page">
+      {/* Écran de chargement : le logo se dessine une fois */}
+      {!error && <Logo size="lg" animated />}
       {error ? <p className="error" role="alert">{text}</p> : <p className="info">{text}</p>}
       <Link className="discreet" to="/prof">← Mes salles</Link>
     </main>

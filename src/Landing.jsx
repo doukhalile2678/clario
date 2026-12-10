@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import ClarioLogo from './ClarioLogo.jsx'
 import { RingDemo, WallDemo, AnalysisDemo } from './LandingDemos.jsx'
 
 const WORDS = ['décroche.', 'doute.', 'a une question.', 'a tout compris.']
@@ -43,7 +44,9 @@ export default function Landing({ join }) {
     <div className="ld">
       <nav className="ld-nav">
         <div className="ld-wrap ld-nav-inner">
-          <a href="#haut" className="ld-logo">Clario <span className="ld-ai">AI</span></a>
+          <a href="#haut" className="ld-logo" aria-label="Clario AI, haut de la page">
+            <ClarioLogo size={24} animated />
+          </a>
           <div className="ld-links">
             <a href="#prof">Pour les profs</a>
             <a href="#etudiants">Pour les étudiants</a>
@@ -55,6 +58,10 @@ export default function Landing({ join }) {
 
       <header id="haut" className="ld-hero">
         <div className="ld-wrap ld-hero-inner">
+          {/* Le déclic : la spirale se dénoue et s'allume, en boucle */}
+          <div className="ld-in ld-hero-logo">
+            <ClarioLogo symbolOnly size={96} animated loop />
+          </div>
           <h1 className="ld-in">Sachez quand votre amphi<br /><ChangingWord /></h1>
           <p className="ld-in ld-d1 ld-lead">
             Les étudiants signalent anonymement qu'ils sont perdus et posent leurs questions. L'IA vous dit quoi réexpliquer, en direct.
@@ -152,7 +159,7 @@ export default function Landing({ join }) {
 
       <footer className="ld-footer">
         <div className="ld-wrap ld-footer-inner">
-          <span className="ld-footer-logo">Clario <span>AI</span></span>
+          <span className="ld-footer-logo"><ClarioLogo size={18} /></span>
           <span>L'assistant IA qui dit au prof ce que la salle n'a pas compris.</span>
         </div>
       </footer>
