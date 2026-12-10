@@ -1,23 +1,24 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import { EMOJIS } from './useRoomQuestions.js'
 import { MAX_REVEAL_STAGGER } from './analysisTiming.js'
 
-const STEP_MS = 250          // un échange entre voisins
+const STEP_MS = 250          // une marche (échange avec la question juste au-dessus)
 const MAX_CLIMB_MS = 2500    // une montée complète dure au plus 2,5 s
-const BASE_MS = 450          // déplacements simples (nouvelle question, question traitée…)
-const STEP_EASE = 'cubic-bezier(.3, 1.15, .5, 1)' // léger rebond à chaque marche
-const LIFT = 1.04            // la question qui grimpe reste soulevée
+const LAYOUT_SPRING = { type: 'spring', stiffness: 400, damping: 35 }
+const LIFT = 1.03            // la carte qui monte est légèrement soulevée
+const FLASH_MS = 1200        // flash de lueur vert citron
 const DOWN_MS = 1500         // « ↓ » sur la question dépassée
-const RISE_MS = 3000         // badge « ↑ Dépasse X questions »
-const BURST_MS = 900         // couronne + particules quand une question passe première
+const RISE_MS = 3000         // badge « ↑ Monte au rang X »
+const BURST_MS = 900         // couronne + particules quand une question devient première
 const PARTICLES = Array.from({ length: 12 }, (_, i) => ({
   angle: Math.round((360 / 12) * i + (i % 2 ? 9 : -6)),
   dist: 46 + ((i * 17) % 30),
 }))
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i])
 
+// Score de priorité : 🤯 = 2 points, les autres emojis = 1 point
 function scoreOf(counts) {
   let score = 0
   for (const [emoji, v] of Object.entries(counts ?? {})) score += v.total * (emoji === '🤯' ? 2 : 1)
@@ -49,10 +50,13 @@ function planClimb(display, target) {
 }
 
 export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide }) {
+  const reduce = useReducedMotion()
+
+  // Tri réel : score décroissant, la plus ancienne devant à égalité ; traitées en bas ; masquées absentes
   const ranked = useMemo(() =>
     questions
+      .filter((q) => !q.hidden_at)
       .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
-      // Les questions traitées descendent en bas du mur
       .sort((a, b) => (a.answered_at ? 1 : 0) - (b.answered_at ? 1 : 0)
         || b.score - a.score || new Date(a.created_at) - new Date(b.created_at)),
   [questions, reactions])
@@ -61,63 +65,55 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
   // Ordre AFFICHÉ, distinct de l'ordre réel : il le rejoint marche par marche
   const [order, setOrder] = useState(() => ranked.map((q) => q.id))
   const [settled, setSettled] = useState(0) // fin d'une montée : relance la comparaison
-  const climbing = useRef(false)
+  const climbingRef = useRef(false)
   const shownScore = useRef(new Map(ranked.map((q) => [q.id, q.score])))
-  const stepInfo = useRef(null) // { climber, passed, lifted, firstStep, dur } pendant un échange
 
-  const nodes = useRef(new Map())
-  const tops = useRef(new Map())
-  const [rising, setRising] = useState({}) // id -> { passed, stamp }
-  const [burst, setBurst] = useState(null) // { id, stamp } : question qui vient de passer première
-  const moveTimers = useRef(new Map())
+  const [climber, setClimber] = useState(null)   // id de la carte qui monte (soulevée)
+  const [flash, setFlash] = useState(null)       // { id, stamp } : lueur vert citron 1,2 s
+  const [passed, setPassed] = useState({})       // id -> stamp : carte dépassée (fléchit, « ↓ »)
+  const [rising, setRising] = useState({})       // id -> { rank, stamp } : badge « ↑ Monte au rang X »
+  const [burst, setBurst] = useState(null)       // { id, stamp } : vient de devenir première
   const timers = useRef([])
   const rankCallback = useRef(onRankChange)
   rankCallback.current = onRankChange
 
-  useEffect(() => () => {
-    timers.current.forEach(clearTimeout)
-    moveTimers.current.forEach(clearTimeout)
-  }, [])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms))
 
-  // Marque une carte (data-move="up" | "down"), sans re-rendu React
-  function markMove(id, move, ms) {
-    const el = nodes.current.get(id)
-    if (!el) return
-    clearTimeout(moveTimers.current.get(id))
-    el.dataset.move = move
-    if (ms) moveTimers.current.set(id, setTimeout(() => { if (el.dataset.move === move) delete el.dataset.move }, ms))
-  }
-  function unmark(id) {
-    const el = nodes.current.get(id)
-    clearTimeout(moveTimers.current.get(id))
-    if (el) delete el.dataset.move
+  function markPassed(id) {
+    const stamp = Date.now() + Math.random()
+    setPassed((p) => ({ ...p, [id]: stamp }))
+    later(() => setPassed((p) => {
+      if (p[id] !== stamp) return p
+      const copy = { ...p }
+      delete copy[id]
+      return copy
+    }), DOWN_MS)
   }
 
   function arrive(climbs, finalOrder) {
+    if (!climbs.size) return
     const stamp = Date.now()
     const ups = {}
-    for (const [id, passed] of climbs) ups[id] = { passed, stamp }
-    if (!Object.keys(ups).length) return
+    for (const id of climbs.keys()) ups[id] = { rank: finalOrder.indexOf(id) + 1, stamp }
     setRising((r) => ({ ...r, ...ups }))
-    timers.current.push(setTimeout(() => {
-      setRising((r) => {
-        const copy = { ...r }
-        for (const id of Object.keys(ups)) if (copy[id]?.stamp === stamp) delete copy[id]
-        return copy
-      })
-    }, RISE_MS))
-    // Arrivée en tête : couronne qui tombe, particules, bordure qui pulse
+    later(() => setRising((r) => {
+      const copy = { ...r }
+      for (const id of Object.keys(ups)) if (copy[id]?.stamp === stamp) delete copy[id]
+      return copy
+    }), RISE_MS)
+    // Devient première : couronne qui tombe, particules, double pulsation, accord
     const leader = finalOrder.find((id) => !byId.get(id)?.answered_at)
     if (leader && ups[leader]) {
       setBurst({ id: leader, stamp })
       rankCallback.current?.('first')
-      timers.current.push(setTimeout(() => setBurst((b) => (b?.stamp === stamp ? null : b)), BURST_MS))
+      later(() => setBurst((b) => (b?.stamp === stamp ? null : b)), BURST_MS)
     }
   }
 
   // Quand l'ordre réel change : montée en cascade (les changements suivants attendent la fin)
   useEffect(() => {
-    if (climbing.current) return
+    if (climbingRef.current) return
     const target = ranked.map((q) => q.id)
     if (sameOrder(order, target)) {
       shownScore.current = new Map(ranked.map((q) => [q.id, q.score]))
@@ -128,77 +124,50 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
     const earned = new Set(steps
       .map((st) => st.climber)
       .filter((id) => !byId.get(id)?.answered_at && (byId.get(id)?.score ?? 0) > (shownScore.current.get(id) ?? 0)))
-    const climbs = new Map() // id -> nombre de questions dépassées
+    const climbs = new Map() // id -> nombre de marches
     for (const st of steps) if (earned.has(st.climber)) climbs.set(st.climber, (climbs.get(st.climber) ?? 0) + 1)
     shownScore.current = new Map(ranked.map((q) => [q.id, q.score]))
 
-    if (reducedMotion() || earned.size === 0) {
+    if (reduce || earned.size === 0) {
       // Pas de montée à jouer (ou mouvements réduits) : nouvel ordre direct, badges seulement
-      stepInfo.current = { dur: BASE_MS }
       setOrder(target)
-      if (earned.size && reducedMotion()) rankCallback.current?.('rise')
+      if (earned.size && reduce) rankCallback.current?.('rise')
       arrive(climbs, target)
       return
     }
 
-    climbing.current = true
-    stepInfo.current = { dur: BASE_MS }
+    climbingRef.current = true
     if (!sameOrder(base, order)) setOrder(base)
     const per = Math.min(STEP_MS, MAX_CLIMB_MS / steps.length)
     const climbed = new Map()
     steps.forEach((st, k) => {
-      timers.current.push(setTimeout(() => {
+      later(() => {
         const lifted = earned.has(st.climber)
         const count = climbed.get(st.climber) ?? 0
         climbed.set(st.climber, count + 1)
-        stepInfo.current = { ...st, lifted, firstStep: count === 0, dur: per }
-        setOrder(st.order)
-        if (lifted) rankCallback.current?.('step', count)
-      }, k * per))
+        if (lifted) {
+          setClimber(st.climber)
+          if (count === 0) {
+            const stamp = Date.now()
+            setFlash({ id: st.climber, stamp })
+            later(() => setFlash((f) => (f?.stamp === stamp ? null : f)), FLASH_MS)
+          }
+          markPassed(st.passed)
+          rankCallback.current?.('step', count)
+        }
+        setOrder(st.order) // framer-motion fait glisser chaque marche
+      }, k * per)
     })
-    timers.current.push(setTimeout(() => {
-      for (const id of earned) unmark(id)
-      stepInfo.current = null
-      climbing.current = false
+    later(() => {
+      setClimber(null)
+      climbingRef.current = false
       arrive(climbs, steps[steps.length - 1].order)
       setSettled((x) => x + 1)
-    }, steps.length * per + 60))
-  }, [ranked, order, settled])
-
-  // FLIP (Web Animations, uniquement transform) à chaque changement de l'ordre affiché
-  useLayoutEffect(() => {
-    const info = stepInfo.current
-    const reduce = reducedMotion()
-    for (const [id, el] of nodes.current) {
-      const newTop = el.offsetTop
-      const oldTop = tops.current.get(id)
-      tops.current.set(id, newTop)
-      const isClimber = info?.climber === id && info.lifted
-      const isPassed = info?.passed === id && info.lifted
-      if (isClimber) markMove(id, 'up') // reste soulevée jusqu'à l'arrivée
-      if (isPassed) markMove(id, 'down', DOWN_MS)
-      if (reduce || oldTop === undefined || oldTop === newTop || !el.animate) continue
-      const dy = oldTop - newTop
-      const frames = isClimber
-        ? [
-            { transform: `translateY(${dy}px) scale(${info.firstStep ? 1 : LIFT})` },
-            { transform: `translateY(0) scale(${LIFT})` },
-          ]
-        : isPassed
-          ? [
-              { transform: `translateY(${dy}px) scale(1)` },
-              { transform: `translateY(${Math.round(dy * 0.4)}px) scale(.98)`, offset: 0.5 },
-              { transform: 'translateY(0) scale(1)' },
-            ]
-          : [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }]
-      el.getAnimations?.().forEach((a) => { if (a.id === 'flip') a.cancel() })
-      const anim = el.animate(frames, { duration: info?.dur ?? BASE_MS, easing: STEP_EASE })
-      anim.id = 'flip'
-    }
-  }, [order])
+    }, steps.length * per + 80)
+  }, [ranked, order, settled, reduce])
 
   const shown = order.map((id) => byId.get(id)).filter(Boolean)
-  const n = questions.length
+  const n = ranked.length
 
   return (
     <section className={`wall${scanning ? ' is-scanning' : ''}`}>
@@ -210,96 +179,24 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
         <p className="wall-empty">Les questions des étudiants apparaîtront ici.</p>
       ) : (
         <ol className={`wall-list${revealing ? ' revealing' : ''}`}>
-          {shown.map((q, i) => {
-            const rise = rising[q.id]
-            const tag = tags?.[q.id]
-            const answered = !!q.answered_at
-            const lead = i === 0 && !answered
-            const bursting = lead && burst?.id === q.id
-            return (
-              <li
+          <AnimatePresence initial={false} mode="popLayout">
+            {shown.map((q, i) => (
+              <WallCard
                 key={q.id}
-                ref={(el) => {
-                  if (el) nodes.current.set(q.id, el)
-                  else { nodes.current.delete(q.id); tops.current.delete(q.id) }
-                }}
-                style={{ '--i': Math.min(i, MAX_REVEAL_STAGGER) }}
-                className={`wall-item${lead ? ' first' : ''}${rise ? ' rising' : ''}${tag?.offTopic ? ' off-topic' : ''}${answered ? ' answered' : ''}`}
-              >
-                <div className="wall-rank">
-                  {answered ? '✓' : lead ? (
-                    <span key={bursting ? burst.stamp : 'crown'} className={`crown${bursting ? ' crown-drop' : ''}`}>👑</span>
-                  ) : (
-                    <span className="rank-clip"><span key={i + 1} className="rank-roll">{i + 1}</span></span>
-                  )}
-                  <span className="wall-down" aria-hidden="true">↓</span>
-                </div>
-                {bursting && (
-                  <span key={burst.stamp} className="lead-fx" aria-hidden="true">
-                    <span className="lead-pulse" />
-                    <span className="lead-burst">
-                      {PARTICLES.map((p, k) => (
-                        <i key={k} style={{ '--a': `${p.angle}deg`, '--d': `${p.dist}px` }} />
-                      ))}
-                    </span>
-                  </span>
-                )}
-                <div className="wall-body">
-                  <div className="wall-badges">
-                    {lead && <span className="badge prio">Priorité</span>}
-                    {answered && <span className="badge done">✓ Traitée</span>}
-                    {rise && (
-                      <span key={rise.stamp} className="badge up">
-                        ↑ Dépasse {rise.passed} question{rise.passed > 1 ? 's' : ''}
-                      </span>
-                    )}
-                  </div>
-                  <p className="wall-text">{q.texte}</p>
-                  <div className="wall-foot">
-                    <div className="chips">
-                      {EMOJIS.filter((e) => q.counts[e]?.total > 0).map((e) => (
-                        <span key={e} className="chip">
-                          {e} <span key={q.counts[e].total} className="pop">{q.counts[e].total}</span>
-                        </span>
-                      ))}
-                    </div>
-                    {tag && (
-                      <span className="theme-tag" style={{ background: tag.color.bg, color: tag.color.fg }}>
-                        ✓ {tag.label}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {(onHide || onToggleAnswered) && (
-                <div className="wall-acts">
-                {onToggleAnswered && (
-                  <button
-                    type="button"
-                    className={`answer-btn${answered ? ' on' : ''}`}
-                    onClick={() => onToggleAnswered(q)}
-                    title={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
-                    aria-label={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
-                    aria-pressed={answered}
-                  >
-                    ✓
-                  </button>
-                )}
-                {onHide && (
-                  <button
-                    type="button"
-                    className="hide-btn"
-                    onClick={() => onHide(q)}
-                    title="Masquer cette question aux étudiants"
-                    aria-label="Masquer la question"
-                  >
-                    ⊘
-                  </button>
-                )}
-                </div>
-                )}
-              </li>
-            )
-          })}
+                q={q}
+                index={i}
+                reduce={reduce}
+                tag={tags?.[q.id]}
+                lifted={climber === q.id}
+                flashing={flash?.id === q.id}
+                passedStamp={passed[q.id]}
+                rise={rising[q.id]}
+                burst={burst?.id === q.id ? burst : null}
+                onToggleAnswered={onToggleAnswered}
+                onHide={onHide}
+              />
+            ))}
+          </AnimatePresence>
         </ol>
       )}
       {scanning && (
@@ -309,5 +206,119 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
         </div>
       )}
     </section>
+  )
+}
+
+// ---------- Une carte du mur (motion : glisse vers sa place, jamais de saut) ----------
+function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, burst, onToggleAnswered, onHide, ref }) {
+  const scale = useMotionValue(1)
+  const answered = !!q.answered_at
+  const lead = index === 0 && !answered
+  const bursting = lead && !!burst
+
+  // Soulevée pendant toute la montée
+  useEffect(() => {
+    if (reduce) { scale.set(1); return undefined }
+    const ctrl = animate(scale, lifted ? LIFT : 1, { type: 'spring', stiffness: 500, damping: 30 })
+    return () => ctrl.stop()
+  }, [lifted, reduce, scale])
+
+  // Dépassée : léger fléchissement (0,98 puis retour)
+  useEffect(() => {
+    if (!passedStamp || reduce || lifted) return undefined
+    const ctrl = animate(scale, [1, 0.98, 1], { duration: 0.4, ease: 'easeInOut' })
+    return () => ctrl.stop()
+  }, [passedStamp, reduce, lifted, scale])
+
+  const className = [
+    'wall-item',
+    lead && 'first',
+    rise && 'rising',
+    tag?.offTopic && 'off-topic',
+    answered && 'answered',
+    lifted && 'climbing',
+    flashing && 'flash',
+    passedStamp && 'overtaken',
+  ].filter(Boolean).join(' ')
+
+  return (
+    <motion.li
+      ref={ref}
+      layout={reduce ? false : 'position'}
+      initial={reduce ? false : { opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.25 } }}
+      transition={{ layout: LAYOUT_SPRING, opacity: { duration: 0.3 }, y: { duration: 0.35, ease: 'easeOut' } }}
+      style={{ scale, zIndex: lifted ? 5 : passedStamp ? 1 : 2, '--i': Math.min(index, MAX_REVEAL_STAGGER) }}
+      className={className}
+    >
+      <div className="wall-rank">
+        {answered ? '✓' : lead ? (
+          <span key={bursting ? burst.stamp : 'crown'} className={`crown${bursting ? ' crown-drop' : ''}`}>👑</span>
+        ) : (
+          <span className="rank-clip"><span key={index + 1} className="rank-roll">{index + 1}</span></span>
+        )}
+        <span className="wall-down" aria-hidden="true">↓</span>
+      </div>
+      {bursting && (
+        <span key={burst.stamp} className="lead-fx" aria-hidden="true">
+          <span className="lead-pulse" />
+          <span className="lead-burst">
+            {PARTICLES.map((p, k) => (
+              <i key={k} style={{ '--a': `${p.angle}deg`, '--d': `${p.dist}px` }} />
+            ))}
+          </span>
+        </span>
+      )}
+      <div className="wall-body">
+        <div className="wall-badges">
+          {lead && <span className="badge prio">Priorité</span>}
+          {answered && <span className="badge done">✓ Traitée</span>}
+          {rise && <span key={rise.stamp} className="badge up">↑ Monte au rang {rise.rank}</span>}
+        </div>
+        <p className="wall-text">{q.texte}</p>
+        <div className="wall-foot">
+          <div className="chips">
+            {EMOJIS.filter((e) => q.counts[e]?.total > 0).map((e) => (
+              <span key={e} className="chip">
+                {e} <span key={q.counts[e].total} className="pop">{q.counts[e].total}</span>
+              </span>
+            ))}
+          </div>
+          {tag && (
+            <span className="theme-tag" style={{ background: tag.color.bg, color: tag.color.fg }}>
+              ✓ {tag.label}
+            </span>
+          )}
+        </div>
+      </div>
+      {(onHide || onToggleAnswered) && (
+        <div className="wall-acts">
+          {onToggleAnswered && (
+            <button
+              type="button"
+              className={`answer-btn${answered ? ' on' : ''}`}
+              onClick={() => onToggleAnswered(q)}
+              title={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
+              aria-label={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
+              aria-pressed={answered}
+            >
+              ✓
+            </button>
+          )}
+          {onHide && (
+            <button
+              type="button"
+              className="hide-btn"
+              onClick={() => onHide(q)}
+              title="Masquer cette question aux étudiants"
+              aria-label="Masquer la question"
+            >
+              ⊘
+            </button>
+          )}
+        </div>
+      )}
+    </motion.li>
   )
 }

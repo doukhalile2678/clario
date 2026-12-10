@@ -476,7 +476,7 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
   border-radius: 16px;
   box-shadow: var(--shadow);
   padding: 11px 15px;
-  animation: wall-in .5s ease-out;
+  /* entrée et déplacements : framer-motion (QuestionWall.jsx) */
 }
 @keyframes wall-in {
   from { opacity: 0; transform: translateX(-40px); }
@@ -620,8 +620,8 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
    Analyse IA : flou, scanner, révélation, étiquettes de thème
    ===================================================================== */
 .wall { position: relative; overflow: hidden; }
-.wall-item { transition: filter .35s ease, opacity .35s ease; }
-.wall.is-scanning .wall-item { filter: blur(5px); opacity: .7; }
+.wall-item { transition: filter .35s ease; } /* transform et opacity : framer-motion */
+.wall.is-scanning .wall-item { filter: blur(5px) opacity(.7); }
 
 .scan-overlay {
   position: absolute;
@@ -669,10 +669,10 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
   animation-delay: calc(var(--i) * 80ms);
 }
 @keyframes unblur {
-  from { filter: blur(5px); opacity: .7; }
-  to   { filter: var(--rest-filter, blur(0)); opacity: var(--rest-opacity, 1); }
+  from { filter: blur(5px) opacity(.7); }
+  to   { filter: var(--rest-filter, blur(0) opacity(1)); }
 }
-.wall-item.off-topic { --rest-filter: grayscale(1); --rest-opacity: .5; filter: grayscale(1); opacity: .5; }
+.wall-item.off-topic { --rest-filter: grayscale(1) opacity(.5); filter: grayscale(1) opacity(.5); }
 
 .wall-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .theme-tag {
@@ -1636,7 +1636,7 @@ body.prof .wall-item {
 }
 body.prof .wall-item.first {
   background: #1C2116; border: 2px solid #C6F432;
-  animation: wall-in .5s ease-out, pf-glow 4.5s ease-out .5s infinite;
+  animation: pf-glow 4.5s ease-out .5s infinite;
 }
 @keyframes pf-glow {
   0%, 70%, 100% { box-shadow: 0 0 0 0 rgba(198, 244, 50, 0); }
@@ -1678,7 +1678,7 @@ body.prof .answer-btn.on { background: #14301F; border-color: #1F4D33; color: #4
 /* Hors-sujet : grisé sans baisser l'opacité du texte */
 body.prof .wall-item.off-topic { --rest-opacity: 1; --rest-filter: none; opacity: 1; filter: none; border-style: dashed; }
 body.prof .wall-item.off-topic .wall-text { color: #9CA0A7; }
-body.prof .wall.is-scanning .wall-item { opacity: 1; }
+body.prof .wall.is-scanning .wall-item { filter: blur(5px); }
 body.prof .scan-pill { background: #17181B; color: #F4F4F1; border-color: #3A3B40; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
 
 body.prof .themes {
@@ -1817,7 +1817,7 @@ body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
 
 /* =====================================================================
    Mur : dépassements bien visibles (écran prof ET démos de la landing)
-   Uniquement transform et opacity ; les déplacements sont joués en JS (Web Animations).
+   Déplacements, entrée et sortie : framer-motion (QuestionWall.jsx) ; ici les lueurs et badges.
    ===================================================================== */
 .wall-item { position: relative; }
 /* Lueur bleue + ombre de la question qui passe par-dessus (opacité seulement) */
@@ -1827,12 +1827,18 @@ body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
   inset: -2px;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, .6), 0 0 26px rgba(56, 189, 248, .45), 0 22px 40px -14px rgba(0, 0, 0, .45);
+  box-shadow: 0 0 0 3px rgba(198, 244, 50, .45), 0 0 28px rgba(198, 244, 50, .45);
   opacity: 0;
-  transition: opacity .25s ease;
 }
-.wall-item[data-move="up"] { z-index: 3; }
-.wall-item[data-move="up"]::after { opacity: 1; }
+/* Carte qui monte : ombre plus forte pendant tout le mouvement, flash vert citron 1,2 s */
+.wall-item.climbing, body.prof .wall-item.climbing { box-shadow: 0 22px 44px -14px rgba(0, 0, 0, .55), 0 6px 16px rgba(0, 0, 0, .18); }
+.wall-item.flash::after { animation: climb-flash 1.2s ease-out both; }
+@keyframes climb-flash {
+  0% { opacity: 0; }
+  15% { opacity: 1; }
+  60% { opacity: .85; }
+  100% { opacity: 0; }
+}
 /* Question dépassée : s'assombrit brièvement */
 .wall-item::before {
   content: '';
@@ -1844,7 +1850,7 @@ body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
   opacity: 0;
 }
 body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
-.wall-item[data-move="down"]::before { animation: wall-dim 1s ease both; }
+.wall-item.overtaken::before { animation: wall-dim 1s ease both; }
 @keyframes wall-dim {
   0% { opacity: 0; }
   30% { opacity: 1; }
@@ -1859,7 +1865,7 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
   opacity: 0;
   transition: opacity .2s ease;
 }
-.wall-item[data-move="down"] .wall-down { opacity: 1; }
+.wall-item.overtaken .wall-down { opacity: 1; }
 /* Numéro de rang : compteur qui défile */
 .rank-clip { display: inline-block; overflow: hidden; vertical-align: top; line-height: 1.15; }
 .rank-roll { display: inline-block; animation: rank-roll .45s cubic-bezier(.34, 1.32, .5, 1) both; }
@@ -1910,7 +1916,7 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
 }
 /* Mouvements réduits : pas de mouvement, seulement les badges */
 @media (prefers-reduced-motion: reduce) {
-  .wall-item[data-move="down"]::before, .rank-roll, .crown-drop { animation: none; }
+  .wall-item.overtaken::before, .wall-item.flash::after, .rank-roll, .crown-drop { animation: none; }
   .lead-fx { display: none; }
 }
 
@@ -2085,6 +2091,6 @@ body.student-dark .lost-status.is-error { color: #FF8A7A; }
 @media (prefers-reduced-motion: reduce) { .st-toast { animation: none; } }
 
 /* Mur : la question qui grimpe reste soulevée pendant toute la montée */
-.wall-item { transition: filter .35s ease, opacity .35s ease, transform .3s ease; }
-.wall-item[data-move="up"] { transform: scale(1.04); }
-@media (prefers-reduced-motion: reduce) { .wall-item[data-move="up"] { transform: none; } }
+/* Compteurs d'emoji du mur : « pop » 1 → 1,4 → 1 quand la valeur change */
+.wall .pop { animation-name: pop-wall; }
+@keyframes pop-wall { 0% { transform: scale(1) } 45% { transform: scale(1.4) } 100% { transform: scale(1) } }

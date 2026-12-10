@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { MotionConfig } from 'framer-motion'
 import LostRing from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
@@ -19,6 +20,11 @@ function BrowserFrame({ label, minHeight, children }) {
   const screen = useRef(null)
   const [scale, setScale] = useState(0.6)
   const [screenH, setScreenH] = useState(minHeight)
+  // L'écran de démo est réduit avec transform: scale() : framer-motion doit mesurer
+  // les positions dans l'espace non réduit pour que les cartes glissent au bon endroit
+  const scaleRef = useRef(scale)
+  scaleRef.current = scale
+  const toScreenPoint = useCallback((p) => ({ x: p.x / scaleRef.current, y: p.y / scaleRef.current }), [])
 
   useLayoutEffect(() => {
     const vp = viewport.current
@@ -48,7 +54,7 @@ function BrowserFrame({ label, minHeight, children }) {
           aria-hidden="true"
           style={{ width: SCREEN_W, minHeight: screenH, transform: `scale(${scale})` }}
         >
-          {children}
+          <MotionConfig transformPagePoint={toScreenPoint}>{children}</MotionConfig>
         </div>
       </div>
     </div>
