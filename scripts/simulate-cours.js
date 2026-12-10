@@ -1,0 +1,595 @@
+// =====================================================================
+//  Clario AI — simulation d'un cours complet pour tester l'écran prof
+//  (animations ET sons), avec le modèle actuel : salles, séances,
+//  présence Realtime, anti-spam.
+//
+//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants]
+//           (15 étudiants par défaut, 30 au maximum)
+//
+//  Le script ne modifie rien dans l'appli : il se comporte exactement comme
+//  des téléphones d'étudiants (connexion anonyme, join_room, signals,
+//  questions, set_reaction, présence). Ctrl + C ferme tout proprement.
+// =====================================================================
+import { createClient } from '@supabase/supabase-js'
+import readline from 'node:readline/promises'
+
+// ---------- Réglages ----------
+const DEFAULT_STUDENTS = 15
+const MAX_STUDENTS = 30
+const QUESTION_GAP_MS = 15500 // anti-spam : 1 question / 15 s par étudiant (+ marge)
+const LOST_TARGET = 0.6 // ~60 % de perdus en phase 2
+
+const URL = process.env.VITE_SUPABASE_URL
+const KEY = process.env.VITE_SUPABASE_ANON_KEY
+
+// ---------- Affichage ----------
+const c = {
+  bold: (s) => `\x1b[1m${s}\x1b[0m`,
+  dim: (s) => `\x1b[2m${s}\x1b[0m`,
+  green: (s) => `\x1b[32m${s}\x1b[0m`,
+  yellow: (s) => `\x1b[33m${s}\x1b[0m`,
+  red: (s) => `\x1b[31m${s}\x1b[0m`,
+  cyan: (s) => `\x1b[36m${s}\x1b[0m`,
+  lime: (s) => `\x1b[92m${s}\x1b[0m`,
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const jitter = (min, max) => sleep(min + Math.random() * (max - min))
+const log = (msg) => console.log(`  ${msg}`)
+const ok = (msg) => console.log(`  ${c.green('✔')} ${msg}`)
+const warn = (msg) => console.log(`  ${c.yellow('⚠')} ${msg}`)
+
+const errors = [] // { étape, message }
+function fail(step, message) {
+  errors.push({ step, message })
+  console.log(`  ${c.red('✖')} ${step} : ${message}`)
+}
+
+/** Encadré dessiné dans le terminal. */
+function box(title, lines, color = c.lime) {
+  const width = Math.max(title.length + 4, ...lines.map((l) => l.length + 4), 60)
+  const pad = (s) => s + ' '.repeat(Math.max(0, width - 4 - s.length))
+  console.log('')
+  console.log(color(`╔${'═'.repeat(width - 2)}╗`))
+  console.log(color('║ ') + c.bold(pad(title)) + color(' ║'))
+  console.log(color(`╟${'─'.repeat(width - 2)}╢`))
+  for (const l of lines) console.log(color('║ ') + pad(l) + color(' ║'))
+  console.log(color(`╚${'═'.repeat(width - 2)}╝`))
+}
+
+let rl = null
+async function waitEnter(text = 'Appuie sur Entrée pour lancer la phase…') {
+  if (shuttingDown) return
+  await rl.question(c.cyan(`  ➜ ${text} `))
+}
+
+// ---------- Étudiants simulés ----------
+/**
+ * Un étudiant = un client Supabase séparé (sa propre session anonyme),
+ * membre de la salle et présent sur le canal de présence.
+ */
+class Student {
+  constructor(index) {
+    this.index = index
+    this.name = `Étudiant ${String(index + 1).padStart(2, '0')}`
+    this.client = createClient(URL, KEY, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+        storageKey: `clario-sim-${index}-${Date.now()}`,
+      },
+    })
+    this.userId = null
+    this.channel = null
+    this.present = false
+    this.lastQuestionAt = 0
+    this.lost = false
+  }
+
+  async signIn() {
+    const { data, error } = await this.client.auth.signInAnonymously()
+    if (error) throw error
+    this.userId = data.user.id
+  }
+
+  async join(code) {
+    const { data, error } = await this.client.rpc('join_room', { p_code: code })
+    if (error) throw error
+    return Array.isArray(data) ? data[0] : data
+  }
+
+  /** Présence Realtime, comme useStudentPresence() dans l'appli. */
+  async track(roomId) {
+    this.channel = this.client.channel(`presence-room-${roomId}`, {
+      config: { presence: { key: this.userId } },
+    })
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('présence : délai dépassé')), 15000)
+      this.channel.subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          clearTimeout(timer)
+          await this.channel.track({ role: 'student', since: new Date().toISOString() })
+          this.present = true
+          resolve()
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          clearTimeout(timer)
+          reject(new Error(`présence : ${status}`))
+        }
+      })
+    })
+  }
+
+  async signal(roomId) {
+    const { error } = await this.client.from('signals').insert({ room_id: roomId })
+    if (error) throw error
+  }
+
+  /** Respecte l'anti-spam : attend si la dernière question date de moins de 15 s. */
+  async ask(roomId, texte) {
+    const wait = this.lastQuestionAt + QUESTION_GAP_MS - Date.now()
+    if (wait > 0) await sleep(wait)
+    const { error } = await this.client.from('questions').insert({ room_id: roomId, texte })
+    this.lastQuestionAt = Date.now()
+    if (error) throw error
+  }
+
+  async react(questionId, emoji) {
+    const { data, error } = await this.client.rpc('set_reaction', { p_question_id: questionId, p_emoji: emoji })
+    if (error) throw error
+    return data
+  }
+
+  /** Quitte la page : untrack + fermeture du canal + déconnexion. */
+  async leave() {
+    if (this.channel) {
+      try { await this.channel.untrack() } catch { /* déjà fermé */ }
+      try { await this.client.removeChannel(this.channel) } catch { /* déjà fermé */ }
+      this.channel = null
+    }
+    this.present = false
+    try { await this.client.auth.signOut({ scope: 'local' }) } catch { /* ignoré */ }
+    try { this.client.realtime.disconnect() } catch { /* ignoré */ }
+  }
+}
+
+let students = []
+let shuttingDown = false
+
+async function shutdown(code = 0) {
+  if (shuttingDown) return
+  shuttingDown = true
+  console.log('')
+  log(c.dim('Fermeture : untrack et déconnexion de tous les étudiants simulés…'))
+  await Promise.allSettled(students.map((s) => s.leave()))
+  rl?.close()
+  log(c.dim('Terminé.'))
+  process.exit(code)
+}
+process.on('SIGINT', () => shutdown(130))
+process.on('SIGTERM', () => shutdown(143))
+
+const isRateLimit = (e) => e?.status === 429 || /rate limit|too many/i.test(e?.message ?? '')
+
+// ---------- Contenu du cours ----------
+const QUESTIONS = [
+  'Comment factorielle(3) se déroule étape par étape ?', // 0
+  'Pourquoi faut-il un cas de base dans une fonction récursive ?', // 1
+  'Que se passe-t-il dans la pile d’appels quand la fonction s’appelle elle-même ?', // 2
+  'Je ne comprends pas comment les appels « remontent » à la fin', // 3
+  'Que se passe-t-il si on oublie le cas de base ?', // 4
+  'Récursif ou itératif : lequel est le plus rapide ?', // 5
+  'Peut-on transformer toute fonction récursive en boucle ?', // 6
+  'C’est quoi exactement un stack overflow ?', // 7
+  'Est-ce que la cafétéria est ouverte pendant la pause ?', // 8 → hors sujet
+  'Fibonacci récursif, pourquoi c’est si lent ?', // 9
+]
+const OFF_TOPIC = 8
+const EMOJIS = ['👍', '🤯', '🔥', '💡']
+
+// ---------- Programme principal ----------
+async function main() {
+  const code = (process.argv[2] ?? '').trim().toUpperCase()
+  const wanted = Number.parseInt(process.argv[3] ?? `${DEFAULT_STUDENTS}`, 10)
+
+  if (!URL || !KEY) {
+    console.log(c.red('\n  Variables manquantes. Lance le script avec :'))
+    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants]\n')
+    process.exit(1)
+  }
+  if (!/^[A-Z0-9]{6}$/.test(code)) {
+    console.log(c.red('\n  Code de salle manquant ou invalide (6 caractères).'))
+    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants]\n')
+    process.exit(1)
+  }
+  if (!Number.isFinite(wanted) || wanted < 1) {
+    console.log(c.red('\n  Le nombre d\'étudiants doit être un entier entre 1 et 30.\n'))
+    process.exit(1)
+  }
+  const count = Math.min(wanted, MAX_STUDENTS)
+  if (wanted > MAX_STUDENTS) warn(`Maximum ${MAX_STUDENTS} étudiants : on en simule ${MAX_STUDENTS}.`)
+
+  rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+  rl.on('SIGINT', () => shutdown(130))
+
+  console.log(c.bold(`\n  Clario AI — simulation de cours · salle ${code} · ${count} étudiant${count > 1 ? 's' : ''}\n`))
+
+  // ---------- Vérifications : salle + séance en cours ----------
+  const first = new Student(0)
+  students.push(first)
+  try {
+    await first.signIn()
+  } catch (e) {
+    if (isRateLimit(e)) explainRateLimit()
+    console.log(c.red(`  Connexion anonyme impossible : ${e.message}`))
+    return shutdown(1)
+  }
+
+  let room
+  try {
+    room = await first.join(code)
+  } catch (e) {
+    console.log(c.red(`\n  Salle introuvable pour le code ${code} : ${e.message}\n`))
+    return shutdown(1)
+  }
+
+  const { data: open, error: sErr } = await first.client
+    .from('sessions')
+    .select('id, started_at')
+    .eq('room_id', room.id)
+    .is('ended_at', null)
+    .maybeSingle()
+  if (sErr) {
+    console.log(c.red(`  Impossible de lire les séances : ${sErr.message}`))
+    return shutdown(1)
+  }
+  if (!open) {
+    box('PAS DE SÉANCE EN COURS', [
+      `La salle « ${room.titre} » existe, mais aucune séance n'est en cours.`,
+      '',
+      'Démarre d\'abord la séance sur /prof',
+      '(Mes salles → la salle → « Démarrer la séance »), puis relance le script.',
+    ], c.yellow)
+    return shutdown(1)
+  }
+  const session = open
+  ok(`Salle « ${room.titre} » trouvée, séance en cours depuis ${new Date(session.started_at).toLocaleTimeString('fr-FR')}`)
+  log(c.dim('Les étudiants simulés resteront membres de la salle (comme de vrais étudiants).'))
+
+  box('AVANT DE COMMENCER', [
+    '1. Ouvre /prof sur l\'écran (ou le vidéoprojecteur), dans la salle :',
+    '   tu dois voir la phase Accueil (QR + code), avec 0 étudiant.',
+    '2. Clique une fois « Tester le son » : le navigateur autorise alors le son.',
+    '3. Monte le volume.',
+    '4. Laisse l\'écran sur l\'Accueil pour la phase 1.',
+  ])
+  await waitEnter('Prêt ? Appuie sur Entrée…')
+
+  // =================================================================
+  // Phase 1 — Arrivée
+  // =================================================================
+  box('PHASE 1 · ARRIVÉE — À VÉRIFIER', [
+    `Les ${count} étudiants rejoignent un par un (environ 1 par seconde) :`,
+    '☐ le compteur « X étudiants connectés » monte de 1 en 1',
+    '☐ le point vert à côté du compteur pulse (onde qui s\'agrandit)',
+    '☐ le texte passe de « étudiant connecté » à « étudiants connectés » (pluriel)',
+  ])
+  await waitEnter()
+  try {
+    await first.track(room.id)
+    ok(`${first.name} présent`)
+  } catch (e) {
+    fail('Arrivée', `${first.name} : ${e.message}`)
+  }
+  for (let i = 1; i < count && !shuttingDown; i++) {
+    await jitter(700, 1300)
+    const s = new Student(i)
+    try {
+      await s.signIn()
+    } catch (e) {
+      if (isRateLimit(e)) {
+        explainRateLimit()
+        warn(`On continue avec les ${students.filter((x) => x.present).length} étudiants déjà connectés.`)
+        break
+      }
+      fail('Arrivée', `${s.name} : connexion anonyme refusée (${e.message})`)
+      continue
+    }
+    students.push(s)
+    try {
+      await s.join(code)
+      await s.track(room.id)
+      ok(`${s.name} présent`)
+    } catch (e) {
+      fail('Arrivée', `${s.name} : ${e.message}`)
+    }
+  }
+  const present = () => students.filter((s) => s.present)
+  await sleep(1500)
+  const seen = Object.keys(first.channel?.presenceState() ?? {}).length
+  log(`Présence vue par Realtime : ${c.bold(seen)} étudiant(s) — attendu : ${present().length}`)
+  if (seen && seen !== present().length) warn('Écart de présence : Realtime peut mettre 1 à 2 s à se synchroniser.')
+  if (present().length === 0) {
+    console.log(c.red('  Aucun étudiant connecté : impossible de continuer.'))
+    return shutdown(1)
+  }
+
+  // =================================================================
+  // Phase 2 — Décrochage
+  // =================================================================
+  const nLost = Math.max(1, Math.round(present().length * LOST_TARGET))
+  box('PHASE 2 · DÉCROCHAGE — À VÉRIFIER', [
+    'D\'abord : clique « Commencer le cours → » sur l\'écran prof.',
+    `Puis ${nLost} étudiants sur ${present().length} appuient sur « Je suis perdu », un par un :`,
+    '☐ l\'anneau « Compréhension » se remplit progressivement',
+    '☐ couleur verte sous 25 %, orange de 25 à 50 %, rouge au-delà de 50 %',
+    '☐ le pourcentage au centre et « X étudiants sur Y » se mettent à jour',
+    '☐ un 😵 flotte vers le haut à chaque signal',
+    `☐ à la fin : environ ${Math.round((nLost / present().length) * 100)} % de perdus`,
+    'Note : un signal expire après 2 min, l\'anneau redescendra ensuite (normal).',
+  ])
+  await waitEnter()
+  for (const s of present().slice(0, nLost)) {
+    if (shuttingDown) return
+    try {
+      await s.signal(room.id)
+      s.lost = true
+      ok(`${s.name} : « Je suis perdu »`)
+    } catch (e) {
+      fail('Décrochage', `${s.name} : ${e.message}`)
+    }
+    await jitter(1800, 2600)
+  }
+
+  // =================================================================
+  // Phase 3 — Questions
+  // =================================================================
+  box('PHASE 3 · QUESTIONS — À VÉRIFIER', [
+    `${QUESTIONS.length} questions sur la récursivité (plusieurs proches, une hors sujet) :`,
+    '☐ chaque question entre sur le mur en glissant depuis la gauche',
+    '☐ le titre « X questions reçues » augmente à chaque question',
+    '☐ la première question porte la couronne 👑 et le badge « Priorité »',
+    '☐ la question hors sujet (cafétéria) apparaît comme les autres',
+    present().length < QUESTIONS.length
+      ? `Peu d'étudiants : certains reposeront une question après 15 s (anti-spam).`
+      : 'Chaque question vient d\'un étudiant différent.',
+  ])
+  await waitEnter()
+  for (let i = 0; i < QUESTIONS.length && !shuttingDown; i++) {
+    const s = present()[i % present().length]
+    try {
+      await s.ask(room.id, QUESTIONS[i])
+      ok(`${s.name} : « ${QUESTIONS[i]} »`)
+    } catch (e) {
+      fail('Questions', `${s.name} : ${e.message}`)
+    }
+    await jitter(1800, 2800)
+  }
+
+  // Identifiants des questions (lecture comme un étudiant : colonnes autorisées seulement)
+  await sleep(1000)
+  const { data: rows, error: qErr } = await first.client
+    .from('questions')
+    .select('id, texte, created_at')
+    .eq('room_id', room.id)
+    .eq('session_id', session.id)
+    .order('created_at', { ascending: true })
+  if (qErr) fail('Questions', `lecture impossible : ${qErr.message}`)
+  const idOf = (i) => rows?.find((r) => r.texte === QUESTIONS[i])?.id
+  const sent = QUESTIONS.map((_, i) => idOf(i)).filter(Boolean).length
+  log(`Questions visibles par les étudiants : ${c.bold(sent)} / ${QUESTIONS.length}`)
+
+  // =================================================================
+  // Phase 4 — Réactions
+  // =================================================================
+  const A = 1 // monte en tête puis s'essouffle
+  const B = 4 // remonte et passe première
+  const C = 7 // remonte de quelques rangs
+  box('PHASE 4 · RÉACTIONS — À VÉRIFIER', [
+    'Les 4 emojis (👍 🤯 🔥 💡) arrivent un par un :',
+    '☐ chaque réaction fait flotter son emoji à droite de l\'écran',
+    '☐ un son différent par emoji (👍, 🤯, 🔥, 💡 ne sonnent pas pareil)',
+    '☐ les compteurs des puces font « pop » quand ils augmentent',
+    `☐ « ${short(QUESTIONS[A])} » monte en tête :`,
+    '    reclassement animé, couronne 👑, fanfare quand elle passe 1re',
+    '☐ puis elle s\'essouffle (plus aucune réaction)',
+    `☐ « ${short(QUESTIONS[B])} » reçoit des 🤯 (2 points)`,
+    '    et la dépasse : badge « ↑ Monte au rang X », son montant, puis fanfare',
+    `☐ « ${short(QUESTIONS[C])} » remonte de quelques rangs (badge bleu)`,
+  ])
+  await waitEnter()
+  const pool = present()
+  const reactStep = async (s, qIndex, emoji) => {
+    const id = idOf(qIndex)
+    if (!id || shuttingDown) return
+    try {
+      await s.react(id, emoji)
+      ok(`${s.name} : ${emoji} sur « ${short(QUESTIONS[qIndex])} »`)
+    } catch (e) {
+      fail('Réactions', `${s.name} : ${e.message}`)
+    }
+    await jitter(1300, 2000)
+  }
+
+  // 4a. A monte en tête avec les 4 emojis
+  log(c.bold('4a. Une question monte en tête'))
+  const aCount = Math.min(pool.length, 6)
+  const aEmojis = ['👍', '🔥', '💡', '👍', '🔥', '👍']
+  for (let i = 0; i < aCount; i++) await reactStep(pool[i], A, aEmojis[i])
+  const aPoints = aCount // aucun 🤯 : 1 point par réaction
+
+  // 4b. Quelques réactions éparses (les autres questions bougent un peu)
+  log(c.bold('4b. Réactions éparses'))
+  if (pool.length > 1) {
+    await reactStep(pool[pool.length - 1], 0, '💡')
+    await reactStep(pool[Math.max(0, pool.length - 2)], 2, '👍')
+  }
+
+  // 4c. A s'essouffle ; C remonte de quelques rangs
+  log(c.bold('4c. La première s\'essouffle, une autre remonte de quelques rangs'))
+  await sleep(4000)
+  for (let i = 0; i < Math.min(pool.length, 3); i++) await reactStep(pool[pool.length - 1 - i], C, '👍')
+
+  // 4d. B dépasse A grâce aux 🤯 (2 points chacun)
+  log(c.bold('4d. Une autre question passe première'))
+  const bNeeded = Math.min(pool.length, Math.floor(aPoints / 2) + 1)
+  for (let i = 0; i < bNeeded; i++) await reactStep(pool[pool.length - 1 - i], B, '🤯')
+  if (bNeeded * 2 <= aPoints) warn('Pas assez d\'étudiants pour que la question dépasse la première.')
+  await sleep(3500)
+
+  // =================================================================
+  // Phase 5 — Actions du prof (manuelles)
+  // =================================================================
+  box('PHASE 5 · ACTIONS DU PROF — À FAIRE ET À VÉRIFIER', [
+    `1. Clique ✓ sur « ${short(QUESTIONS[0])} »`,
+    '   ☐ la question passe en vert « ✓ Traitée » et descend en bas du mur',
+    `2. Clique ⊘ sur la question hors sujet « ${short(QUESTIONS[OFF_TOPIC])} »`,
+    '   ☐ elle disparaît tout de suite, bandeau « Question masquée… Annuler »',
+    '   ☐ un lien « 1 question masquée » apparaît près du bouton IA',
+    'Puis appuie sur Entrée : le script vérifie côté étudiant.',
+  ])
+  await waitEnter('Quand c\'est fait, appuie sur Entrée…')
+  await sleep(800)
+  {
+    const { data: after, error } = await first.client
+      .from('questions')
+      .select('id, texte, answered_at')
+      .eq('room_id', room.id)
+      .eq('session_id', session.id)
+    if (error) fail('Actions du prof', `lecture impossible : ${error.message}`)
+    else {
+      const answered = after.filter((q) => q.answered_at).length
+      if (answered > 0) ok(`${answered} question(s) marquée(s) traitée(s), vu par un étudiant`)
+      else fail('Actions du prof', 'aucune question marquée ✓ vue par les étudiants')
+      if (after.some((q) => q.texte === QUESTIONS[OFF_TOPIC])) fail('Actions du prof', 'la question hors sujet est encore visible pour les étudiants')
+      else ok('La question hors sujet n\'est plus visible pour les étudiants')
+    }
+  }
+
+  box('PHASE 5 (suite) · ANALYSE IA — À FAIRE ET À VÉRIFIER', [
+    'Clique « ✦ Analyser avec l\'IA » :',
+    '☐ les questions deviennent floues',
+    '☐ une barre vert citron balaie le mur, « L\'IA lit les X questions… »',
+    '☐ le son du scan joue pendant l\'analyse',
+    '☐ les questions redeviennent nettes une par une',
+    '☐ les étiquettes de thème apparaissent en cascade',
+    '☐ un « ta-da » à la fin',
+    '☐ le bloc « ✦ Thèmes » arrive à droite, avec « Priorité 1, 2, 3 »',
+    '☐ la question masquée n\'est dans aucun thème',
+  ])
+  await waitEnter('Quand l\'analyse est terminée, appuie sur Entrée…')
+
+  // =================================================================
+  // Phase 6 — Départs
+  // =================================================================
+  const leaving = present().slice(0, Math.floor(present().length / 2))
+  box('PHASE 6 · DÉPARTS — À VÉRIFIER', [
+    'Les perdus encore là renvoient d\'abord un signal (les anciens ont expiré),',
+    `puis ${leaving.length} étudiant(s) quittent la page un par un :`,
+    '☐ l\'anneau remonte d\'abord (signaux renvoyés, 😵 qui flottent)',
+    '☐ « X étudiants connectés » baisse de 1 à chaque départ (en 1 à 2 s)',
+    '☐ le pourcentage de l\'anneau est recalculé sur le nouveau total',
+    '  (les signaux des partis comptent encore jusqu\'à leur expiration :',
+    '   le pourcentage peut donc monter, plafonné à 100 %)',
+  ])
+  await waitEnter()
+  for (const s of present().filter((x) => x.lost)) {
+    try { await s.signal(room.id) } catch (e) { fail('Départs', `${s.name} (signal) : ${e.message}`) }
+    await jitter(400, 800)
+  }
+  await sleep(2500)
+  for (const s of leaving) {
+    if (shuttingDown) return
+    await s.leave()
+    ok(`${s.name} est parti`)
+    await jitter(1500, 2200)
+  }
+  await sleep(1500)
+  const stayer = present()[0]
+  const seenAfter = Object.keys(stayer?.channel?.presenceState() ?? {}).length
+  log(`Présence vue par Realtime : ${c.bold(seenAfter)} — attendu : ${present().length}`)
+
+  // =================================================================
+  // Phase 7 — Fin
+  // =================================================================
+  box('PHASE 7 · FIN DE SÉANCE — À FAIRE ET À VÉRIFIER', [
+    'Clique « Terminer la séance » sur l\'écran prof et confirme :',
+    '☐ l\'écran revient à la salle hors séance (QR, code, « Démarrer la séance »)',
+    '☐ la séance apparaît dans l\'historique (durée, questions, traitées, pic de perdus)',
+    'Puis appuie sur Entrée : le script vérifie qu\'un étudiant ne peut plus rien envoyer.',
+  ])
+  await waitEnter('Quand la séance est terminée, appuie sur Entrée…')
+  if (stayer) {
+    const { data: s2 } = await stayer.client.from('sessions').select('ended_at').eq('id', session.id).maybeSingle()
+    if (s2?.ended_at) ok('La séance est bien terminée')
+    else fail('Fin', 'la séance semble encore en cours')
+
+    // Une question doit être refusée (« Aucune séance en cours »)
+    // (insertion directe : la vérification « séance en cours » passe avant l'anti-spam)
+    try {
+      const { error } = await stayer.client.from('questions')
+        .insert({ room_id: room.id, texte: 'Question envoyée après la fin de la séance (doit être refusée)' })
+      if (error) throw error
+      fail('Fin', 'une question a été ACCEPTÉE après la fin de la séance')
+    } catch (e) {
+      if (/séance/i.test(e.message)) ok(`Question refusée comme prévu : « ${e.message} »`)
+      else fail('Fin', `question refusée, mais pour une autre raison : ${e.message}`)
+    }
+    // Une réaction doit aussi être refusée
+    const anyId = idOf(B) ?? idOf(A)
+    if (anyId) {
+      try {
+        await stayer.react(anyId, '👍')
+        fail('Fin', 'une réaction a été ACCEPTÉE après la fin de la séance')
+      } catch (e) {
+        ok(`Réaction refusée comme prévu : « ${e.message} »`)
+      }
+    }
+  } else {
+    warn('Plus aucun étudiant connecté pour vérifier le refus.')
+  }
+
+  // =================================================================
+  // Récapitulatif
+  // =================================================================
+  box('CHECKLIST RÉCAPITULATIVE — coche ce que tu as vu et entendu', [
+    'ANIMATIONS',
+    '☐ Accueil : compteur qui monte, point vert qui pulse',
+    '☐ Anneau qui se remplit, vert → orange → rouge, 😵 qui flottent',
+    '☐ Questions qui entrent en glissant, compteur « X questions reçues »',
+    '☐ Emojis qui flottent, compteurs qui font « pop »',
+    '☐ Reclassement animé, badge « ↑ Monte au rang X », couronne 👑',
+    '☐ ✓ Traitée (vert, en bas) et ⊘ masquée avec « Annuler »',
+    '☐ Analyse : flou, balayage, étiquettes en cascade, bloc Thèmes',
+    '☐ Compteur de présents qui baisse aux départs, anneau recalculé',
+    '',
+    'SONS',
+    '☐ Un son différent pour 👍, 🤯, 🔥 et 💡',
+    '☐ Son montant quand une question gagne des rangs',
+    '☐ Fanfare quand une question passe première',
+    '☐ Son du scan pendant l\'analyse, « ta-da » à la fin',
+  ])
+
+  if (errors.length === 0) {
+    box('RÉSUMÉ', ['Aucune erreur côté étudiants simulés. ✔'], c.green)
+  } else {
+    box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)
+  }
+  await shutdown(errors.length ? 1 : 0)
+}
+
+function short(text, max = 42) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
+
+function explainRateLimit() {
+  box('LIMITE DE CONNEXIONS ANONYMES ATTEINTE', [
+    'Supabase limite le nombre de connexions anonymes par heure.',
+    'Pour simuler plus d\'étudiants : Supabase → Authentication → Rate Limits,',
+    'augmente « Anonymous users » (ou « Sign-ups and sign-ins »), puis relance.',
+  ], c.yellow)
+}
+
+main().catch((e) => {
+  console.error(c.red(`\n  Erreur inattendue : ${e?.message ?? e}`))
+  shutdown(1)
+})
