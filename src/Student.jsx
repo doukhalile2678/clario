@@ -12,6 +12,7 @@ import MyQuestions from './MyQuestions.jsx'
 import useMyQuestions from './useMyQuestions.js'
 import useStudentTheme, { ThemeToggle } from './studentTheme.jsx'
 import useAppLike from './appLike.js'
+import { canVibrate, haptic, playSound, useFirstSoundNotice, useStudentSound } from './studentFeedback.js'
 import useLayoutShiftLog from './layoutShiftLog.js'
 
 // « Mes cours » : toutes les salles rejointes sur ce téléphone
@@ -136,12 +137,14 @@ export default function Student() {
   // Mode sombre : écrans étudiant uniquement (la landing garde son propre design)
   const showLanding = !openRoom && rooms.length === 0 && !fromQr
   const theme = useStudentTheme(!showLanding)
+  // Sons discrets (🔔 / 🔕) : l'audio démarre au premier toucher, jamais s'ils sont coupés
+  const sound = useStudentSound(!showLanding)
   // Comportement d'appli (pas de sélection, pas de menu à l'appui long…) hors landing
   useAppLike(!showLanding)
   // Développement : affiche dans la console tout décalage de mise en page (doit rester à 0)
   useLayoutShiftLog()
 
-  if (openRoom) return <Room room={openRoom} theme={theme} onBack={() => setOpenId(null)} />
+  if (openRoom) return <Room room={openRoom} theme={theme} sound={sound} onBack={() => setOpenId(null)} />
 
   if (rooms.length > 0) {
     return (
@@ -221,12 +224,13 @@ function MyCourses({ rooms, theme, onOpen, onForget, onTitles, children }) {
       </ul>
       <h2 className="courses-add">Ajouter un cours</h2>
       {children}
+      <VibrationTest />
     </main>
   )
 }
 
 // ---------- Une salle : « Aujourd'hui », « Historique » et « Mes questions » ----------
-function Room({ room, theme, onBack }) {
+function Room({ room, theme, sound, onBack }) {
   // Relecture de secours toutes les 5 s ; Realtime et les signaux du prof déclenchent une relecture immédiate
   const { sessions, current, loaded, reload: reloadSessions } = useRoomSessions(room.id, FALLBACK_MS)
   const data = useRoomQuestions(room.id, FALLBACK_MS)
@@ -240,7 +244,8 @@ function Room({ room, theme, onBack }) {
   const [answeredToast, setAnsweredToast] = useState(false)
   const toastTimer = useRef(null)
   const my = useMyQuestions(room.id, signature, () => {
-    navigator.vibrate?.([60, 80, 60])
+    haptic('answered') // pas de geste ici : on tente quand même
+    playSound('answered')
     setAnsweredToast(true)
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setAnsweredToast(false), 4000)
@@ -257,6 +262,17 @@ function Room({ room, theme, onBack }) {
   // Présent tant que la page est ouverte pendant une séance
   useStudentPresence(room.id, live)
 
+  // Son doux quand la séance démarre / se termine pendant que je suis dans la salle
+  const prevLive = useRef(null)
+  useEffect(() => {
+    if (!loaded) return
+    if (prevLive.current !== null && prevLive.current !== live) playSound(live ? 'start' : 'end')
+    prevLive.current = live
+  }, [live, loaded])
+  const [soundNotice, hideSoundNotice] = useFirstSoundNotice()
+  // Vibration et son au contact du doigt (en même temps que l'effet enfoncé)
+  const pressFx = useRef(null)
+
   // Passage en séance / hors séance en direct
   useEffect(() => {
     if (!loaded) return
@@ -265,6 +281,11 @@ function Room({ room, theme, onBack }) {
   }, [live, loaded])
 
   async function sendSignal() {
+    // Synchrone, avant tout await : sinon Chrome ignore la vibration
+    const fx = pressFx.current
+    pressFx.current = null
+    if (!fx?.vib) haptic('lost')
+    if (!fx?.snd) playSound('lost')
     setBusy(true)
     setStatus('')
     const { error } = await supabase.from('signals').insert({ room_id: room.id })
@@ -281,6 +302,16 @@ function Room({ room, theme, onBack }) {
       <header className="topbar">
         <Logo size="sm" />
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="secondary small theme-toggle"
+            onClick={sound.toggle}
+            aria-pressed={sound.on}
+            aria-label={sound.on ? 'Couper les sons' : 'Activer les sons'}
+            title={sound.on ? 'Couper les sons' : 'Activer les sons'}
+          >
+            {sound.on ? '🔔' : '🔕'}
+          </button>
           <ThemeToggle theme={theme} />
           <button className="secondary small" onClick={onBack}>Mes cours</button>
         </div>
@@ -324,10 +355,14 @@ function Room({ room, theme, onBack }) {
             onClick={sendSignal}
             disabled={busy}
             draggable={false}
-            onPointerDown={() => { if (!busy) setPressed(true) }}
+            onPointerDown={() => {
+              if (busy) return
+              setPressed(true)
+              pressFx.current = { vib: haptic('lost'), snd: playSound('lost') }
+            }}
             onPointerUp={() => setPressed(false)}
             onPointerLeave={() => setPressed(false)}
-            onPointerCancel={() => setPressed(false)}
+            onPointerCancel={() => { setPressed(false); pressFx.current = null }}
           >
             Je suis perdu 😵
           </button>
@@ -351,11 +386,37 @@ function Room({ room, theme, onBack }) {
 
       {loaded && tab === 'mine' && <MyQuestions data={my} roomReactions={data.reactions} />}
 
+      {soundNotice && (
+        <div className="st-toasts st-toasts-notice" role="status" aria-live="polite">
+          <p className="st-toast st-toast-info" onClick={hideSoundNotice}>
+            Tes voisins peuvent entendre les sons. Appuie sur 🔔 pour les couper.
+          </p>
+        </div>
+      )}
+
       {answeredToast && (
         <div className="answered-toast" role="status" aria-live="polite">
           ✓ Ta question a été traitée par le prof
         </div>
       )}
     </main>
+  )
+}
+
+// ---------- « Tester la vibration » (bas de « Mes cours ») ----------
+function VibrationTest() {
+  const [message, setMessage] = useState('')
+  function test() {
+    if (!canVibrate()) return setMessage('Ton navigateur ne permet pas la vibration.')
+    const ok = haptic('test')
+    setMessage(ok
+      ? 'Vibration envoyée. Si tu ne sens rien, active les vibrations tactiles dans les réglages du téléphone.'
+      : 'Le navigateur a refusé la vibration. Touche l\'écran puis réessaie.')
+  }
+  return (
+    <div className="vib-test">
+      <button type="button" className="secondary small" onClick={test}>Tester la vibration</button>
+      <p className="vib-test-msg" role="status" aria-live="polite">{message}</p>
+    </div>
   )
 }

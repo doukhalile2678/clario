@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from './supabase.js'
 import { EMOJIS } from './useRoomQuestions.js'
+import { haptic, playSound } from './studentFeedback.js'
 
 const LONG_PRESS_MS = 500
 const MOVE_TOLERANCE = 10      // px : au-delà, ce n'est plus un appui long
@@ -43,6 +44,9 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
     e.preventDefault()
     const clean = texte.trim()
     if (!clean) return
+    // Synchrone, avant tout await : vibration + petit « envol »
+    haptic('send')
+    playSound('send')
     setSending(true)
     const { error } = await supabase.from('questions').insert({ room_id: roomId, texte: clean })
     setSending(false)
@@ -72,6 +76,13 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
       setNotice(`Réaction refusée : ${error.message}`)
     }
     reload()
+  }
+
+  // Vibration + « tic » : posée (hauteur selon l'emoji) ou retirée (plus grave)
+  function reactFeedback(questionId, emoji) {
+    const removing = !!reactions[questionId]?.[emoji]?.mine
+    if (!removing) haptic('react')
+    playSound(removing ? 'unreact' : 'react', emoji)
   }
 
   // ---------- Ouverture / fermeture de la barre ----------
@@ -104,7 +115,7 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
     const questionId = menu.id
     const counts = reactions[questionId] ?? {}
     const removing = !!counts[emoji]?.mine
-    navigator.vibrate?.(12) // petite vibration, pas de son côté étudiant
+    reactFeedback(questionId, emoji) // synchrone : dans le clic / le lever du doigt
     closeMenu()
 
     const from = sourceEl?.getBoundingClientRect()
@@ -188,7 +199,7 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
               }}
               onLongPress={(x, y, dragging) => openMenu(q.id, x, y, dragging)}
               onToggle={(x, y) => (menu?.id === q.id ? closeMenu() : openMenu(q.id, x, y, false))}
-              onChip={(emoji) => react(q.id, emoji)}
+              onChip={(emoji) => { reactFeedback(q.id, emoji); react(q.id, emoji) }}
             />
           ))}
         </ul>
@@ -320,7 +331,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onLongPress
     timer.current = setTimeout(() => {
       timer.current = null
       setPressing(false)
-      navigator.vibrate?.(15)
+      haptic('longpress')
       onLongPress(start.current.x, start.current.y, true)
     }, LONG_PRESS_MS)
   }
