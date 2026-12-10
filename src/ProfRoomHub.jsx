@@ -3,10 +3,13 @@ import { supabase } from './supabase.js'
 import ProfRoom from './ProfRoom.jsx'
 import RoomOffline from './RoomOffline.jsx'
 import useRoomSessions from './useRoomSessions.js'
+import { useRoomNudges } from './realtime.js'
 
 // Une salle du prof : vue « hors séance » ou écran projeté de la séance en cours
 export default function ProfRoomHub({ room, displayName, onBack, onLogout }) {
   const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
+  // Prévient les téléphones de la salle juste après une action du prof
+  const nudge = useRoomNudges(room.id, () => reload())
   const [starting, setStarting] = useState(false)
   const [actionError, setActionError] = useState('')
 
@@ -16,6 +19,7 @@ export default function ProfRoomHub({ room, displayName, onBack, onLogout }) {
     const { error } = await supabase.rpc('start_session', { p_room_id: room.id })
     setStarting(false)
     if (error) return setActionError(`Impossible de démarrer la séance : ${error.message}`)
+    nudge('sessions')
     reload()
   }
 
@@ -27,6 +31,7 @@ export default function ProfRoomHub({ room, displayName, onBack, onLogout }) {
     const { error } = await supabase.rpc('end_session', { p_room_id: room.id })
     if (error) return `Impossible de terminer la séance : ${error.message}`
     if (current) localStorage.removeItem(`clario_phase_${current.id}`)
+    nudge('sessions')
     reload()
     return null
   }
@@ -41,7 +46,7 @@ export default function ProfRoomHub({ room, displayName, onBack, onLogout }) {
   }
 
   if (current) {
-    return <ProfRoom key={current.id} room={room} session={current} onEndSession={endSession} />
+    return <ProfRoom key={current.id} room={room} session={current} onEndSession={endSession} nudge={nudge} />
   }
 
   return (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
+import { logStatus } from './realtime.js'
 
 /**
  * Séances d'une salle (la plus récente d'abord) et séance en cours.
@@ -32,7 +33,7 @@ export default function useRoomSessions(roomId, pollMs = 20000) {
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'sessions', filter: `room_id=eq.${roomId}` },
         () => reload())
-      .subscribe()
+      .subscribe(logStatus(`séances (${roomId.slice(0, 8)})`))
     const timer = pollMs ? setInterval(reload, pollMs) : null
     return () => {
       if (timer) clearInterval(timer)

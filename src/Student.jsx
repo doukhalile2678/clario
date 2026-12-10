@@ -7,10 +7,12 @@ import Landing from './Landing.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import useRoomSessions from './useRoomSessions.js'
 import { useStudentPresence } from './presence.js'
+import { logStatus, useRoomNudges } from './realtime.js'
 
 // « Mes cours » : toutes les salles rejointes sur ce téléphone
 const ROOMS_KEY = 'clario_student_rooms'
 const LEGACY_KEY = 'clario_student_room' // ancienne version : une seule salle
+const FALLBACK_MS = 5000
 
 function loadRooms() {
   try {
@@ -169,7 +171,7 @@ function MyCourses({ rooms, onOpen, onForget, onTitles, children }) {
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'sessions', filter: `room_id=in.(${ids})` },
         () => refresh())
-      .subscribe()
+      .subscribe(logStatus('mes cours : séances'))
     const timer = setInterval(refresh, 30000)
     return () => {
       clearInterval(timer)
@@ -210,8 +212,14 @@ function MyCourses({ rooms, onOpen, onForget, onTitles, children }) {
 
 // ---------- Une salle : « Aujourd'hui » et « Historique » ----------
 function Room({ room, onBack }) {
-  const { sessions, current, loaded } = useRoomSessions(room.id)
-  const data = useRoomQuestions(room.id, 10000)
+  // Relecture de secours toutes les 5 s ; Realtime et les signaux du prof déclenchent une relecture immédiate
+  const { sessions, current, loaded, reload: reloadSessions } = useRoomSessions(room.id, FALLBACK_MS)
+  const data = useRoomQuestions(room.id, FALLBACK_MS)
+  const reloadQuestions = data.reload
+  useRoomNudges(room.id, (what) => {
+    if (what !== 'sessions') reloadQuestions()
+    if (what !== 'questions') reloadSessions()
+  })
   const [tab, setTab] = useState('today')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)

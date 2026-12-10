@@ -8,6 +8,7 @@ import Logo from './Logo.jsx'
 import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import { useRoomPresence } from './presence.js'
+import { logStatus } from './realtime.js'
 import { rankThemes, questionTags } from './themeUtils.js'
 import * as sound from './sound.js'
 import { MIN_SCAN_MS, revealDuration } from './analysisTiming.js'
@@ -17,7 +18,7 @@ const QUESTIONS_POLL_MS = 3000
 const MAX_FLOATS_PER_UPDATE = 15
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export default function ProfRoom({ room, session, onEndSession }) {
+export default function ProfRoom({ room, session, onEndSession, nudge }) {
   const phaseKey = `clario_phase_${session.id}`
   const [phase, setPhase] = useState(() => localStorage.getItem(phaseKey) || 'accueil')
   const [members, setMembers] = useState(0)
@@ -26,10 +27,14 @@ export default function ProfRoom({ room, session, onEndSession }) {
   const [qrOpen, setQrOpen] = useState(false)
   const { questions: roomQuestions, reactions, loaded, error: questionsError, reload: reloadQuestions } =
     useRoomQuestions(room.id, QUESTIONS_POLL_MS)
+  // Mises à jour optimistes (masquer, ✓) : { [questionId]: { hidden_at?, answered_at? } }
+  const [overrides, setOverrides] = useState({})
   // Le mur ne montre que les questions visibles de la séance en cours
   const sessionQuestions = useMemo(
-    () => roomQuestions.filter((q) => q.session_id === session.id),
-    [roomQuestions, session.id])
+    () => roomQuestions
+      .filter((q) => q.session_id === session.id)
+      .map((q) => (overrides[q.id] ? { ...q, ...overrides[q.id] } : q)),
+    [roomQuestions, session.id, overrides])
   const questions = useMemo(() => sessionQuestions.filter((q) => !q.hidden_at), [sessionQuestions])
   const hiddenQuestions = useMemo(() => sessionQuestions.filter((q) => q.hidden_at), [sessionQuestions])
   const [hiddenOpen, setHiddenOpen] = useState(false)
@@ -96,7 +101,7 @@ export default function ProfRoom({ room, session, onEndSession }) {
           loadLost()
           if (phaseRef.current === 'cours') spawnRef.current(['😵'])
         })
-      .subscribe((status) => setLive(status === 'SUBSCRIBED'))
+      .subscribe(logStatus('écran prof : membres + signaux', (status) => setLive(status === 'SUBSCRIBED')))
 
     const timer = setInterval(() => { loadMembers(); loadLost() }, REFRESH_MS)
     return () => {
@@ -132,7 +137,7 @@ export default function ProfRoom({ room, session, onEndSession }) {
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'themes', filter: `room_id=eq.${room.id}` },
         () => loadThemes())
-      .subscribe()
+      .subscribe(logStatus('écran prof : thèmes'))
     return () => { supabase.removeChannel(channel) }
   }, [room.id, loadThemes])
 
@@ -216,30 +221,75 @@ export default function ProfRoom({ room, session, onEndSession }) {
     if (problem) setAiMessage({ type: 'error', text: problem })
   }
 
-  async function toggleAnswered(question) {
-    const { error } = await supabase.rpc('set_answered', {
-      p_question_id: question.id,
-      p_answered: !question.answered_at,
+  // Applique tout de suite un changement local ; le retire si le serveur refuse
+  function applyOverride(id, patch) {
+    setOverrides((o) => ({ ...o, [id]: { ...o[id], ...patch } }))
+  }
+  function dropOverride(id, field) {
+    setOverrides((o) => {
+      if (!o[id]) return o
+      const rest = { ...o[id] }
+      delete rest[field]
+      const next = { ...o }
+      if (Object.keys(rest).length) next[id] = rest
+      else delete next[id]
+      return next
     })
-    if (error) setAiMessage({ type: 'error', text: `Impossible de marquer la question : ${error.message}` })
+  }
+
+  // Dès que le serveur renvoie la même valeur, le changement local n'est plus utile
+  useEffect(() => {
+    setOverrides((o) => {
+      let changed = false
+      const next = { ...o }
+      for (const q of roomQuestions) {
+        const ov = next[q.id]
+        if (!ov) continue
+        const rest = { ...ov }
+        for (const field of ['hidden_at', 'answered_at']) {
+          if (field in rest && !!rest[field] === !!q[field]) { delete rest[field]; changed = true }
+        }
+        if (Object.keys(rest).length) next[q.id] = rest
+        else delete next[q.id]
+      }
+      return changed ? next : o
+    })
+  }, [roomQuestions])
+
+  async function toggleAnswered(question) {
+    const answered = !question.answered_at
+    applyOverride(question.id, { answered_at: answered ? new Date().toISOString() : null })
+    const { error } = await supabase.rpc('set_answered', { p_question_id: question.id, p_answered: answered })
+    if (error) {
+      dropOverride(question.id, 'answered_at')
+      setAiMessage({ type: 'error', text: `Impossible de marquer la question : ${error.message}` })
+      return
+    }
+    nudge?.('questions')
     reloadQuestions()
   }
 
   async function setHidden(question, hidden) {
+    applyOverride(question.id, { hidden_at: hidden ? new Date().toISOString() : null })
     const { error } = await supabase.rpc('set_hidden', { p_question_id: question.id, p_hidden: hidden })
     if (error) {
+      dropOverride(question.id, 'hidden_at')
       setAiMessage({ type: 'error', text: `Impossible de ${hidden ? 'masquer' : 'réafficher'} la question : ${error.message}` })
       return false
     }
+    nudge?.('questions')
     reloadQuestions()
     return true
   }
 
-  async function hideQuestion(question) {
-    if (!(await setHidden(question, true))) return
+  function hideQuestion(question) {
+    // Le bandeau « Annuler » s'affiche tout de suite ; il disparaît si le serveur refuse
     clearTimeout(undoTimer.current)
     setUndo(question)
     undoTimer.current = setTimeout(() => setUndo(null), 6000)
+    setHidden(question, true).then((ok) => {
+      if (!ok) setUndo((u) => (u?.id === question.id ? null : u))
+    })
   }
 
   async function undoHide() {

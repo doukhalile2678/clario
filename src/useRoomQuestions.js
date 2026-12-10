@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
+import { logStatus } from './realtime.js'
 
 export const EMOJIS = ['👍', '🤯', '🔥', '💡']
 
@@ -58,12 +59,14 @@ export default function useRoomQuestions(roomId, pollMs) {
     const channel = supabase
       .channel(`questions-${roomId}-${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes',
+        // INSERT, UPDATE (answered_at, hidden_at) et DELETE, filtrés sur la salle
         { event: '*', schema: 'public', table: 'questions', filter: `room_id=eq.${roomId}` },
         () => reload())
       .on('postgres_changes',
+        // reactions n'a pas de colonne room_id : pas de filtre possible, on relit à chaque événement
         { event: '*', schema: 'public', table: 'reactions' },
         () => reload())
-      .subscribe()
+      .subscribe(logStatus(`questions + réactions (${roomId.slice(0, 8)})`))
     const timer = pollMs ? setInterval(reload, pollMs) : null
     return () => {
       if (timer) clearInterval(timer)
