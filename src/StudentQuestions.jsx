@@ -150,6 +150,7 @@ function QuestionItem({ question, counts, open, onOpen, onToggle, onPick }) {
             <button
               key={e}
               type="button"
+              draggable={false}
               className={counts?.[e]?.mine ? 'mine' : ''}
               onClick={() => onPick(e)}
             >
@@ -166,6 +167,7 @@ function QuestionItem({ question, counts, open, onOpen, onToggle, onPick }) {
             <button
               key={e}
               type="button"
+              draggable={false}
               className={`chip${counts[e].mine ? ' mine' : ''}`}
               onClick={() => onPick(e)}
             >
@@ -173,7 +175,7 @@ function QuestionItem({ question, counts, open, onOpen, onToggle, onPick }) {
             </button>
           ))}
         </div>
-        <button type="button" className="react-btn" onClick={onToggle} aria-label="Réagir">😊+</button>
+        <button type="button" className="react-btn" draggable={false} onClick={onToggle} aria-label="Réagir">😊+</button>
       </div>
     </li>
   )

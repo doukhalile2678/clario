@@ -11,6 +11,7 @@ import { logStatus, useRoomNudges } from './realtime.js'
 import MyQuestions from './MyQuestions.jsx'
 import useMyQuestions from './useMyQuestions.js'
 import useStudentTheme, { ThemeToggle } from './studentTheme.jsx'
+import useAppLike from './appLike.js'
 
 // « Mes cours » : toutes les salles rejointes sur ce téléphone
 const ROOMS_KEY = 'clario_student_rooms'
@@ -134,6 +135,8 @@ export default function Student() {
   // Mode sombre : écrans étudiant uniquement (la landing garde son propre design)
   const showLanding = !openRoom && rooms.length === 0 && !fromQr
   const theme = useStudentTheme(!showLanding)
+  // Comportement d'appli (pas de sélection, pas de menu à l'appui long…) hors landing
+  useAppLike(!showLanding)
 
   if (openRoom) return <Room room={openRoom} theme={theme} onBack={() => setOpenId(null)} />
 
@@ -150,7 +153,7 @@ export default function Student() {
   }
 
   return (
-    <main className="page">
+    <main className="page student-root" draggable={false}>
       <ThemeToggle theme={theme} className="theme-corner" />
       <Logo size="lg" slogan />
       {joinForm}
@@ -188,7 +191,7 @@ function MyCourses({ rooms, theme, onOpen, onForget, onTitles, children }) {
   }, [ids, refresh])
 
   return (
-    <main className="page">
+    <main className="page student-root" draggable={false}>
       <ThemeToggle theme={theme} className="theme-corner" />
       <Logo size="lg" />
       <h1 className="rooms-title">Mes cours</h1>
@@ -243,6 +246,8 @@ function Room({ room, theme, onBack }) {
   const [tab, setTab] = useState('today')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  // Effet « enfoncé » dès le contact du doigt (pointerdown), sans attendre le clic
+  const [pressed, setPressed] = useState(false)
   const live = !!current
   // Présent tant que la page est ouverte pendant une séance
   useStudentPresence(room.id, live)
@@ -263,7 +268,7 @@ function Room({ room, theme, onBack }) {
   }
 
   return (
-    <main className="page">
+    <main className="page student-root" draggable={false}>
       <header className="topbar">
         <Logo size="sm" />
         <div className="topbar-actions">
@@ -300,7 +305,16 @@ function Room({ room, theme, onBack }) {
 
       {loaded && tab === 'today' && live && (
         <>
-          <button className="lost-button" onClick={sendSignal} disabled={busy}>
+          <button
+            className={`lost-button${pressed ? ' pressed' : ''}`}
+            onClick={sendSignal}
+            disabled={busy}
+            draggable={false}
+            onPointerDown={() => { if (!busy) setPressed(true) }}
+            onPointerUp={() => setPressed(false)}
+            onPointerLeave={() => setPressed(false)}
+            onPointerCancel={() => setPressed(false)}
+          >
             Je suis perdu 😵
           </button>
           {status && <p className="info">{status}</p>}
