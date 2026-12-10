@@ -57,6 +57,8 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
               type="button"
               className="pf-session-row"
               aria-expanded={open}
+              aria-controls={open ? `pf-session-${s.id}` : undefined}
+              aria-label={`${open ? 'Masquer' : 'Afficher'} les questions de la séance du ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
               onClick={() => setOpenId(open ? null : s.id)}
             >
               <span className="pf-date">
@@ -75,7 +77,7 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
             </button>
 
             {open && (
-              <div className="pf-session-body">
+              <div className="pf-session-body" id={`pf-session-${s.id}`}>
                 {sessionThemes.length > 0 && (
                   <div className="pf-theme-chips">
                     {sessionThemes.map((t) => (

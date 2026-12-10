@@ -2158,3 +2158,62 @@ a.course-open { text-decoration: none; }
   font-weight: 700;
   text-decoration: none;
 }
+
+/* =====================================================================
+   Séance projetée : tout tient dans 100vh (1024×768, 1280×720…)
+   ===================================================================== */
+/* Accueil : en-tête sur deux lignes compactes (fil d'Ariane + actions / titre + badge) */
+body.prof .welcome { padding: clamp(12px, 2.4vh, 18px) clamp(20px, 3vw, 40px) clamp(14px, 4vh, 40px); gap: clamp(8px, 2vh, 18px); }
+body.prof .welcome-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "logo crumbs actions" "title title badge";
+  align-items: center;
+  column-gap: 16px;
+  row-gap: clamp(6px, 1.2vh, 10px);
+}
+body.prof .welcome-top > .brand { grid-area: logo; }
+body.prof .welcome-top > .pf-crumbs { grid-area: crumbs; }
+body.prof .welcome-top > .screen-title { grid-area: title; min-width: 0; }
+body.prof .welcome-top > .pf-live-badge { grid-area: badge; justify-self: end; }
+body.prof .welcome-top > .bar-actions { grid-area: actions; margin-left: 0; }
+.pf-crumbs-seance { overflow: hidden; white-space: nowrap; }
+/* seul le nom de la salle rétrécit (« … ») ; « Mes salles » et « Séance » restent entiers */
+.pf-crumbs-seance .pf-crumb { flex: none; }
+.pf-crumbs-seance .pf-crumb:nth-child(2) { flex: 0 1 auto; }
+.pf-crumbs-seance .pf-crumb-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; display: inline-block; }
+
+/* QR et code côte à côte, tailles calées sur la hauteur de l'écran */
+body.prof .welcome-body { min-height: 0; gap: clamp(28px, 5vw, 72px); }
+body.prof .welcome-qr { height: min(clamp(200px, 54vh, 600px), 36vw); padding: clamp(10px, 2vh, 26px); }
+body.prof .welcome-side { min-width: 0; gap: clamp(8px, 2vh, 22px); }
+body.prof .hint { font-size: clamp(1rem, 3.2vh, 1.75rem); }
+body.prof .big-code { font-size: min(clamp(48px, 13vh, 132px), 9vw); border-radius: clamp(16px, 3vh, 28px); }
+body.prof .welcome-host { font-size: clamp(.95rem, 2.4vh, 1.375rem); }
+body.prof .welcome-actions { gap: clamp(12px, 2vh, 28px); margin-top: clamp(0px, 1vh, 10px); }
+body.prof .counter { font-size: clamp(1.05rem, 3.4vh, 1.875rem); }
+body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 30px); font-size: clamp(1rem, 2.8vh, 1.375rem); }
+@media (min-width: 900px) {
+  body.prof .welcome-body { flex-wrap: nowrap; }
+}
+/* Petits écrans (téléphone du prof) : empilés, et la page peut défiler */
+@media (max-width: 899px) {
+  body.prof .screen.welcome { overflow-y: auto; }
+  body.prof .welcome-body { flex: none; }
+}
+
+/* Cours : barre plus compacte sur les écrans étroits */
+@media (max-width: 1365px) {
+  body.prof .course-bar { padding: 8px 18px; row-gap: 8px; }
+  body.prof .course-bar .pf-btn-ghost, body.prof .course-bar .pf-btn-danger { padding: 7px 11px; font-size: .8125rem; }
+  body.prof .course-bar .volume-slider { width: 90px; }
+  body.prof .course-main { padding: 14px 18px 16px; gap: 14px; }
+  body.prof .course-main, body.prof .course-main.with-themes { gap: 14px; }
+  body.prof .course-main { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); }
+  /* Avec les thèmes : jauge et thèmes plus étroits, le mur garde de la place */
+  body.prof .course-main.with-themes { grid-template-columns: minmax(150px, 170px) minmax(0, 1fr) minmax(240px, 280px); }
+  body.prof .course-ring { padding: 16px; }
+  body.prof .ring { height: min(28vh, 180px); max-width: 100%; }
+  body.prof .course-main.with-themes .ring { height: min(22vh, 130px); max-width: 100%; }
+  body.prof .course-main.with-themes .legend { font-size: .75rem; }
+}
