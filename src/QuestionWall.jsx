@@ -11,7 +11,7 @@ function scoreOf(counts) {
   return score
 }
 
-export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered }) {
+export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide }) {
   const ranked = useMemo(() =>
     questions
       .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
@@ -121,6 +121,16 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
                     )}
                   </div>
                 </div>
+                {onHide && (
+                  <button
+                    type="button"
+                    className="hide-btn"
+                    onClick={() => onHide(q)}
+                    title="Masquer cette question aux étudiants"
+                  >
+                    Masquer
+                  </button>
+                )}
                 {onToggleAnswered && (
                   <button
                     type="button"

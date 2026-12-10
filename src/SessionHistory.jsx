@@ -54,7 +54,7 @@ export default function SessionHistory({ sessions, questions, reactions, themes 
                   {qs.map((q) => {
                     const counts = reactions[q.id] ?? {}
                     return (
-                      <li key={q.id} className={q.answered_at ? 'answered' : ''}>
+                      <li key={q.id} className={`${q.answered_at ? 'answered' : ''}${q.hidden_at ? ' hidden-q' : ''}`}>
                         <p>{q.texte}</p>
                         <div className="history-foot">
                           <div className="chips">
@@ -62,6 +62,7 @@ export default function SessionHistory({ sessions, questions, reactions, themes 
                               <span key={e} className={`chip${counts[e].mine ? ' mine' : ''}`}>{e} {counts[e].total}</span>
                             ))}
                           </div>
+                          {q.hidden_at && <span className="badge masked">Masquée</span>}
                           {q.answered_at && <span className="badge done">✓ Traitée</span>}
                         </div>
                       </li>

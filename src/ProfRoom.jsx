@@ -7,6 +7,7 @@ import ThemesPanel from './ThemesPanel.jsx'
 import Logo from './Logo.jsx'
 import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
+import { useRoomPresence } from './presence.js'
 import { rankThemes, questionTags } from './themeUtils.js'
 import * as sound from './sound.js'
 import { MIN_SCAN_MS, revealDuration } from './analysisTiming.js'
@@ -25,10 +26,18 @@ export default function ProfRoom({ room, session, onEndSession }) {
   const [qrOpen, setQrOpen] = useState(false)
   const { questions: roomQuestions, reactions, loaded, error: questionsError, reload: reloadQuestions } =
     useRoomQuestions(room.id, QUESTIONS_POLL_MS)
-  // Le mur ne montre que les questions de la séance en cours
-  const questions = useMemo(
+  // Le mur ne montre que les questions visibles de la séance en cours
+  const sessionQuestions = useMemo(
     () => roomQuestions.filter((q) => q.session_id === session.id),
     [roomQuestions, session.id])
+  const questions = useMemo(() => sessionQuestions.filter((q) => !q.hidden_at), [sessionQuestions])
+  const hiddenQuestions = useMemo(() => sessionQuestions.filter((q) => q.hidden_at), [sessionQuestions])
+  const [hiddenOpen, setHiddenOpen] = useState(false)
+  const [undo, setUndo] = useState(null) // question masquée à l'instant (annulable)
+  const undoTimer = useRef(null)
+  // Présence réelle ; à défaut, nombre de membres de la salle
+  const presence = useRoomPresence(room.id)
+  const connectedCount = presence.available ? presence.count : members
   const [themes, setThemes] = useState([])
   const [analysing, setAnalysing] = useState(false)   // scan en cours
   const [revealing, setRevealing] = useState(false)   // questions qui redeviennent nettes
@@ -216,7 +225,34 @@ export default function ProfRoom({ room, session, onEndSession }) {
     reloadQuestions()
   }
 
-  const connected = `${members} étudiant${members > 1 ? 's' : ''} connecté${members > 1 ? 's' : ''}`
+  async function setHidden(question, hidden) {
+    const { error } = await supabase.rpc('set_hidden', { p_question_id: question.id, p_hidden: hidden })
+    if (error) {
+      setAiMessage({ type: 'error', text: `Impossible de ${hidden ? 'masquer' : 'réafficher'} la question : ${error.message}` })
+      return false
+    }
+    reloadQuestions()
+    return true
+  }
+
+  async function hideQuestion(question) {
+    if (!(await setHidden(question, true))) return
+    clearTimeout(undoTimer.current)
+    setUndo(question)
+    undoTimer.current = setTimeout(() => setUndo(null), 6000)
+  }
+
+  async function undoHide() {
+    const question = undo
+    clearTimeout(undoTimer.current)
+    setUndo(null)
+    if (question) await setHidden(question, false)
+  }
+
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
+  useEffect(() => { if (hiddenQuestions.length === 0) setHiddenOpen(false) }, [hiddenQuestions.length])
+
+  const connected = `${connectedCount} étudiant${connectedCount > 1 ? 's' : ''} connecté${connectedCount > 1 ? 's' : ''}`
 
   if (phase === 'accueil') {
     return (
@@ -284,7 +320,7 @@ export default function ProfRoom({ room, session, onEndSession }) {
 
       <main className={`course-main${themes.length > 0 && panelReady ? ' with-themes' : ''}`}>
         <aside className="course-ring">
-          <LostRing lost={lost} total={members} />
+          <LostRing lost={lost} total={connectedCount} />
         </aside>
         <QuestionWall
           questions={questions}
@@ -294,10 +330,18 @@ export default function ProfRoom({ room, session, onEndSession }) {
           tags={tags}
           onRankChange={(kind) => sound.play(kind)}
           onToggleAnswered={toggleAnswered}
+          onHide={hideQuestion}
           action={
-            <button className="ai-button" onClick={analyse} disabled={analysing || revealing}>
-              {analysing ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}
-            </button>
+            <div className="wall-actions">
+              {hiddenQuestions.length > 0 && (
+                <button type="button" className="hidden-link" onClick={() => setHiddenOpen(true)}>
+                  {hiddenQuestions.length} question{hiddenQuestions.length > 1 ? 's' : ''} masquée{hiddenQuestions.length > 1 ? 's' : ''}
+                </button>
+              )}
+              <button className="ai-button" onClick={analyse} disabled={analysing || revealing}>
+                {analysing ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}
+              </button>
+            </div>
           }
         />
         {themes.length > 0 && panelReady && (
@@ -311,6 +355,33 @@ export default function ProfRoom({ room, session, onEndSession }) {
       </main>
 
       <FloatLayer items={floats} onDone={floatDone} />
+
+      {undo && (
+        <div className="undo-toast" role="status">
+          Question masquée aux étudiants.
+          <button type="button" onClick={undoHide}>Annuler</button>
+        </div>
+      )}
+
+      {hiddenOpen && (
+        <div className="hidden-overlay" onClick={() => setHiddenOpen(false)}>
+          <div className="hidden-panel" role="dialog" aria-label="Questions masquées" onClick={(e) => e.stopPropagation()}>
+            <div className="hidden-head">
+              <h3>Questions masquées</h3>
+              <button className="secondary small" onClick={() => setHiddenOpen(false)}>Fermer</button>
+            </div>
+            <p className="discreet">Les étudiants ne les voient plus et elles ne sont pas envoyées à l'analyse IA.</p>
+            <ul className="hidden-list">
+              {hiddenQuestions.map((q) => (
+                <li key={q.id}>
+                  <p>{q.texte}</p>
+                  <button className="secondary small" onClick={() => setHidden(q, false)}>Réafficher</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
 
       {qrOpen && (
         <div className="qr-overlay" onClick={() => setQrOpen(false)}>

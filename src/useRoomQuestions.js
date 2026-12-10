@@ -34,7 +34,7 @@ export default function useRoomQuestions(roomId, pollMs) {
       const [q, r] = await Promise.all([
         supabase
           .from('questions')
-          .select('id, room_id, session_id, texte, created_at, answered_at')
+          .select('id, room_id, session_id, texte, created_at, answered_at, hidden_at')
           .eq('room_id', roomId)
           .order('created_at', { ascending: true }),
         supabase.rpc('get_room_reactions', { p_room_id: roomId }),

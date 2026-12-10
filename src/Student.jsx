@@ -6,6 +6,7 @@ import Logo from './Logo.jsx'
 import Landing from './Landing.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import useRoomSessions from './useRoomSessions.js'
+import { useStudentPresence } from './presence.js'
 
 // « Mes cours » : toutes les salles rejointes sur ce téléphone
 const ROOMS_KEY = 'clario_student_rooms'
@@ -215,6 +216,8 @@ function Room({ room, onBack }) {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const live = !!current
+  // Présent tant que la page est ouverte pendant une séance
+  useStudentPresence(room.id, live)
 
   // Passage en séance / hors séance en direct
   useEffect(() => {

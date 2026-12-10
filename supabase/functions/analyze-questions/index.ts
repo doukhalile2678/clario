@@ -1,6 +1,7 @@
 // =====================================================================
 //  Clario AI — Edge Function « analyze-questions »
-//  Regroupe par thèmes (via Groq) les questions de la SÉANCE EN COURS de la salle.
+//  Regroupe par thèmes (via Groq) les questions de la SÉANCE EN COURS de la salle
+//  (questions masquées exclues, au plus une analyse toutes les 20 s par séance).
 //  Fichier unique, à coller dans : Supabase > Edge Functions > Deploy a new function
 //  Secrets requis : GROQ_API_KEY, GROQ_MODEL
 //  (SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement)
@@ -158,6 +159,7 @@ Deno.serve(async (req) => {
       .from('questions')
       .select('id, texte')
       .eq('session_id', session.id)
+      .is('hidden_at', null)          // les questions masquées par le prof ne partent pas à l'IA
       .order('created_at', { ascending: true })
       .limit(MAX_QUESTIONS)
     if (qError) return fail(500, `Lecture des questions impossible : ${qError.message}`)
@@ -169,7 +171,12 @@ Deno.serve(async (req) => {
       })
     }
 
-    // ---- 5. Appel à Groq ----
+    // ---- 5. Anti-rafale : une analyse toutes les 20 s au plus pour cette séance ----
+    const { data: claimed, error: claimError } = await admin.rpc('claim_analysis', { p_session_id: session.id })
+    if (claimError) return fail(500, `Vérification du délai impossible : ${claimError.message}`)
+    if (!claimed) return fail(429, 'Patiente quelques secondes avant de relancer l\u2019analyse.')
+
+    // ---- 6. Appel à Groq ----
     const list = questions
       .map((q, i) => `Q${i + 1}: ${String(q.texte).replace(/\s+/g, ' ').trim()}`)
       .join('\n')
@@ -188,7 +195,7 @@ Deno.serve(async (req) => {
       return fail(502, 'L’IA a renvoyé un JSON invalide (pas de liste « themes »). Relancez l’analyse.')
     }
 
-    // ---- 6. Nettoyage : une question = un seul thème ----
+    // ---- 7. Nettoyage : une question = un seul thème ----
     const used = new Set<number>()
     const themes: { titre: string; resume: string; question_ids: string[] }[] = []
 
@@ -217,7 +224,7 @@ Deno.serve(async (req) => {
     }
     if (themes.length === 0) return fail(502, 'L’IA n’a renvoyé aucun thème exploitable. Relancez l’analyse.')
 
-    // ---- 7. Remplacer les thèmes de CETTE séance (ceux des séances passées restent) ----
+    // ---- 8. Remplacer les thèmes de CETTE séance (ceux des séances passées restent) ----
     const { data: inserted, error: insError } = await admin
       .from('themes')
       .insert(themes.map((t) => ({ room_id: roomId, session_id: session.id, ...t })))
