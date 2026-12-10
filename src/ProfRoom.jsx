@@ -4,6 +4,7 @@ import { supabase } from './supabase.js'
 import LostRing from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
+import Logo from './Logo.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 
 const REFRESH_MS = 15000
@@ -121,19 +122,24 @@ export default function ProfRoom({ room, onNewRoom }) {
   if (phase === 'accueil') {
     return (
       <div className="screen welcome">
-        <h2 className="screen-title">{room.titre}</h2>
+        <header className="welcome-top">
+          <Logo size="md" />
+          <h2 className="screen-title">{room.titre}</h2>
+          <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
+        </header>
         <div className="welcome-body">
           <div className="qr welcome-qr">
-            <QRCodeSVG value={joinUrl} size={512} marginSize={2} />
+            <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
           </div>
           <div className="welcome-side">
-            <p className="hint">Rejoignez avec le code</p>
+            <p className="hint">Rejoignez sur <b>{window.location.host}</b> avec le code</p>
             <div className="big-code">{room.code}</div>
-            <p className="discreet">{window.location.host}</p>
-            <div className="counter">{connected}</div>
-            <button className="start-button" onClick={startCourse}>Commencer le cours</button>
+            <div className="counter"><i className="pulse-dot" />{connected}</div>
           </div>
         </div>
+        <footer className="welcome-bottom">
+          <button className="start-button" onClick={startCourse}>Commencer le cours →</button>
+        </footer>
       </div>
     )
   }
@@ -141,6 +147,7 @@ export default function ProfRoom({ room, onNewRoom }) {
   return (
     <div className="screen course">
       <header className="course-bar">
+        <Logo size="sm" />
         <button className="mini-qr" onClick={() => setQrOpen(true)} title="Agrandir le QR code">
           <QRCodeSVG value={joinUrl} size={96} marginSize={1} />
         </button>

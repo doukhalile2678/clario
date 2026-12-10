@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import ProfRoom from './ProfRoom.jsx'
+import Logo from './Logo.jsx'
 
 const ROOM_KEY = 'clario_prof_room'
 
@@ -47,7 +48,8 @@ function Login() {
 
   return (
     <main className="page">
-      <h1>Clario AI — Espace enseignant·e</h1>
+      <Logo size="lg" slogan />
+      <p className="page-kicker">Espace enseignant·e</p>
       <form
         className="card"
         onSubmit={(e) => { e.preventDefault(); handle('login') }}
@@ -125,9 +127,11 @@ function Dashboard({ user }) {
   return (
     <main className="page">
       <header className="topbar">
-        <span>{user.email}</span>
+        <span className="discreet">{user.email}</span>
         <button className="secondary small" onClick={logout}>Déconnexion</button>
       </header>
+
+      <Logo size="lg" slogan />
 
       <form className="card" onSubmit={createRoom}>
         <label>

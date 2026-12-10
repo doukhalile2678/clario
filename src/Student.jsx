@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
 import StudentQuestions from './StudentQuestions.jsx'
+import Logo from './Logo.jsx'
 
 const ROOM_KEY = 'clario_student_room'
 
@@ -27,7 +28,7 @@ export default function Student() {
       await ensureSession()
       const { data, error } = await supabase.rpc('join_room', { p_code: rawCode.trim().toUpperCase() })
       if (error) throw error
-      const joined = Array.isArray(data) ? data[0] : data
+      const joined = { ...(Array.isArray(data) ? data[0] : data), code: rawCode.trim().toUpperCase() }
       localStorage.setItem(ROOM_KEY, JSON.stringify(joined))
       setRoom(joined)
     } catch (err) {
@@ -58,7 +59,7 @@ export default function Student() {
 
   return (
     <main className="page">
-      <h1>Clario AI</h1>
+      <Logo size="lg" slogan />
       <form className="card" onSubmit={(e) => { e.preventDefault(); join(code) }}>
         <label>
           Code de la salle
@@ -96,9 +97,13 @@ function Room({ room, onLeave }) {
   return (
     <main className="page">
       <header className="topbar">
-        <strong>{room.titre}</strong>
+        <Logo size="sm" />
         <button className="secondary small" onClick={onLeave}>Quitter</button>
       </header>
+      <div className="room-head">
+        <strong className="room-title">{room.titre}</strong>
+        {room.code && <span className="code-pill">{room.code}</span>}
+      </div>
       <button className="lost-button" onClick={sendSignal} disabled={busy}>
         Je suis perdu 😵
       </button>
