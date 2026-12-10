@@ -1917,3 +1917,116 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
 /* Curseur de volume, à côté de 🔊 */
 .volume-slider { width: 96px; accent-color: #C6F432; cursor: pointer; align-self: center; }
 .volume-slider:disabled { cursor: default; }
+
+/* =====================================================================
+   Étudiant : appui long sur une question (façon WhatsApp / iMessage)
+   ===================================================================== */
+.q-item {
+  transition: transform .38s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s ease, border-color .15s ease;
+}
+/* Pendant l'appui : la bulle se comprime progressivement */
+.q-item.pressing {
+  transform: scale(.96);
+  transition: transform .5s cubic-bezier(.2, .6, .4, 1), box-shadow .25s ease;
+}
+/* Déclenchement : la bulle se soulève au premier plan, nette au-dessus du voile */
+.q-item.lifted {
+  z-index: 41;
+  transform: scale(1.03);
+  border-color: var(--lime);
+  box-shadow: 0 18px 44px -12px rgba(0, 0, 0, .45), 0 4px 12px rgba(0, 0, 0, .12);
+}
+
+/* Voile : le reste de l'écran s'assombrit et se floute */
+.react-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, .35);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: veil-in .22s ease both;
+}
+.react-veil.closing { animation: veil-out .2s ease both; }
+@keyframes veil-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes veil-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* Barre d'emojis : grandit depuis le doigt avec un effet ressort */
+.react-bar {
+  position: fixed;
+  z-index: 42;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 8px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .28);
+  animation: bar-spring .42s cubic-bezier(.3, 1.5, .55, 1) both;
+}
+.react-bar.closing { animation: bar-close .2s ease-in both; }
+@keyframes bar-spring {
+  from { opacity: 0; transform: scale(.3); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes bar-close {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.6); }
+}
+.react-opt {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 2px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-radius: 18px;
+  touch-action: none;
+  animation: opt-pop .4s cubic-bezier(.3, 1.6, .55, 1) both;
+  animation-delay: calc(80ms + var(--i) * 40ms);
+}
+.react-opt:active:not(:disabled) { transform: none; }
+@keyframes opt-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.4); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.react-glyph {
+  display: block;
+  font-size: 32px;
+  line-height: 1.1;
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1);
+}
+.react-opt.hover .react-glyph, .react-opt:hover .react-glyph { transform: translateY(-8px) scale(1.4); }
+.react-label { font-size: .72rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.react-opt.mine { background: var(--mine); }
+.react-opt.mine .react-label { color: var(--mine-text); }
+
+/* Emoji choisi qui vole jusqu'au compteur */
+.emoji-fly {
+  position: fixed;
+  z-index: 60;
+  margin: -18px 0 0 -18px;
+  width: 36px;
+  height: 36px;
+  font-size: 32px;
+  line-height: 36px;
+  text-align: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Mouvements réduits : pas de mouvement, juste l'apparition */
+@media (prefers-reduced-motion: reduce) {
+  .q-item, .q-item.pressing, .q-item.lifted { transition: none; }
+  .q-item.pressing { transform: none; }
+  .q-item.lifted { transform: none; }
+  .react-bar, .react-opt, .react-veil { animation: none; }
+  .react-glyph { transition: none; }
+  .react-opt.hover .react-glyph, .react-opt:hover .react-glyph { transform: none; }
+  .react-opt.hover { background: var(--chip); }
+}
