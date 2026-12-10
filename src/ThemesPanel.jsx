@@ -17,7 +17,7 @@ export default function ThemesPanel({ ranked, analysing, onAnalyse }) {
             ...EMOJIS.filter((e) => t.totals[e]).map((e) => `${t.totals[e]} ${e}`),
           ].join(' · ')
           return (
-            <li key={t.id} className="theme-card" style={{ '--i': i }}>
+            <li key={t.id} className="theme-card" style={{ '--i': i, '--theme': t.color.bg }}>
               <div className="theme-top">
                 <span className="theme-swatch" style={{ background: t.color.bg }} />
                 <strong>{t.titre}</strong>

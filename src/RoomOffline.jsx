@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from './supabase.js'
-import Logo from './Logo.jsx'
-import SessionHistory from './SessionHistory.jsx'
+import ProfHeader from './ProfHeader.jsx'
+import ProfSessionHistory from './ProfSessionHistory.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
+import { openPrintQr } from './PrintQr.jsx'
 
 // Salle du prof sans séance en cours : code et QR permanents, démarrage, historique
-export default function RoomOffline({ room, sessions, displayName, onBack, onLogout, onStart, starting, error }) {
+export default function RoomOffline({ room, sessions, displayName, onBack, onLogout, onStart, starting, error, onRename, onDelete }) {
   const { questions, reactions } = useRoomQuestions(room.id, 0)
   const [themes, setThemes] = useState([])
   const joinUrl = `${window.location.origin}/?code=${room.code}`
@@ -22,40 +23,39 @@ export default function RoomOffline({ room, sessions, displayName, onBack, onLog
   useEffect(() => { loadThemes() }, [loadThemes, sessions.length])
 
   return (
-    <main className="page page-wide">
-      <header className="topbar">
-        <button className="secondary small" onClick={onBack}>← Mes salles</button>
-        <span className="greeting">Bonjour, <strong>{displayName}</strong></span>
-        <button className="secondary small" onClick={onLogout}>Déconnexion</button>
-      </header>
+    <div className="pf-page">
+      <ProfHeader displayName={displayName} crumb={room.titre} onBack={onBack} onLogout={onLogout} />
 
-      <section className="card room-offline">
-        <div className="room-offline-info">
-          <p className="page-kicker">Matière</p>
-          <h1 className="room-offline-title">{room.titre}</h1>
-          <p className="discreet room-offline-hint">Code permanent : les étudiants rejoignent cette salle une fois, puis la retrouvent à chaque cours.</p>
-          <div className="code-badge">{room.code}</div>
-          <button className="start-session" onClick={onStart} disabled={starting}>
-            {starting ? 'Démarrage…' : '▶ Démarrer la séance'}
+      <main className="pf-main pf-offline">
+        <section className="pf-card pf-room-card">
+          <div>
+            <h1 className="pf-room-title">{room.titre}</h1>
+            <p className="pf-muted pf-small">Pas de séance en cours</p>
+          </div>
+          <div className="pf-room-qr">
+            <div className="pf-qr-box" role="img" aria-label="QR code de la salle">
+              <QRCodeSVG value={joinUrl} size={132} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
+            </div>
+            <div className="pf-room-code">
+              <span className="pf-muted pf-tiny">Code de la salle</span>
+              <span className="pf-code-pill">{room.code}</span>
+              <span className="pf-muted pf-tiny">Le même toute l'année</span>
+            </div>
+          </div>
+          <button type="button" className="pf-btn-go" onClick={onStart} disabled={starting}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
+            {starting ? 'Démarrage…' : 'Démarrer la séance'}
           </button>
-          {error && <p className="error">{error}</p>}
-        </div>
-        <div className="qr room-offline-qr">
-          <QRCodeSVG value={joinUrl} size={240} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
-        </div>
-      </section>
+          {error && <p className="pf-error" role="alert">{error}</p>}
+          <div className="pf-row-btns">
+            <button type="button" className="pf-btn-ghost" onClick={() => onRename(room)}>Renommer</button>
+            <button type="button" className="pf-btn-ghost" onClick={() => openPrintQr(room)}>Imprimer le QR</button>
+          </div>
+          <button type="button" className="pf-link-danger" onClick={() => onDelete(room)}>Supprimer la salle</button>
+        </section>
 
-      <section className="history-section">
-        <h2>Séances passées</h2>
-        <SessionHistory
-          sessions={sessions}
-          questions={questions}
-          reactions={reactions}
-          themes={themes}
-          emptyText="Aucune séance terminée pour l'instant."
-        />
-      </section>
-      <Logo size="sm" />
-    </main>
+        <ProfSessionHistory sessions={sessions} questions={questions} reactions={reactions} themes={themes} />
+      </main>
+    </div>
   )
 }

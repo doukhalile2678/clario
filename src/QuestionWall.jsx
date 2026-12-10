@@ -121,16 +121,8 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
                     )}
                   </div>
                 </div>
-                {onHide && (
-                  <button
-                    type="button"
-                    className="hide-btn"
-                    onClick={() => onHide(q)}
-                    title="Masquer cette question aux étudiants"
-                  >
-                    Masquer
-                  </button>
-                )}
+                {(onHide || onToggleAnswered) && (
+                <div className="wall-acts">
                 {onToggleAnswered && (
                   <button
                     type="button"
@@ -142,6 +134,19 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
                   >
                     ✓
                   </button>
+                )}
+                {onHide && (
+                  <button
+                    type="button"
+                    className="hide-btn"
+                    onClick={() => onHide(q)}
+                    title="Masquer cette question aux étudiants"
+                    aria-label="Masquer la question"
+                  >
+                    ⊘
+                  </button>
+                )}
+                </div>
                 )}
               </li>
             )

@@ -12,11 +12,16 @@ export default function useRoomSessions(roomId, pollMs = 20000) {
   const [error, setError] = useState('')
 
   const reload = useCallback(async () => {
-    const { data, error } = await supabase
+    const query = (columns) => supabase
       .from('sessions')
-      .select('id, room_id, started_at, ended_at')
+      .select(columns)
       .eq('room_id', roomId)
       .order('started_at', { ascending: false })
+    let { data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct')
+    // migration-design-prof.sql pas encore collée : on relit sans le pic
+    if (error && /peak_lost_pct/.test(error.message)) {
+      ({ data, error } = await query('id, room_id, started_at, ended_at'))
+    }
     if (error) {
       setError(`Impossible de lire les séances : ${error.message}`)
       return

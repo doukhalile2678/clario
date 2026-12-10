@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import ProfRoomHub from './ProfRoomHub.jsx'
-import { formatShortDate } from './useRoomSessions.js'
+import ProfHeader from './ProfHeader.jsx'
 import Logo from './Logo.jsx'
 import { authErrorMessage, closeAnonymousSession, MIN_PASSWORD } from './authErrors.js'
 
@@ -29,7 +29,7 @@ export default function Prof() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (loading) return <main className="page"><p>Chargement…</p></main>
+  if (loading) return <main className="page"><p className="info">Chargement…</p></main>
 
   // Une session anonyme (étudiant) ne peut pas créer de salle
   if (!user || user.is_anonymous) return <AuthPage />
@@ -184,6 +184,8 @@ function Dashboard({ user }) {
   const displayName = user.user_metadata?.display_name?.trim() || user.email?.split('@')[0] || 'prof'
   const [rooms, setRooms] = useState(null) // null = chargement
   const [sessionsByRoom, setSessionsByRoom] = useState({})
+  const [statsByRoom, setStatsByRoom] = useState({}) // { [roomId]: { questions, done } }
+  const [creating, setCreating] = useState(false)
   const [openId, setOpenId] = useState(initialOpenRoom)
   const [titre, setTitre] = useState('')
   const [error, setError] = useState('')
@@ -201,15 +203,31 @@ function Dashboard({ user }) {
       return
     }
     setRooms(data ?? [])
-    if (!data?.length) return setSessionsByRoom({})
-    const { data: sessions, error: sError } = await supabase
-      .from('sessions')
-      .select('id, room_id, started_at, ended_at')
-      .in('room_id', data.map((r) => r.id))
-    if (sError) return
-    const byRoom = {}
-    for (const se of sessions ?? []) (byRoom[se.room_id] ??= []).push(se)
-    setSessionsByRoom(byRoom)
+    if (!data?.length) {
+      setSessionsByRoom({})
+      setStatsByRoom({})
+      return
+    }
+    const ids = data.map((r) => r.id)
+    const [{ data: sessions, error: sError }, { data: qs, error: qError }] = await Promise.all([
+      supabase.from('sessions').select('id, room_id, started_at, ended_at').in('room_id', ids),
+      // Statistiques : questions visibles (non masquées) et traitées, par salle
+      supabase.from('questions').select('room_id, answered_at').in('room_id', ids).is('hidden_at', null).limit(10000),
+    ])
+    if (!sError) {
+      const byRoom = {}
+      for (const se of sessions ?? []) (byRoom[se.room_id] ??= []).push(se)
+      setSessionsByRoom(byRoom)
+    }
+    if (!qError) {
+      const stats = {}
+      for (const q of qs ?? []) {
+        const st = (stats[q.room_id] ??= { questions: 0, done: 0 })
+        st.questions += 1
+        if (q.answered_at) st.done += 1
+      }
+      setStatsByRoom(stats)
+    }
   }, [user.id])
 
   useEffect(() => { load() }, [load])
@@ -241,6 +259,7 @@ function Dashboard({ user }) {
     setBusy(false)
     if (error) return setError(`Création impossible : ${error.message}`)
     setTitre('')
+    setCreating(false)
     load()
   }
 
@@ -251,85 +270,132 @@ function Dashboard({ user }) {
     if (!clean || clean === room.titre) return
     setError('')
     const { error } = await supabase.from('rooms').update({ titre: clean }).eq('id', room.id)
-    if (error) return setError(`Renommage impossible : ${error.message}`)
+    if (error) {
+      window.alert(`Renommage impossible : ${error.message}`)
+      return setError(`Renommage impossible : ${error.message}`)
+    }
     load()
   }
 
   async function remove(room) {
     const ok = window.confirm(
       `Supprimer la salle « ${room.titre} » ?\n\nToutes ses séances, questions, réactions et thèmes seront supprimés définitivement. Le code ${room.code} ne fonctionnera plus.`)
-    if (!ok) return
+    if (!ok) return false
     setError('')
     const { error } = await supabase.from('rooms').delete().eq('id', room.id)
-    if (error) return setError(`Suppression impossible : ${error.message}`)
+    if (error) {
+      window.alert(`Suppression impossible : ${error.message}`)
+      setError(`Suppression impossible : ${error.message}`)
+      return false
+    }
     load()
+    return true
   }
 
   const openRoom = rooms?.find((r) => r.id === openId)
   if (openRoom) {
-    return <ProfRoomHub key={openRoom.id} room={openRoom} displayName={displayName} onBack={close} onLogout={logout} />
+    return (
+      <ProfRoomHub
+        key={openRoom.id}
+        room={openRoom}
+        displayName={displayName}
+        onBack={close}
+        onLogout={logout}
+        onRename={rename}
+        onDelete={async (room) => { if (await remove(room)) close() }}
+      />
+    )
   }
 
   return (
-    <main className="page page-wide">
-      <header className="topbar">
-        <span className="greeting">Bonjour, <strong>{displayName}</strong></span>
-        <button className="secondary small" onClick={logout}>Déconnexion</button>
-      </header>
+    <div className="pf-page">
+      <ProfHeader displayName={displayName} onLogout={logout} />
 
-      <Logo size="lg" />
-      <h1 className="rooms-title">Mes salles</h1>
-      <p className="discreet">Une salle par matière : son code et son QR code ne changent jamais. À chaque cours, démarre une séance.</p>
+      <main className="pf-main pf-dashboard">
+        <div className="pf-title-row">
+          <div>
+            <h1 className="pf-h1">Mes salles</h1>
+            <p className="pf-muted pf-lead">Une salle par matière. Le code et le QR code restent les mêmes tout le semestre.</p>
+          </div>
+          <button type="button" className="pf-btn-primary" onClick={() => setCreating((c) => !c)} aria-expanded={creating}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            Nouvelle salle
+          </button>
+        </div>
 
-      <form className="card new-room" onSubmit={createRoom}>
-        <label>
-          Nouvelle salle
-          <input
-            required
-            maxLength={200}
-            value={titre}
-            placeholder="Nom de la matière, ex. : Algorithmique L1"
-            onChange={(e) => setTitre(e.target.value)}
-          />
-        </label>
-        <button type="submit" disabled={busy || !titre.trim()}>{busy ? 'Création…' : '+ Nouvelle salle'}</button>
-      </form>
+        {(creating || rooms?.length === 0) && (
+          <form className="pf-card pf-new-room" onSubmit={createRoom}>
+            <label>
+              Nom de la matière
+              <input
+                required
+                autoFocus={creating}
+                maxLength={200}
+                value={titre}
+                placeholder="Ex. : Algorithmique L1"
+                onChange={(e) => setTitre(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="pf-btn-primary" disabled={busy || !titre.trim()}>
+              {busy ? 'Création…' : 'Créer la salle'}
+            </button>
+          </form>
+        )}
 
-      {error && <p className="error">{error}</p>}
+        {error && <p className="pf-error" role="alert">{error}</p>}
 
-      {rooms === null ? (
-        <p className="info">Chargement de tes salles…</p>
-      ) : rooms.length === 0 ? (
-        <p className="discreet">Tu n'as pas encore de salle. Crée la première ci-dessus.</p>
-      ) : (
-        <ul className="rooms-list">
-          {rooms.map((room) => {
-            const sessions = sessionsByRoom[room.id] ?? []
-            const live = sessions.some((se) => !se.ended_at)
-            const last = sessions.reduce((max, se) => (!max || se.started_at > max ? se.started_at : max), null)
-            return (
-              <li key={room.id} className="card room-item">
-                <div className="room-item-main">
-                  <div className="room-item-title">
-                    <strong>{room.titre}</strong>
-                    {live && <span className="badge live-badge">● En cours</span>}
-                  </div>
-                  <p className="room-item-meta">
-                    Code <b className="mono">{room.code}</b>
-                    {' · '}{sessions.length} séance{sessions.length > 1 ? 's' : ''}
-                    {last ? ` · Dernière séance : ${formatShortDate(last)}` : ' · Aucune séance'}
-                  </p>
-                </div>
-                <div className="room-item-actions">
-                  <button className="small" onClick={() => open(room.id)}>Ouvrir</button>
-                  <button className="secondary small" onClick={() => rename(room)}>Renommer</button>
-                  <button className="secondary small danger" onClick={() => remove(room)}>Supprimer</button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </main>
+        {rooms === null ? (
+          <p className="pf-muted">Chargement de tes salles…</p>
+        ) : rooms.length === 0 ? (
+          <p className="pf-muted">Tu n'as pas encore de salle. Crée la première ci-dessus.</p>
+        ) : (
+          <div className="pf-room-grid">
+            {rooms.map((room) => {
+              const sessions = sessionsByRoom[room.id] ?? []
+              const current = sessions.find((se) => !se.ended_at)
+              const last = sessions.reduce((max, se) => (!max || se.started_at > max ? se.started_at : max), null)
+              const stat = statsByRoom[room.id] ?? { questions: 0, done: 0 }
+              const pct = stat.questions > 0 ? Math.round((stat.done / stat.questions) * 100) : 0
+              return (
+                <button
+                  type="button"
+                  key={room.id}
+                  className={`pf-room${current ? ' live' : ''}`}
+                  onClick={() => open(room.id)}
+                >
+                  <span className="pf-room-top">
+                    {current ? (
+                      <span className="pf-live-badge"><i className="pf-blink" />Séance en cours</span>
+                    ) : (
+                      <span className="pf-muted pf-tiny">
+                        {last ? `Dernière séance : ${formatDayMonth(last)}` : 'Aucune séance'}
+                      </span>
+                    )}
+                    <span className="pf-code-chip">{room.code}</span>
+                  </span>
+                  <span>
+                    <span className="pf-room-name">{room.titre}</span>
+                    <span className="pf-muted pf-small pf-block">
+                      {current ? `Démarrée à ${formatTime(current.started_at)}` : 'Pas de séance en cours'}
+                    </span>
+                  </span>
+                  <span className="pf-stats">
+                    <span><b>{sessions.length}</b>séance{sessions.length > 1 ? 's' : ''}</span>
+                    <span><b>{stat.questions}</b>question{stat.questions > 1 ? 's' : ''}</span>
+                    <span><b>{pct} %</b>traitées</span>
+                  </span>
+                  <span className={current ? 'pf-room-cta primary' : 'pf-room-cta'}>
+                    {current ? 'Reprendre la séance →' : 'Ouvrir la salle'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </main>
+    </div>
   )
 }
+
+const formatDayMonth = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+const formatTime = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })

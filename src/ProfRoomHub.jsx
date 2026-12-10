@@ -6,7 +6,7 @@ import useRoomSessions from './useRoomSessions.js'
 import { useRoomNudges } from './realtime.js'
 
 // Une salle du prof : vue « hors séance » ou écran projeté de la séance en cours
-export default function ProfRoomHub({ room, displayName, onBack, onLogout }) {
+export default function ProfRoomHub({ room, displayName, onBack, onLogout, onRename, onDelete }) {
   const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
   // Prévient les téléphones de la salle juste après une action du prof
   const nudge = useRoomNudges(room.id, () => reload())
@@ -39,14 +39,16 @@ export default function ProfRoomHub({ room, displayName, onBack, onLogout }) {
   if (!loaded) {
     return (
       <main className="page">
-        {error ? <p className="error">{error}</p> : <p className="info">Chargement de la salle…</p>}
+        {error ? <p className="error" role="alert">{error}</p> : <p className="info">Chargement de la salle…</p>}
         <button className="secondary small" onClick={onBack}>← Mes salles</button>
       </main>
     )
   }
 
   if (current) {
-    return <ProfRoom key={current.id} room={room} session={current} onEndSession={endSession} nudge={nudge} />
+    // Numéro de la séance dans la matière (1 = la première)
+    const number = sessions.filter((s) => new Date(s.started_at) <= new Date(current.started_at)).length
+    return <ProfRoom key={current.id} room={room} session={current} sessionNumber={number} onEndSession={endSession} nudge={nudge} />
   }
 
   return (
@@ -59,6 +61,8 @@ export default function ProfRoomHub({ room, displayName, onBack, onLogout }) {
       onStart={startSession}
       starting={starting}
       error={actionError || error}
+      onRename={onRename}
+      onDelete={onDelete}
     />
   )
 }

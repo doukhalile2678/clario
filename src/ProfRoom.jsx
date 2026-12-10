@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from './supabase.js'
-import LostRing from './LostRing.jsx'
+import LostRing, { lostPercent } from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
 import Logo from './Logo.jsx'
@@ -18,7 +18,7 @@ const QUESTIONS_POLL_MS = 3000
 const MAX_FLOATS_PER_UPDATE = 15
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export default function ProfRoom({ room, session, onEndSession, nudge }) {
+export default function ProfRoom({ room, session, sessionNumber, onEndSession, nudge }) {
   const phaseKey = `clario_phase_${session.id}`
   const [phase, setPhase] = useState(() => localStorage.getItem(phaseKey) || 'accueil')
   const [members, setMembers] = useState(0)
@@ -60,6 +60,28 @@ export default function ProfRoom({ room, session, onEndSession, nudge }) {
   const prevReactions = useRef(null)
 
   const joinUrl = `${window.location.origin}/?code=${room.code}`
+
+  // Pic de « perdus » de la séance : enregistré dès que le pourcentage dépasse le pic connu
+  const lostPct = lostPercent(lost, connectedCount)
+  const peakRef = useRef(session.peak_lost_pct ?? 0)
+  useEffect(() => {
+    if (connectedCount <= 0 || lostPct <= peakRef.current) return
+    peakRef.current = lostPct
+    supabase.rpc('record_peak_lost', { p_session_id: session.id, p_pct: lostPct }).then(({ error }) => {
+      if (error && import.meta.env.DEV) console.warn('[Clario] pic de perdus non enregistré :', error.message)
+    })
+  }, [lostPct, connectedCount, session.id])
+
+  // Durée de la séance (« En direct · 32 min »), mise à jour toutes les 30 s
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(t)
+  }, [])
+  const elapsedMin = Math.max(0, Math.floor((now - new Date(session.started_at)) / 60000))
+  const elapsed = elapsedMin < 60 ? `${elapsedMin} min` : `${Math.floor(elapsedMin / 60)} h ${String(elapsedMin % 60).padStart(2, '0')}`
+  const startedAt = new Date(session.started_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const sessionLabel = sessionNumber ? ` · Séance ${sessionNumber}` : ''
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
@@ -307,56 +329,65 @@ export default function ProfRoom({ room, session, onEndSession, nudge }) {
   if (phase === 'accueil') {
     return (
       <div className="screen welcome">
+        <div className="pf-halo pf-halo-welcome" aria-hidden="true" />
         <header className="welcome-top">
           <Logo size="md" />
-          <h2 className="screen-title">{room.titre}</h2>
+          <h2 className="screen-title">{room.titre}{sessionLabel}</h2>
+          <span className="pf-live-badge big"><i className="pf-blink" />Séance en cours · {startedAt}</span>
           <div className="bar-actions">
-            <button className="secondary small" onClick={testSound}>Tester le son</button>
-            <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
-            <button className="secondary small" onClick={endSession}>Terminer la séance</button>
+            <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
+            <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
+            <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
           </div>
         </header>
+        {aiMessage?.type === 'error' && <p className="pf-error pf-error-banner" role="alert">{aiMessage.text}</p>}
         <div className="welcome-body">
           <div className="qr welcome-qr">
             <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
           </div>
           <div className="welcome-side">
-            <p className="hint">Rejoignez sur <b>{window.location.host}</b> avec le code</p>
+            <p className="hint">Scannez le QR code ou entrez le code</p>
             <div className="big-code">{room.code}</div>
-            <div className="counter"><i className="pulse-dot" />{connected}</div>
+            <p className="welcome-host">sur <b>{window.location.host}</b></p>
+            <div className="welcome-actions">
+              <div className="counter">
+                <span className="pf-ping" aria-hidden="true"><i /><i /></span>
+                {connected}
+              </div>
+              <button className="start-button" onClick={startCourse}>Commencer le cours →</button>
+            </div>
           </div>
         </div>
-        <footer className="welcome-bottom">
-          <button className="start-button" onClick={startCourse}>Commencer le cours →</button>
-        </footer>
       </div>
     )
   }
 
   return (
     <div className="screen course">
+      <div className="pf-halo pf-halo-course" aria-hidden="true" />
       <header className="course-bar">
-        <Logo size="sm" />
-        <button className="mini-qr" onClick={() => setQrOpen(true)} title="Agrandir le QR code">
-          <QRCodeSVG value={joinUrl} size={96} marginSize={1} />
+        <button className="mini-qr" onClick={() => setQrOpen(true)} title="Agrandir le QR code" aria-label="Agrandir le QR code">
+          <QRCodeSVG value={joinUrl} size={96} marginSize={1} bgColor="#FFFFFF" fgColor="#000000" />
         </button>
         <div className="bar-info">
-          <strong>{room.titre}</strong>
+          <strong>{room.titre}{sessionLabel}</strong>
           <span>Code <b className="mono">{room.code}</b> · {connected}</span>
         </div>
-        <span className={`live ${live ? 'on' : ''}`}><i /> {live ? 'En direct' : 'Connexion…'}</span>
+        {live
+          ? <span className="pf-live-badge"><i className="pf-blink" />En direct · {elapsed}</span>
+          : <span className="pf-live-badge off"><i />Connexion…</span>}
         <div className="bar-actions">
           <button
-            className="secondary small sound-toggle"
+            className="pf-btn-ghost sound-toggle"
             onClick={toggleSound}
             title={soundOn ? 'Couper le son' : 'Activer le son'}
             aria-label={soundOn ? 'Couper le son' : 'Activer le son'}
           >
             {soundOn ? '🔊' : '🔇'}
           </button>
-          <button className="secondary small" onClick={testSound}>Tester le son</button>
-          <button className="secondary small" onClick={toggleFullscreen}>Plein écran</button>
-          <button className="secondary small" onClick={endSession}>Terminer la séance</button>
+          <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
+          <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
+          <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
         </div>
       </header>
 
@@ -370,7 +401,8 @@ export default function ProfRoom({ room, session, onEndSession, nudge }) {
 
       <main className={`course-main${themes.length > 0 && panelReady ? ' with-themes' : ''}`}>
         <aside className="course-ring">
-          <LostRing lost={lost} total={connectedCount} />
+          <p className="ring-kicker">Compréhension</p>
+          <LostRing lost={lost} total={connectedCount} palette="dark" />
         </aside>
         <QuestionWall
           questions={questions}
@@ -418,14 +450,14 @@ export default function ProfRoom({ room, session, onEndSession, nudge }) {
           <div className="hidden-panel" role="dialog" aria-label="Questions masquées" onClick={(e) => e.stopPropagation()}>
             <div className="hidden-head">
               <h3>Questions masquées</h3>
-              <button className="secondary small" onClick={() => setHiddenOpen(false)}>Fermer</button>
+              <button className="pf-btn-ghost" onClick={() => setHiddenOpen(false)}>Fermer</button>
             </div>
-            <p className="discreet">Les étudiants ne les voient plus et elles ne sont pas envoyées à l'analyse IA.</p>
+            <p className="pf-muted pf-small">Les étudiants ne les voient plus et elles ne sont pas envoyées à l'analyse IA.</p>
             <ul className="hidden-list">
               {hiddenQuestions.map((q) => (
                 <li key={q.id}>
                   <p>{q.texte}</p>
-                  <button className="secondary small" onClick={() => setHidden(q, false)}>Réafficher</button>
+                  <button className="pf-btn-ghost" onClick={() => setHidden(q, false)}>Réafficher</button>
                 </li>
               ))}
             </ul>
@@ -439,7 +471,7 @@ export default function ProfRoom({ room, session, onEndSession, nudge }) {
             <QRCodeSVG value={joinUrl} size={512} marginSize={2} />
           </div>
           <div className="big-code">{room.code}</div>
-          <p className="discreet">Cliquer pour fermer</p>
+          <p className="pf-muted">Cliquer pour fermer</p>
         </div>
       )}
     </div>
