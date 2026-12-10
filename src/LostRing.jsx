@@ -3,9 +3,9 @@ const STROKE = 18
 const C = 2 * Math.PI * R
 
 const LEVELS = [
-  { max: 25, color: '#4ADE80', label: 'Moins de 25 %' },
-  { max: 50, color: '#FBBF24', label: '25 à 50 %' },
-  { max: Infinity, color: '#F87171', label: 'Plus de 50 %' },
+  { max: 25, color: '#16A34A', label: 'Moins de 25 %' },
+  { max: 50, color: '#D97706', label: '25 à 50 %' },
+  { max: Infinity, color: '#DC2626', label: 'Plus de 50 %' },
 ]
 
 function levelFor(pct) {
@@ -22,7 +22,7 @@ export default function LostRing({ lost, total }) {
     <div className="ring-wrap">
       <svg className="ring" viewBox="0 0 220 220" role="img"
         aria-label={`${pct} % d'étudiants perdus`}>
-        <circle cx="110" cy="110" r={R} fill="none" stroke="#262B35" strokeWidth={STROKE} />
+        <circle cx="110" cy="110" r={R} fill="none" stroke="#E5E7E0" strokeWidth={STROKE} />
         <circle
           className="ring-value"
           cx="110" cy="110" r={R}
