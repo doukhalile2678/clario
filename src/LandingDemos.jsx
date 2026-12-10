@@ -7,22 +7,31 @@ import useDemoSimulation from './useDemoSimulation.js'
 import useInView from './useInView.js'
 import { rankThemes, questionTags } from './themeUtils.js'
 
-// Taille « réelle » de l'écran affiché, réduit à la largeur de la carte comme une capture
-const SCREEN_W = 880
-const SCREEN_H = 560
+// Largeur « réelle » de l'écran affiché, réduit à la largeur de la carte comme une capture
+const SCREEN_W = 720
 
-/** Fenêtre de navigateur (3 points gris) contenant un écran prof clair, mis à l'échelle. */
-function BrowserFrame({ label, children }) {
+/**
+ * Fenêtre de navigateur (3 points gris) contenant un écran prof clair, mis à l'échelle.
+ * La hauteur suit le contenu (jamais coupé) et ne fait que grandir, pour éviter les sauts.
+ */
+function BrowserFrame({ label, minHeight, children }) {
   const viewport = useRef(null)
-  const [scale, setScale] = useState(0.5)
+  const screen = useRef(null)
+  const [scale, setScale] = useState(0.6)
+  const [screenH, setScreenH] = useState(minHeight)
 
   useLayoutEffect(() => {
-    const el = viewport.current
-    if (!el) return
-    const update = () => setScale(el.clientWidth / SCREEN_W)
+    const vp = viewport.current
+    const sc = screen.current
+    if (!vp || !sc) return
+    const update = () => {
+      setScale(vp.clientWidth / SCREEN_W)
+      setScreenH((h) => Math.max(h, sc.offsetHeight))
+    }
     update()
     const observer = new ResizeObserver(update)
-    observer.observe(el)
+    observer.observe(vp)
+    observer.observe(sc)
     return () => observer.disconnect()
   }, [])
 
@@ -32,11 +41,12 @@ function BrowserFrame({ label, children }) {
         <i /><i /><i />
         <span className="bf-url">clario-plum.vercel.app/prof</span>
       </div>
-      <div className="bf-viewport" ref={viewport} style={{ height: SCREEN_H * scale }}>
+      <div className="bf-viewport" ref={viewport} style={{ height: screenH * scale }}>
         <div
+          ref={screen}
           className="bf-screen prof-theme"
           aria-hidden="true"
-          style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${scale})` }}
+          style={{ width: SCREEN_W, minHeight: screenH, transform: `scale(${scale})` }}
         >
           {children}
         </div>
@@ -56,7 +66,7 @@ function DemoCard({ children }) {
 function RingScreen({ active }) {
   const { lost, total } = useDemoSimulation('ring', active)
   return (
-    <BrowserFrame label="Démo de la jauge : part des étudiants perdus en direct">
+    <BrowserFrame label="Démo de la jauge : part des étudiants perdus en direct" minHeight={500}>
       <div className="demo-ring course-ring">
         <LostRing lost={lost} total={total} />
       </div>
@@ -80,7 +90,7 @@ function WallScreen({ active }) {
   }, [reactions, reduced, spawn])
 
   return (
-    <BrowserFrame label="Démo du mur des questions : les questions les plus partagées remontent">
+    <BrowserFrame label="Démo du mur des questions : les questions les plus partagées remontent" minHeight={560}>
       <div className="demo-wall">
         <QuestionWall questions={questions} reactions={reactions} />
         <FloatLayer items={items} onDone={done} contained />
@@ -101,7 +111,7 @@ function AnalysisScreen({ active }) {
   const showPanel = phase === 'done'
 
   return (
-    <BrowserFrame label="Démo de l'analyse IA : les questions sont regroupées par thème">
+    <BrowserFrame label="Démo de l'analyse IA : les questions sont regroupées par thème" minHeight={560}>
       <div className={`demo-analysis${showPanel ? ' with-panel' : ''}`}>
         <QuestionWall
           questions={questions}

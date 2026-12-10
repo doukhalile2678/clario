@@ -47,8 +47,6 @@ const AI_QUESTIONS = [
   { id: 'a3', texte: 'Dans quel ordre les appels se terminent-ils ?', created_at: at(12) },
   { id: 'a4', texte: 'Récursif ou itératif : lequel est le plus rapide ?', created_at: at(11) },
   { id: 'a5', texte: 'Que se passe-t-il si on oublie la condition d’arrêt ?', created_at: at(9) },
-  { id: 'a6', texte: 'Peut-on transformer toute récursion en boucle ?', created_at: at(7) },
-  { id: 'a7', texte: 'C’est quoi exactement la pile d’appels ?', created_at: at(5) },
   { id: 'a8', texte: 'Le partiel, c’est quand ?', created_at: at(2) },
 ]
 const AI_REACTIONS = {
@@ -57,14 +55,12 @@ const AI_REACTIONS = {
   a3: r({ '🤯': 2, '👍': 1 }),
   a4: r({ '👍': 3, '💡': 1 }),
   a5: r({ '👍': 3, '🔥': 1 }),
-  a6: r({ '💡': 2 }),
-  a7: r({ '👍': 2, '🤯': 1 }),
   a8: r({ '🔥': 1 }),
 }
 const AI_THEMES = [
-  { id: 't1', titre: 'Déroulé de la récursion', resume: 'Les étudiants veulent voir les appels s’empiler puis se dépiler sur un exemple.', question_ids: ['a1', 'a3', 'a7'] },
+  { id: 't1', titre: 'Déroulé de la récursion', resume: 'Les étudiants veulent voir les appels s’empiler puis se dépiler sur un exemple.', question_ids: ['a1', 'a3'] },
   { id: 't2', titre: 'Cas de base', resume: 'Le rôle de la condition d’arrêt et ce qui arrive sans elle.', question_ids: ['a2', 'a5'] },
-  { id: 't3', titre: 'Récursif ou itératif', resume: 'Quand préférer une boucle, et à quel coût.', question_ids: ['a4', 'a6'] },
+  { id: 't3', titre: 'Récursif ou itératif', resume: 'Quand préférer une boucle, et à quel coût.', question_ids: ['a4'] },
   { id: 't4', titre: 'Hors sujet', resume: 'Question sans lien avec le cours.', question_ids: ['a8'] },
 ]
 const AI_CYCLE_MS = 12_000

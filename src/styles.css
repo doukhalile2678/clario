@@ -792,19 +792,18 @@ body.landing-body { background: #0B0B0C; }
 .ld-visual {
   flex: 1 1 400px;
   min-width: 0;
-  aspect-ratio: 4 / 3;
   box-sizing: border-box;
   border-radius: 18px;
   background: #17181B;
   border: 1px solid #25262B;
-  padding: 24px;
+  padding: 12px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
 }
 
-/* Fenêtre de navigateur */
+/* Fenêtre de navigateur : remplit toute la carte */
 .bf {
+  flex: 1;
   width: 100%;
   border-radius: 12px;
   overflow: hidden;
@@ -840,6 +839,7 @@ body.landing-body { background: #0B0B0C; }
   top: 0;
   left: 0;
   transform-origin: 0 0;
+  box-sizing: border-box;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
@@ -850,21 +850,30 @@ body.landing-body { background: #0B0B0C; }
 }
 
 /* Contenu des 3 écrans de démo */
-.demo-ring { width: 100%; height: 100%; padding: 30px; box-sizing: border-box; }
+.demo-ring {
+  width: 100%;
+  min-height: 500px;
+  padding: 30px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .demo-ring .ring { height: 330px; }
 .demo-ring .ring-caption { font-size: 1.6rem; }
 .demo-ring .legend { flex-direction: row; gap: 22px; font-size: 1rem; }
 .demo-wall, .demo-analysis {
   position: relative;
   width: 100%;
-  height: 100%;
-  padding: 22px;
+  padding: 18px;
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 18px;
+  align-items: start;
+  gap: 16px;
 }
+/* Dans l'aperçu, les listes s'affichent en entier : rien n'est coupé */
+.bf-screen .wall-list, .bf-screen .themes-list { flex: none; overflow: visible; }
 .demo-analysis { transition: grid-template-columns .6s ease; }
 .demo-analysis.with-panel { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .bf-screen .wall-title, .bf-screen .themes-head h3 { font-size: 1.5rem; }
@@ -891,7 +900,18 @@ body.landing-body { background: #0B0B0C; }
   transition: transform .25s, border-color .25s;
 }
 .ld-lift:hover { transform: translateY(-4px); border-color: #3A3B40; }
+.ld-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ld-card-title { color: #C6F432; font-weight: 800; font-size: 26px; }
+.ld-soon {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #25262B;
+  color: #C6F432;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: 'Inter', system-ui, sans-serif;
+}
 .ld-lift p { margin: 14px 0 0; color: #C9CBD0; }
 
 /* Rejoindre */

@@ -112,9 +112,9 @@ export default function Landing({ join }) {
           <h2 className="ld-h2">Et pour les étudiants ?</h2>
           <p className="ld-sub">Être entendu sans lever la main, et repartir avec ce qu'il faut réviser.</p>
           <div className="ld-cards">
-            <div className="ld-lift"><div className="ld-card-title">✓ Question traitée</div><p>Une notification quand le prof répond à ta question.</p></div>
-            <div className="ld-lift"><div className="ld-card-title">✦ Résumé IA</div><p>Après le cours, ce que la classe n'a pas compris, expliqué simplement.</p></div>
-            <div className="ld-lift"><div className="ld-card-title">⟲ Mes questions</div><p>L'historique de tes questions et des réponses, sur ton téléphone.</p></div>
+            <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">✓ Question traitée</span><span className="ld-soon">Bientôt</span></div><p>Une notification quand le prof répond à ta question.</p></div>
+            <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">✦ Résumé IA</span><span className="ld-soon">Bientôt</span></div><p>Après le cours, ce que la classe n'a pas compris, expliqué simplement.</p></div>
+            <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">⟲ Mes questions</span><span className="ld-soon">Bientôt</span></div><p>L'historique de tes questions et des réponses, sur ton téléphone.</p></div>
           </div>
         </div>
       </section>
@@ -126,7 +126,7 @@ export default function Landing({ join }) {
           <div className="ld-steps">
             <div><span className="ld-step-num">01</span><h4>Scanne le QR code</h4><p>Ou tape le code affiché au tableau.</p></div>
             <div><span className="ld-step-num">02</span><h4>Signale et questionne</h4><p>« Je suis perdu », une question, un emoji.</p></div>
-            <div><span className="ld-step-num">03</span><h4>Suis la réponse</h4><p>Le prof réexplique, tu reçois le résumé.</p></div>
+            <div><span className="ld-step-num">03</span><h4>Suis la réponse</h4><p>Le prof voit ta question et réexplique.</p></div>
           </div>
           <form className="ld-form" onSubmit={(e) => { e.preventDefault(); join.submit() }}>
             <label className="ld-field">
