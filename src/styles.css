@@ -669,18 +669,33 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
 .theme-top strong { flex: 1; min-width: 0; }
 .theme-card { animation-delay: calc(var(--i) * 70ms); animation-fill-mode: both; }
 
-/* Bouton démo (page /prof) */
-.demo-box { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.demo-button {
+/* Connexion / inscription prof (page /prof) */
+.auth-tabs {
   width: 100%;
-  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
-  background: #C6F432;
-  color: #1A2000;
-  font-size: 1.2rem;
-  font-weight: 800;
 }
-.demo-note { margin: 0; color: var(--muted); font-size: .85rem; }
+.auth-tabs button { background: transparent; color: var(--muted); border-radius: 12px; }
+.auth-tabs button.active { background: var(--lime); color: var(--on-lime); }
+.link-button {
+  align-self: flex-end;
+  margin-top: -6px;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 600;
+  font-size: .9rem;
+  text-decoration: underline;
+  border: none;
+}
+.field-hint { margin: -6px 0 0; color: var(--muted); font-size: .85rem; }
+.greeting { color: var(--text-2); }
+.greeting strong { color: var(--text); }
 
 /* Couche d'emojis contenue dans son bloc (aperçu de la landing) */
 .float-layer.contained { position: absolute; z-index: 4; }

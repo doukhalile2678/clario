@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 import ProfRoom from './ProfRoom.jsx'
 import Logo from './Logo.jsx'
+import { authErrorMessage, closeAnonymousSession, MIN_PASSWORD } from './authErrors.js'
 
 const ROOM_KEY = 'clario_prof_room'
 
@@ -23,29 +24,17 @@ export default function Prof() {
   if (loading) return <main className="page"><p>Chargement…</p></main>
 
   // Une session anonyme (étudiant) ne peut pas créer de salle
-  if (!user || user.is_anonymous) return <Login />
+  if (!user || user.is_anonymous) return <AuthPage />
   return <Dashboard user={user} />
 }
 
-// Compte de démonstration public (à créer dans Supabase > Authentication > Users)
-const DEMO_EMAIL = 'demo@clario.ai'
-const DEMO_PASSWORD = 'ClarioDemo2026'
+function AuthPage() {
+  const [tab, setTab] = useState(() =>
+    new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'login')
 
-function Login() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function signIn(loginEmail, loginPassword) {
-    setError('')
-    setBusy(true)
-    // Une session anonyme (étudiant) ne peut pas créer de salle : on la ferme d'abord
-    const { data } = await supabase.auth.getSession()
-    if (data.session?.user?.is_anonymous) await supabase.auth.signOut()
-    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword })
-    setBusy(false)
-    if (error) setError(error.message)
+  function switchTab(next) {
+    setTab(next)
+    window.history.replaceState(null, '', next === 'signup' ? '/prof?mode=signup' : '/prof')
   }
 
   return (
@@ -53,30 +42,132 @@ function Login() {
       <Logo size="lg" slogan />
       <p className="page-kicker">Espace enseignant·e</p>
 
-      <div className="demo-box">
-        <button className="demo-button" disabled={busy} onClick={() => signIn(DEMO_EMAIL, DEMO_PASSWORD)}>
-          ▶ Essayer la démo prof (sans inscription)
+      <div className="auth-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'login'}
+          className={tab === 'login' ? 'active' : ''} onClick={() => switchTab('login')}>
+          Se connecter
         </button>
-        <p className="demo-note">Compte de démonstration public</p>
+        <button type="button" role="tab" aria-selected={tab === 'signup'}
+          className={tab === 'signup' ? 'active' : ''} onClick={() => switchTab('signup')}>
+          Créer un compte
+        </button>
       </div>
 
-      <form
-        className="card"
-        onSubmit={(e) => { e.preventDefault(); signIn(email, password) }}
-      >
-        <label>
-          Email
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          Mot de passe
-          <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={busy}>Se connecter</button>
-      </form>
+      {tab === 'login' ? <LoginForm /> : <SignupForm />}
       <a className="discreet" href="/">← Espace étudiant</a>
     </main>
+  )
+}
+
+function LoginForm() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function signIn(e) {
+    e.preventDefault()
+    setError('')
+    setInfo('')
+    setBusy(true)
+    await closeAnonymousSession(supabase)
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    setBusy(false)
+    if (error) setError(authErrorMessage(error))
+  }
+
+  async function forgotPassword() {
+    setError('')
+    setInfo('')
+    if (!email.trim()) return setError('Saisis ton email ci-dessus, puis clique sur « Mot de passe oublié ? ».')
+    setBusy(true)
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin + '/prof/reset',
+    })
+    setBusy(false)
+    if (error) return setError(authErrorMessage(error))
+    setInfo('Si un compte existe pour cet email, un lien pour choisir un nouveau mot de passe vient d\u2019être envoyé.')
+  }
+
+  return (
+    <form className="card" onSubmit={signIn}>
+      <label>
+        Email
+        <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label>
+        Mot de passe
+        <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <button type="button" className="link-button" onClick={forgotPassword} disabled={busy}>
+        Mot de passe oublié ?
+      </button>
+      {error && <p className="error">{error}</p>}
+      {info && <p className="info">{info}</p>}
+      <button type="submit" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+    </form>
+  )
+}
+
+function SignupForm() {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function signUp(e) {
+    e.preventDefault()
+    setError('')
+    setInfo('')
+    const displayName = name.trim()
+    if (!displayName) return setError('Indique le nom à afficher.')
+    if (password.length < MIN_PASSWORD) return setError(`Le mot de passe doit contenir au moins ${MIN_PASSWORD} caractères.`)
+    if (password !== confirm) return setError('Les deux mots de passe ne sont pas identiques.')
+
+    setBusy(true)
+    await closeAnonymousSession(supabase)
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { display_name: displayName } },
+    })
+    setBusy(false)
+    if (error) return setError(authErrorMessage(error))
+    // Confirmation par email désactivée : la session arrive tout de suite et l'écran prof s'affiche.
+    // Si Supabase renvoie un compte sans session, la confirmation est encore demandée.
+    if (!data.session) setInfo('Vérifie ta boîte mail pour confirmer ton compte.')
+  }
+
+  return (
+    <form className="card" onSubmit={signUp}>
+      <label>
+        Nom affiché
+        <input required maxLength={60} autoComplete="name" placeholder="Ex. : Mme Martin"
+          value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label>
+        Email
+        <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label>
+        Mot de passe
+        <input type="password" required minLength={MIN_PASSWORD} autoComplete="new-password"
+          value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <label>
+        Confirmer le mot de passe
+        <input type="password" required minLength={MIN_PASSWORD} autoComplete="new-password"
+          value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+      </label>
+      <p className="field-hint">{MIN_PASSWORD} caractères minimum.</p>
+      {error && <p className="error">{error}</p>}
+      {info && <p className="info">{info}</p>}
+      <button type="submit" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte'}</button>
+    </form>
   )
 }
 
@@ -128,12 +219,14 @@ function Dashboard({ user }) {
     setRoom(data)
   }
 
+  const displayName = user.user_metadata?.display_name?.trim() || user.email?.split('@')[0] || 'prof'
+
   if (room) return <ProfRoom key={room.id} room={room} onNewRoom={newRoom} />
 
   return (
     <main className="page">
       <header className="topbar">
-        <span className="discreet">{user.email}</span>
+        <span className="greeting">Bonjour, <strong>{displayName}</strong></span>
         <button className="secondary small" onClick={logout}>Déconnexion</button>
       </header>
 

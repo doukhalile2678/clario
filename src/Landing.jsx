@@ -48,7 +48,7 @@ export default function Landing({ join }) {
             <a href="#etudiants">Pour les étudiants</a>
             <a href="#rejoindre">Rejoindre</a>
           </div>
-          <a className="ld-btn ld-btn-sm" href="/prof">Essayer la démo</a>
+          <a className="ld-btn ld-btn-sm" href="/prof?mode=signup">Créer mon espace prof</a>
         </div>
       </nav>
 
@@ -59,7 +59,7 @@ export default function Landing({ join }) {
             Les étudiants signalent anonymement qu'ils sont perdus et posent leurs questions. L'IA vous dit quoi réexpliquer, en direct.
           </p>
           <div className="ld-in ld-d2 ld-cta">
-            <a className="ld-btn" href="/prof">Essayer la démo prof</a>
+            <a className="ld-btn" href="/prof?mode=signup">Créer mon espace prof</a>
             <a className="ld-btn2" href="#rejoindre">Rejoindre une salle</a>
           </div>
         </div>
@@ -145,7 +145,7 @@ export default function Landing({ join }) {
             </button>
           </form>
           {join.error && <p className="ld-error" role="alert">{join.error}</p>}
-          <p className="ld-teacher">Vous êtes enseignant·e ? <a href="/prof">Essayer la démo prof →</a></p>
+          <p className="ld-teacher"><a href="/prof">Vous êtes enseignant·e ?</a></p>
         </div>
       </section>
 
