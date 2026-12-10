@@ -98,7 +98,7 @@ export default function Landing({ children }) {
         <p className="lp-slogan">{SLOGAN}</p>
         <div className="lp-cta">
           <button onClick={scrollToJoin} className="lp-primary">Rejoindre une salle</button>
-          <a className="lp-secondary" href="/prof">Espace enseignant</a>
+          <a className="lp-secondary" href="/prof">Essayer la démo prof</a>
         </div>
       </section>
 

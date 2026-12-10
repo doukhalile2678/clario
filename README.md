@@ -13,6 +13,12 @@ Le prof ouvre une salle et projette un QR code. Les étudiants la rejoignent san
 - posent leurs questions et réagissent avec 👍 🤯 🔥 💡 : un mur classe les questions par priorité ;
 - en un clic, **l'IA regroupe les questions par thème** et indique quoi réexpliquer en premier.
 
+## Tester
+1. Ouvrir https://clario-plum.vercel.app/prof
+2. Cliquer sur **« ▶ Essayer la démo prof (sans inscription) »**
+3. Créer une salle
+4. Scanner le QR code avec un téléphone pour rejoindre la salle comme étudiant
+
 ## Fonctionnalités Supabase utilisées
 - **Auth** : connexion anonyme pour les étudiants, email + mot de passe pour le prof.
 - **Realtime** : signaux, questions, réactions et thèmes arrivent en direct sur l'écran projeté.

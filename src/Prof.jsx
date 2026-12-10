@@ -27,32 +27,42 @@ export default function Prof() {
   return <Dashboard user={user} />
 }
 
+// Compte de démonstration public (à créer dans Supabase > Authentication > Users)
+const DEMO_EMAIL = 'demo@clario.ai'
+const DEMO_PASSWORD = 'ClarioDemo2026'
+
 function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function handle(mode) {
+  async function signIn(loginEmail, loginPassword) {
     setError('')
-    setInfo('')
     setBusy(true)
-    const fn = mode === 'signup' ? supabase.auth.signUp : supabase.auth.signInWithPassword
-    const { data, error } = await fn.call(supabase.auth, { email, password })
+    // Une session anonyme (étudiant) ne peut pas créer de salle : on la ferme d'abord
+    const { data } = await supabase.auth.getSession()
+    if (data.session?.user?.is_anonymous) await supabase.auth.signOut()
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password: loginPassword })
     setBusy(false)
     if (error) setError(error.message)
-    else if (mode === 'signup' && !data.session)
-      setInfo('Compte créé : confirmez votre adresse via l’email reçu, puis connectez-vous.')
   }
 
   return (
     <main className="page">
       <Logo size="lg" slogan />
       <p className="page-kicker">Espace enseignant·e</p>
+
+      <div className="demo-box">
+        <button className="demo-button" disabled={busy} onClick={() => signIn(DEMO_EMAIL, DEMO_PASSWORD)}>
+          ▶ Essayer la démo prof (sans inscription)
+        </button>
+        <p className="demo-note">Compte de démonstration public</p>
+      </div>
+
       <form
         className="card"
-        onSubmit={(e) => { e.preventDefault(); handle('login') }}
+        onSubmit={(e) => { e.preventDefault(); signIn(email, password) }}
       >
         <label>
           Email
@@ -63,11 +73,7 @@ function Login() {
           <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="error">{error}</p>}
-        {info && <p className="info">{info}</p>}
         <button type="submit" disabled={busy}>Se connecter</button>
-        <button type="button" className="secondary" disabled={busy} onClick={() => handle('signup')}>
-          Créer un compte
-        </button>
       </form>
       <a className="discreet" href="/">← Espace étudiant</a>
     </main>
