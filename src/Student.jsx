@@ -8,6 +8,9 @@ import useRoomQuestions from './useRoomQuestions.js'
 import useRoomSessions from './useRoomSessions.js'
 import { useStudentPresence } from './presence.js'
 import { logStatus, useRoomNudges } from './realtime.js'
+import MyQuestions from './MyQuestions.jsx'
+import useMyQuestions from './useMyQuestions.js'
+import useStudentTheme, { ThemeToggle } from './studentTheme.jsx'
 
 // « Mes cours » : toutes les salles rejointes sur ce téléphone
 const ROOMS_KEY = 'clario_student_rooms'
@@ -128,11 +131,15 @@ export default function Student() {
   )
 
   const openRoom = rooms.find((r) => r.id === openId)
-  if (openRoom) return <Room room={openRoom} onBack={() => setOpenId(null)} />
+  // Mode sombre : écrans étudiant uniquement (la landing garde son propre design)
+  const showLanding = !openRoom && rooms.length === 0 && !fromQr
+  const theme = useStudentTheme(!showLanding)
+
+  if (openRoom) return <Room room={openRoom} theme={theme} onBack={() => setOpenId(null)} />
 
   if (rooms.length > 0) {
     return (
-      <MyCourses rooms={rooms} onOpen={setOpenId} onForget={forget} onTitles={refreshTitles}>
+      <MyCourses rooms={rooms} theme={theme} onOpen={setOpenId} onForget={forget} onTitles={refreshTitles}>
         {joinForm}
       </MyCourses>
     )
@@ -144,6 +151,7 @@ export default function Student() {
 
   return (
     <main className="page">
+      <ThemeToggle theme={theme} className="theme-corner" />
       <Logo size="lg" slogan />
       {joinForm}
     </main>
@@ -151,7 +159,7 @@ export default function Student() {
 }
 
 // ---------- « Mes cours » ----------
-function MyCourses({ rooms, onOpen, onForget, onTitles, children }) {
+function MyCourses({ rooms, theme, onOpen, onForget, onTitles, children }) {
   const [liveRooms, setLiveRooms] = useState(() => new Set())
   const ids = rooms.map((r) => r.id).join(',')
 
@@ -181,6 +189,7 @@ function MyCourses({ rooms, onOpen, onForget, onTitles, children }) {
 
   return (
     <main className="page">
+      <ThemeToggle theme={theme} className="theme-corner" />
       <Logo size="lg" />
       <h1 className="rooms-title">Mes cours</h1>
       <ul className="courses-list">
@@ -210,8 +219,8 @@ function MyCourses({ rooms, onOpen, onForget, onTitles, children }) {
   )
 }
 
-// ---------- Une salle : « Aujourd'hui » et « Historique » ----------
-function Room({ room, onBack }) {
+// ---------- Une salle : « Aujourd'hui », « Historique » et « Mes questions » ----------
+function Room({ room, theme, onBack }) {
   // Relecture de secours toutes les 5 s ; Realtime et les signaux du prof déclenchent une relecture immédiate
   const { sessions, current, loaded, reload: reloadSessions } = useRoomSessions(room.id, FALLBACK_MS)
   const data = useRoomQuestions(room.id, FALLBACK_MS)
@@ -220,6 +229,17 @@ function Room({ room, onBack }) {
     if (what !== 'sessions') reloadQuestions()
     if (what !== 'questions') reloadSessions()
   })
+  // Mes questions : relues dès que les questions de la salle changent (nouvelle, ✓ traitée…)
+  const signature = data.questions.map((q) => `${q.id}:${q.answered_at ? 1 : 0}`).join(',')
+  const [answeredToast, setAnsweredToast] = useState(false)
+  const toastTimer = useRef(null)
+  const my = useMyQuestions(room.id, signature, () => {
+    navigator.vibrate?.([60, 80, 60])
+    setAnsweredToast(true)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setAnsweredToast(false), 4000)
+  })
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
   const [tab, setTab] = useState('today')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -230,7 +250,7 @@ function Room({ room, onBack }) {
   // Passage en séance / hors séance en direct
   useEffect(() => {
     if (!loaded) return
-    setTab(live ? 'today' : 'history')
+    setTab((t) => (t === 'mine' ? t : live ? 'today' : 'history'))
     setStatus('')
   }, [live, loaded])
 
@@ -246,7 +266,10 @@ function Room({ room, onBack }) {
     <main className="page">
       <header className="topbar">
         <Logo size="sm" />
-        <button className="secondary small" onClick={onBack}>Mes cours</button>
+        <div className="topbar-actions">
+          <ThemeToggle theme={theme} />
+          <button className="secondary small" onClick={onBack}>Mes cours</button>
+        </div>
       </header>
       <div className="room-head">
         <strong className="room-title">{room.titre}</strong>
@@ -258,7 +281,7 @@ function Room({ room, onBack }) {
         <p className="session-banner">Pas de séance en cours. Tu peux consulter l'historique.</p>
       )}
 
-      <div className="auth-tabs" role="tablist">
+      <div className="auth-tabs tabs-3" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'today'} disabled={!live}
           className={tab === 'today' ? 'active' : ''} onClick={() => setTab('today')}>
           Aujourd'hui
@@ -266,6 +289,10 @@ function Room({ room, onBack }) {
         <button type="button" role="tab" aria-selected={tab === 'history'}
           className={tab === 'history' ? 'active' : ''} onClick={() => setTab('history')}>
           Historique
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'mine'}
+          className={tab === 'mine' ? 'active' : ''} onClick={() => { setTab('mine'); my.reload() }}>
+          Mes questions
         </button>
       </div>
 
@@ -289,6 +316,14 @@ function Room({ room, onBack }) {
           openAll
           emptyText="Aucune séance passée pour l'instant."
         />
+      )}
+
+      {loaded && tab === 'mine' && <MyQuestions data={my} roomReactions={data.reactions} />}
+
+      {answeredToast && (
+        <div className="answered-toast" role="status" aria-live="polite">
+          ✓ Ta question a été traitée par le prof
+        </div>
       )}
     </main>
   )

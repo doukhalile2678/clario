@@ -112,9 +112,9 @@ export default function Landing({ join }) {
           <h2 className="ld-h2">Et pour les étudiants ?</h2>
           <p className="ld-sub">Être entendu sans lever la main, et repartir avec ce qu'il faut réviser.</p>
           <div className="ld-cards">
-            <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">✓ Question traitée</span><span className="ld-soon">Bientôt</span></div><p>Une notification quand le prof répond à ta question.</p></div>
+            <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">✓ Question traitée</span></div><p>Une notification quand le prof répond à ta question.</p></div>
             <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">✦ Résumé IA</span><span className="ld-soon">Bientôt</span></div><p>Après le cours, ce que la classe n'a pas compris, expliqué simplement.</p></div>
-            <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">⟲ Mes questions</span><span className="ld-soon">Bientôt</span></div><p>L'historique de tes questions et des réponses, sur ton téléphone.</p></div>
+            <div className="ld-lift"><div className="ld-card-head"><span className="ld-card-title">⟲ Mes questions</span></div><p>L'historique de tes questions et des réponses, sur ton téléphone.</p></div>
           </div>
         </div>
       </section>
