@@ -13,7 +13,7 @@ import MyQuestions from './MyQuestions.jsx'
 import useMyQuestions from './useMyQuestions.js'
 import useStudentTheme, { ThemeToggle } from './studentTheme.jsx'
 import useAppLike from './appLike.js'
-import { canVibrate, haptic, playSound, useFirstSoundNotice, useStudentSound } from './studentFeedback.js'
+import { canIosHaptic, canVibrate, haptic, playSound, useFirstSoundNotice, useStudentSound } from './studentFeedback.js'
 import useLayoutShiftLog from './layoutShiftLog.js'
 import usePageTitle from './pageTitle.js'
 import { findByCode, joinRoom, loadRooms, normalizeCode, roomPath, useStudentRooms } from './studentRooms.js'
@@ -407,7 +407,8 @@ function Room({ room, theme, sound, several }) {
             onPointerDown={() => {
               if (busy) return
               setPressed(true)
-              pressFx.current = { vib: haptic('lost'), snd: playSound('lost') }
+              // iPhone : le « tic » haptique part au clic (vrai geste pour Safari), pas ici
+              pressFx.current = { vib: haptic('lost', { early: true }), snd: playSound('lost') }
             }}
             onPointerUp={() => setPressed(false)}
             onPointerLeave={() => setPressed(false)}
@@ -456,6 +457,11 @@ function Room({ room, theme, sound, several }) {
 function VibrationTest() {
   const [message, setMessage] = useState('')
   function test() {
+    // iPhone : pas de vibration, mais un petit « tic » haptique (iOS 18)
+    if (!canVibrate() && canIosHaptic()) {
+      haptic('test')
+      return setMessage('Retour haptique léger sur iPhone')
+    }
     if (!canVibrate()) return setMessage('Ton navigateur ne permet pas la vibration.')
     const ok = haptic('test')
     setMessage(ok
