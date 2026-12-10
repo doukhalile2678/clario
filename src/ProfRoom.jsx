@@ -50,6 +50,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [panelKey, setPanelKey] = useState(0)
   const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text }
   const [soundOn, setSoundOn] = useState(sound.isEnabled())
+  const [volume, setVolume] = useState(sound.getVolume())
   const { items: floats, spawn, done: floatDone } = useFloats()
 
   const phaseRef = useRef(phase)
@@ -385,6 +386,20 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           >
             {soundOn ? '🔊' : '🔇'}
           </button>
+          <input
+            type="range"
+            className="volume-slider"
+            min="0"
+            max="1"
+            step="0.05"
+            value={volume}
+            disabled={!soundOn}
+            aria-label="Volume des sons"
+            title={`Volume : ${Math.round(volume * 100)} %`}
+            onChange={(e) => { const v = Number(e.target.value); setVolume(v); sound.setVolume(v) }}
+            onPointerUp={() => sound.play('👍')}
+            onKeyUp={() => sound.play('👍')}
+          />
           <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
           <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
           <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
