@@ -1,20 +1,34 @@
+import { Link } from 'react-router-dom'
 import Logo from './Logo.jsx'
 
+/**
+ * Fil d'Ariane des écrans prof : « Mes salles / Nom de la salle / Séance ».
+ * crumbs = [{ label, to }] ; le dernier élément (sans `to`) est la page actuelle.
+ */
+export function Crumbs({ crumbs, className = '' }) {
+  if (!crumbs?.length) return null
+  return (
+    <nav className={`pf-crumbs ${className}`} aria-label="Fil d'Ariane">
+      {crumbs.map((c, i) => (
+        <span key={i} className="pf-crumb">
+          <span aria-hidden="true">/</span>
+          {c.to
+            ? <Link className="pf-crumb-link" to={c.to}>{c.label}</Link>
+            : <span className="pf-crumb-current" aria-current="page">{c.label}</span>}
+        </span>
+      ))}
+    </nav>
+  )
+}
+
 /** Barre du haut des écrans prof hors séance : logo, fil d'Ariane, « Bonjour », avatar, déconnexion. */
-export default function ProfHeader({ displayName, crumb, onBack, onLogout }) {
+export default function ProfHeader({ displayName, crumbs, onLogout }) {
   const initial = (displayName?.trim()?.[0] ?? 'P').toUpperCase()
   return (
     <header className="pf-header">
       <div className="pf-header-in">
         <Logo size="sm" />
-        {crumb && (
-          <nav className="pf-crumbs" aria-label="Fil d'Ariane">
-            <span aria-hidden="true">/</span>
-            <button type="button" className="pf-crumb-link" onClick={onBack}>Mes salles</button>
-            <span aria-hidden="true">/</span>
-            <span className="pf-crumb-current">{crumb}</span>
-          </nav>
-        )}
+        <Crumbs crumbs={crumbs} />
         <span className="pf-hello">Bonjour, {displayName}</span>
         <span className="pf-avatar" aria-hidden="true">{initial}</span>
         <button type="button" className="pf-btn-ghost" onClick={onLogout}>Déconnexion</button>

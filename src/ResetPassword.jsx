@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import Logo from './Logo.jsx'
 import { authErrorMessage, MIN_PASSWORD } from './authErrors.js'
+import usePageTitle from './pageTitle.js'
 
 // Page /prof/reset : ouverte depuis le lien de l'email « Mot de passe oublié ? »
 export default function ResetPassword() {
+  const navigate = useNavigate()
+  usePageTitle('Nouveau mot de passe')
   const [status, setStatus] = useState('checking') // checking | ready | invalid | done
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -36,7 +40,7 @@ export default function ResetPassword() {
     setBusy(false)
     if (error) return setError(authErrorMessage(error))
     setStatus('done')
-    setTimeout(() => window.location.assign('/prof'), 1500)
+    setTimeout(() => navigate('/prof', { replace: true }), 1500)
   }
 
   return (
@@ -50,7 +54,7 @@ export default function ResetPassword() {
         <div className="card">
           <p className="error">Ce lien a expiré ou n'est plus valide.</p>
           <p className="info">Retourne sur la page de connexion et clique de nouveau sur « Mot de passe oublié ? ».</p>
-          <a className="discreet" href="/prof">← Retour à la connexion</a>
+          <Link className="discreet" to="/prof/connexion">← Retour à la connexion</Link>
         </div>
       )}
 

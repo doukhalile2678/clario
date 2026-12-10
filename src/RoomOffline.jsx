@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import { Link } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import ProfHeader from './ProfHeader.jsx'
 import ProfSessionHistory from './ProfSessionHistory.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import { openPrintQr } from './PrintQr.jsx'
+import { sessionPath } from './profRooms.js'
 
-// Salle du prof sans séance en cours : code et QR permanents, démarrage, historique
-export default function RoomOffline({ room, sessions, displayName, onBack, onLogout, onStart, starting, error, onRename, onDelete }) {
+// Salle du prof : code et QR permanents, démarrage (ou retour à la séance en cours), historique
+export default function RoomOffline({
+  room, sessions, current, displayName, onLogout, onStart, starting, error, onRename, onDelete, openSessionId, onToggleSession,
+}) {
   const { questions, reactions } = useRoomQuestions(room.id, 0)
   const [themes, setThemes] = useState([])
   const joinUrl = `${window.location.origin}/?code=${room.code}`
@@ -24,13 +28,24 @@ export default function RoomOffline({ room, sessions, displayName, onBack, onLog
 
   return (
     <div className="pf-page">
-      <ProfHeader displayName={displayName} crumb={room.titre} onBack={onBack} onLogout={onLogout} />
+      <ProfHeader
+        displayName={displayName}
+        crumbs={[{ label: 'Mes salles', to: '/prof' }, { label: room.titre }]}
+        onLogout={onLogout}
+      />
 
       <main className="pf-main pf-offline">
         <section className="pf-card pf-room-card">
           <div>
             <h1 className="pf-room-title">{room.titre}</h1>
-            <p className="pf-muted pf-small">Pas de séance en cours</p>
+            {current ? (
+              // La séance continue tant que le prof ne la termine pas : ce badge permet d'y revenir
+              <Link className="pf-live-badge pf-live-link" to={sessionPath(room.id)}>
+                <i className="pf-blink" />Séance en cours
+              </Link>
+            ) : (
+              <p className="pf-muted pf-small">Pas de séance en cours</p>
+            )}
           </div>
           <div className="pf-room-qr">
             <div className="pf-qr-box" role="img" aria-label="QR code de la salle">
@@ -42,10 +57,17 @@ export default function RoomOffline({ room, sessions, displayName, onBack, onLog
               <span className="pf-muted pf-tiny">Le même toute l'année</span>
             </div>
           </div>
-          <button type="button" className="pf-btn-go" onClick={onStart} disabled={starting}>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
-            {starting ? 'Démarrage…' : 'Démarrer la séance'}
-          </button>
+          {current ? (
+            <Link className="pf-btn-go" to={sessionPath(room.id)}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
+              Reprendre la séance
+            </Link>
+          ) : (
+            <button type="button" className="pf-btn-go" onClick={onStart} disabled={starting}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
+              {starting ? 'Démarrage…' : 'Démarrer la séance'}
+            </button>
+          )}
           {error && <p className="pf-error" role="alert">{error}</p>}
           <div className="pf-row-btns">
             <button type="button" className="pf-btn-ghost" onClick={() => onRename(room)}>Renommer</button>
@@ -54,7 +76,14 @@ export default function RoomOffline({ room, sessions, displayName, onBack, onLog
           <button type="button" className="pf-link-danger" onClick={() => onDelete(room)}>Supprimer la salle</button>
         </section>
 
-        <ProfSessionHistory sessions={sessions} questions={questions} reactions={reactions} themes={themes} />
+        <ProfSessionHistory
+          sessions={sessions}
+          questions={questions}
+          reactions={reactions}
+          themes={themes}
+          openId={openSessionId}
+          onToggle={onToggleSession}
+        />
       </main>
     </div>
   )

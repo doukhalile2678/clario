@@ -376,6 +376,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onLongPress
               draggable={false}
               data-chip={e}
               className={`chip${counts[e].mine ? ' mine' : ''}`}
+              aria-label={`${e} ${counts[e].total} : ${counts[e].mine ? 'retirer ma réaction' : 'réagir aussi'}`}
               onClick={() => onChip(e)}
             >
               {e} <span key={counts[e].total} className="pop">{counts[e].total}</span>

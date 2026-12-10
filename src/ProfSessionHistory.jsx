@@ -18,12 +18,16 @@ export const pctOf = (part, total) => (total > 0 ? Math.round((part / total) * 1
 /**
  * Historique des séances côté prof (maquette 2-salle-hors-seance) : une ligne par séance terminée,
  * dépliable ; la plus récente est dépliée.
+ * Avec onToggle, la séance dépliée vient de l'extérieur (adresse ?seance=ID) :
+ * openId absent = la plus récente, null = tout replié.
  */
-export default function ProfSessionHistory({ sessions, questions, reactions, themes }) {
+export default function ProfSessionHistory({ sessions, questions, reactions, themes, openId: openProp, onToggle }) {
   const ordered = [...sessions].sort((a, b) => new Date(a.started_at) - new Date(b.started_at))
   const numbers = new Map(ordered.map((s, i) => [s.id, i + 1]))
   const past = sessions.filter((s) => s.ended_at) // déjà triées : la plus récente d'abord
-  const [openId, setOpenId] = useState(() => past[0]?.id ?? null)
+  const [openLocal, setOpenLocal] = useState(() => past[0]?.id ?? null)
+  const openId = onToggle ? (openProp === undefined ? past[0]?.id ?? null : openProp) : openLocal
+  const setOpenId = onToggle ?? setOpenLocal
 
   const visible = questions.filter((q) => !q.hidden_at && past.some((s) => s.id === q.session_id))
   const doneTotal = visible.filter((q) => q.answered_at).length

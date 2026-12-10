@@ -2101,3 +2101,60 @@ body.student-dark .lost-status.is-error { color: #FF8A7A; }
 .st-toast-info { border-left-color: var(--lime); cursor: pointer; }
 .vib-test { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
 .vib-test-msg { margin: 0; min-height: 2.9em; color: var(--muted); font-size: .88rem; text-align: center; }
+
+/* =====================================================================
+   Navigation (adresses par écran) : liens qui gardent l'aspect des boutons
+   ===================================================================== */
+.route-page { min-height: 100%; }
+.logo-link { text-decoration: none; border-radius: 8px; }
+.logo-link:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+
+/* Fil d'Ariane (liens) */
+.pf-crumb { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+a.pf-crumb-link { text-decoration: none; }
+.pf-crumbs-seance { font-size: .875rem; }
+
+/* Cartes « Mes salles » : liens cliquables en entier */
+a.pf-room { text-decoration: none; }
+a.pf-room:focus-visible, a.pf-btn-go:focus-visible, a.pf-btn-ghost:focus-visible, .pf-live-link:focus-visible {
+  outline: 2px solid #C6F432; outline-offset: 3px;
+}
+a.pf-btn-go, a.pf-btn-ghost { text-decoration: none; }
+.pf-live-link { text-decoration: none; margin-top: 6px; }
+.pf-live-link:hover { background: #1A3D27; }
+
+/* Étudiant : « ← Mes cours » et bouton-lien « Mes cours » */
+.st-back {
+  align-self: flex-start;
+  margin-bottom: -8px;
+  padding: 4px 2px;
+  color: var(--text);
+  font-weight: 700;
+  font-size: .95rem;
+  text-decoration: none;
+}
+.st-back:hover { text-decoration: underline; }
+.st-link-btn {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+  padding: 7px 14px;
+  font-size: .9rem;
+  border-radius: 12px;
+  border: 1px solid var(--btn2-border);
+  color: var(--text);
+  text-decoration: none;
+}
+a.course-open { text-decoration: none; }
+
+/* Page 404 */
+.not-found { text-align: center; }
+.nf-home {
+  display: inline-flex;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--btn);
+  color: var(--on-btn);
+  font-weight: 700;
+  text-decoration: none;
+}

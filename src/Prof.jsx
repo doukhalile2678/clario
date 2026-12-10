@@ -1,48 +1,27 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { supabase } from './supabase.js'
-import ProfRoomHub from './ProfRoomHub.jsx'
 import ProfHeader from './ProfHeader.jsx'
 import Logo from './Logo.jsx'
 import { authErrorMessage, closeAnonymousSession, MIN_PASSWORD } from './authErrors.js'
+import { signOutProf, useProf } from './auth.jsx'
+import usePageTitle from './pageTitle.js'
+import { profRoomPath, sessionPath } from './profRooms.js'
 
-const OPEN_ROOM_KEY = 'clario_prof_open_room'
-const LEGACY_ROOM_KEY = 'clario_prof_room' // ancienne version : objet salle
+// ---------- /prof/connexion (et ?mode=inscription) ----------
+export function ProfLoginPage() {
+  const { prof, loading } = useProf()
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('mode') === 'inscription' || params.get('mode') === 'signup' ? 'signup' : 'login'
+  usePageTitle(tab === 'signup' ? 'Créer un compte' : 'Connexion')
 
-function initialOpenRoom() {
-  const id = localStorage.getItem(OPEN_ROOM_KEY)
-  if (id) return id
-  try { return JSON.parse(localStorage.getItem(LEGACY_ROOM_KEY))?.id ?? null } catch { return null }
-}
-
-export default function Prof() {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null)
-      setLoading(false)
-    })
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-    })
-    return () => data.subscription.unsubscribe()
-  }, [])
-
-  if (loading) return <main className="page"><p className="info">Chargement…</p></main>
-
-  // Une session anonyme (étudiant) ne peut pas créer de salle
-  if (!user || user.is_anonymous) return <AuthPage />
-  return <Dashboard user={user} />
-}
-
-function AuthPage() {
-  const [tab, setTab] = useState(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'login')
+  // Connecté : retour à la page demandée au départ (ou « Mes salles »)
+  if (!loading && prof) return <Navigate to={location.state?.from || '/prof'} replace />
 
   function switchTab(next) {
-    setTab(next)
-    window.history.replaceState(null, '', next === 'signup' ? '/prof?mode=signup' : '/prof')
+    // L'adresse suit l'onglet, sans empiler l'historique ; la page demandée est gardée
+    setParams(next === 'signup' ? { mode: 'inscription' } : {}, { replace: true, state: location.state })
   }
 
   return (
@@ -62,7 +41,7 @@ function AuthPage() {
       </div>
 
       {tab === 'login' ? <LoginForm /> : <SignupForm />}
-      <a className="discreet" href="/">← Espace étudiant</a>
+      <Link className="discreet" to="/">← Espace étudiant</Link>
     </main>
   )
 }
@@ -180,13 +159,13 @@ function SignupForm() {
 }
 
 // ---------- « Mes salles » : une salle = une matière ----------
-function Dashboard({ user }) {
-  const displayName = user.user_metadata?.display_name?.trim() || user.email?.split('@')[0] || 'prof'
+export function DashboardPage() {
+  const { prof: user, displayName } = useProf()
+  usePageTitle('Mes salles')
   const [rooms, setRooms] = useState(null) // null = chargement
   const [sessionsByRoom, setSessionsByRoom] = useState({})
   const [statsByRoom, setStatsByRoom] = useState({}) // { [roomId]: { questions, done } }
   const [creating, setCreating] = useState(false)
-  const [openId, setOpenId] = useState(initialOpenRoom)
   const [titre, setTitre] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -232,23 +211,8 @@ function Dashboard({ user }) {
 
   useEffect(() => { load() }, [load])
 
-  function open(id) {
-    localStorage.setItem(OPEN_ROOM_KEY, id)
-    localStorage.removeItem(LEGACY_ROOM_KEY)
-    setOpenId(id)
-  }
-
-  function close() {
-    localStorage.removeItem(OPEN_ROOM_KEY)
-    localStorage.removeItem(LEGACY_ROOM_KEY)
-    setOpenId(null)
-    load()
-  }
-
   async function logout() {
-    localStorage.removeItem(OPEN_ROOM_KEY)
-    localStorage.removeItem(LEGACY_ROOM_KEY)
-    await supabase.auth.signOut()
+    await signOutProf()
   }
 
   async function createRoom(e) {
@@ -261,50 +225,6 @@ function Dashboard({ user }) {
     setTitre('')
     setCreating(false)
     load()
-  }
-
-  async function rename(room) {
-    const next = window.prompt('Nouveau nom de la matière :', room.titre)
-    if (next === null) return
-    const clean = next.trim()
-    if (!clean || clean === room.titre) return
-    setError('')
-    const { error } = await supabase.from('rooms').update({ titre: clean }).eq('id', room.id)
-    if (error) {
-      window.alert(`Renommage impossible : ${error.message}`)
-      return setError(`Renommage impossible : ${error.message}`)
-    }
-    load()
-  }
-
-  async function remove(room) {
-    const ok = window.confirm(
-      `Supprimer la salle « ${room.titre} » ?\n\nToutes ses séances, questions, réactions et thèmes seront supprimés définitivement. Le code ${room.code} ne fonctionnera plus.`)
-    if (!ok) return false
-    setError('')
-    const { error } = await supabase.from('rooms').delete().eq('id', room.id)
-    if (error) {
-      window.alert(`Suppression impossible : ${error.message}`)
-      setError(`Suppression impossible : ${error.message}`)
-      return false
-    }
-    load()
-    return true
-  }
-
-  const openRoom = rooms?.find((r) => r.id === openId)
-  if (openRoom) {
-    return (
-      <ProfRoomHub
-        key={openRoom.id}
-        room={openRoom}
-        displayName={displayName}
-        onBack={close}
-        onLogout={logout}
-        onRename={rename}
-        onDelete={async (room) => { if (await remove(room)) close() }}
-      />
-    )
   }
 
   return (
@@ -357,11 +277,11 @@ function Dashboard({ user }) {
               const stat = statsByRoom[room.id] ?? { questions: 0, done: 0 }
               const pct = stat.questions > 0 ? Math.round((stat.done / stat.questions) * 100) : 0
               return (
-                <button
-                  type="button"
+                <Link
                   key={room.id}
+                  to={current ? sessionPath(room.id) : profRoomPath(room.id)}
                   className={`pf-room${current ? ' live' : ''}`}
-                  onClick={() => open(room.id)}
+                  aria-label={`${room.titre}, code ${room.code}${current ? ', séance en cours : reprendre la séance' : ' : ouvrir la salle'}`}
                 >
                   <span className="pf-room-top">
                     {current ? (
@@ -387,7 +307,7 @@ function Dashboard({ user }) {
                   <span className={current ? 'pf-room-cta primary' : 'pf-room-cta'}>
                     {current ? 'Reprendre la séance →' : 'Ouvrir la salle'}
                   </span>
-                </button>
+                </Link>
               )
             })}
           </div>

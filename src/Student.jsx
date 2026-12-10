@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import StudentQuestions from './StudentQuestions.jsx'
 import SessionHistory from './SessionHistory.jsx'
@@ -14,70 +15,44 @@ import useStudentTheme, { ThemeToggle } from './studentTheme.jsx'
 import useAppLike from './appLike.js'
 import { canVibrate, haptic, playSound, useFirstSoundNotice, useStudentSound } from './studentFeedback.js'
 import useLayoutShiftLog from './layoutShiftLog.js'
+import usePageTitle from './pageTitle.js'
+import { findByCode, joinRoom, loadRooms, normalizeCode, roomPath, useStudentRooms } from './studentRooms.js'
 
-// « Mes cours » : toutes les salles rejointes sur ce téléphone
-const ROOMS_KEY = 'clario_student_rooms'
-const LEGACY_KEY = 'clario_student_room' // ancienne version : une seule salle
 const FALLBACK_MS = 5000
 
-function loadRooms() {
-  try {
-    const list = JSON.parse(localStorage.getItem(ROOMS_KEY))
-    if (Array.isArray(list)) return list
-  } catch { /* ignoré */ }
-  try {
-    const old = JSON.parse(localStorage.getItem(LEGACY_KEY))
-    if (old?.id) return [old]
-  } catch { /* ignoré */ }
-  return []
+// Onglet de la salle dans l'adresse : /s/ABC234?onglet=historique
+const TAB_TO_PARAM = { today: null, history: 'historique', mine: 'mes-questions' }
+const PARAM_TO_TAB = { historique: 'history', 'mes-questions': 'mine' }
+
+/** Réglages communs aux écrans étudiant (hors landing) : thème, sons, comportement d'appli. */
+function useStudentScreen() {
+  const theme = useStudentTheme(true)
+  // Sons discrets (🔔 / 🔕) : l'audio démarre au premier toucher, jamais s'ils sont coupés
+  const sound = useStudentSound(true)
+  // Comportement d'appli (pas de sélection, pas de menu à l'appui long…)
+  useAppLike(true)
+  // Développement : affiche dans la console tout décalage de mise en page (doit rester à 0)
+  useLayoutShiftLog()
+  return { theme, sound }
 }
 
-function saveRooms(list) {
-  localStorage.setItem(ROOMS_KEY, JSON.stringify(list))
-  localStorage.removeItem(LEGACY_KEY)
-}
-
-async function ensureSession() {
-  const { data } = await supabase.auth.getSession()
-  if (data.session) return
-  const { error } = await supabase.auth.signInAnonymously()
-  if (error) throw error
-}
-
-export default function Student() {
-  const [rooms, setRooms] = useState(loadRooms)
-  // Une seule salle mémorisée : on l'ouvre directement ; plusieurs : l'étudiant choisit
-  const [openId, setOpenId] = useState(() => {
-    const list = loadRooms()
-    return list.length === 1 ? list[0].id : null
-  })
-  const [code, setCode] = useState('')
+/** Saisie du code : rejoint la salle puis ouvre son adresse /s/:code. */
+function useJoin(initialCode = '', onJoined) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [code, setCode] = useState(initialCode)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const autoJoinDone = useRef(false)
-  // Arrivée par QR code (?code=) : on garde l'écran étudiant simple, sans landing
-  const [fromQr] = useState(() => new URLSearchParams(window.location.search).has('code'))
 
-  const updateRooms = useCallback((fn) => {
-    setRooms((list) => {
-      const next = fn(list)
-      saveRooms(next)
-      return next
-    })
-  }, [])
-
-  async function join(rawCode) {
+  async function submit() {
     setError('')
     setBusy(true)
     try {
-      await ensureSession()
-      const clean = rawCode.trim().toUpperCase()
-      const { data, error } = await supabase.rpc('join_room', { p_code: clean })
-      if (error) throw error
-      const joined = { ...(Array.isArray(data) ? data[0] : data), code: clean }
-      updateRooms((list) => [joined, ...list.filter((r) => r.id !== joined.id)])
-      setOpenId(joined.id)
+      const joined = await joinRoom(code)
       setCode('')
+      onJoined?.(joined)
+      const target = roomPath(joined.code)
+      navigate(target, { replace: location.pathname === target })
     } catch (err) {
       setError(err.message ?? 'Impossible de rejoindre la salle.')
     } finally {
@@ -85,90 +60,134 @@ export default function Student() {
     }
   }
 
-  // Connexion automatique via ?code=XXXXXX (QR code)
-  useEffect(() => {
-    if (autoJoinDone.current) return
-    autoJoinDone.current = true
-    const params = new URLSearchParams(window.location.search)
-    const urlCode = params.get('code')
-    if (!urlCode) return
-    window.history.replaceState(null, '', window.location.pathname)
-    setCode(urlCode.toUpperCase())
-    join(urlCode)
-  }, [])
+  return { code, setCode, error, setError, busy, submit }
+}
 
-  function forget(id) {
-    updateRooms((list) => list.filter((r) => r.id !== id))
-    if (openId === id) setOpenId(null)
-  }
-
-  // Titres à jour (le prof peut renommer une matière)
-  const refreshTitles = useCallback((fresh) => {
-    updateRooms((list) => list.map((r) => {
-      const f = fresh.find((x) => x.id === r.id)
-      return f && f.titre !== r.titre ? { ...r, titre: f.titre } : r
-    }))
-  }, [updateRooms])
-
-  const joinForm = (
+function JoinForm({ join }) {
+  return (
     <>
-      <form className="card" onSubmit={(e) => { e.preventDefault(); join(code) }}>
+      <form className="card" onSubmit={(e) => { e.preventDefault(); join.submit() }}>
         <label>
           Code de la salle
           <input
             className="code-input"
-            value={code}
+            value={join.code}
             maxLength={6}
             autoComplete="off"
             placeholder="ABC234"
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onChange={(e) => join.setCode(e.target.value.toUpperCase())}
           />
         </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={busy || code.trim().length !== 6}>
-          {busy ? 'Connexion…' : 'Rejoindre'}
+        {join.error && <p className="error">{join.error}</p>}
+        <button type="submit" disabled={join.busy || join.code.trim().length !== 6}>
+          {join.busy ? 'Connexion…' : 'Rejoindre'}
         </button>
       </form>
-      <a className="discreet" href="/prof">Vous êtes enseignant·e ?</a>
+      <Link className="discreet" to="/prof">Vous êtes enseignant·e ?</Link>
     </>
   )
+}
 
-  const openRoom = rooms.find((r) => r.id === openId)
-  // Mode sombre : écrans étudiant uniquement (la landing garde son propre design)
-  const showLanding = !openRoom && rooms.length === 0 && !fromQr
-  const theme = useStudentTheme(!showLanding)
-  // Sons discrets (🔔 / 🔕) : l'audio démarre au premier toucher, jamais s'ils sont coupés
-  const sound = useStudentSound(!showLanding)
-  // Comportement d'appli (pas de sélection, pas de menu à l'appui long…) hors landing
-  useAppLike(!showLanding)
-  // Développement : affiche dans la console tout décalage de mise en page (doit rester à 0)
-  useLayoutShiftLog()
+/**
+ * Redirections de l'adresse / (décidées avant l'affichage, hors transition de page) :
+ * QR codes déjà imprimés (/?code=XXXXXX) → la salle ; ouverture directe de l'appli
+ * (pas un retour arrière) par un étudiant qui a déjà des cours → sa salle ou « Mes cours ».
+ */
+export function homeRedirect(location) {
+  const qrCode = new URLSearchParams(location.search).get('code')
+  if (qrCode) return roomPath(qrCode)
+  if (location.key !== 'default') return null
+  const list = loadRooms()
+  if (list.length === 1 && list[0].code) return roomPath(list[0].code)
+  if (list.length > 1) return '/cours'
+  return null
+}
 
-  if (openRoom) return <Room room={openRoom} theme={theme} sound={sound} onBack={() => setOpenId(null)} />
+// ---------- / : landing ----------
+export function StudentHome() {
+  const join = useJoin()
+  usePageTitle()
+  return <Landing join={join} />
+}
 
-  if (rooms.length > 0) {
+// ---------- /cours : « Mes cours » ----------
+export function CoursesPage() {
+  const { theme } = useStudentScreen()
+  const { rooms, update } = useStudentRooms()
+  const join = useJoin()
+  usePageTitle('Mes cours')
+
+  function forget(id) {
+    update((list) => list.filter((r) => r.id !== id))
+  }
+
+  // Titres (le prof peut renommer une matière) et codes manquants (anciennes versions) à jour
+  const refreshRooms = useCallback((fresh) => {
+    update((list) => list.map((r) => {
+      const f = fresh.find((x) => x.id === r.id)
+      if (!f) return r
+      const titre = f.titre ?? r.titre
+      const code = r.code || f.code
+      return titre !== r.titre || code !== r.code ? { ...r, titre, code } : r
+    }))
+  }, [update])
+
+  if (rooms.length === 0) {
     return (
-      <MyCourses rooms={rooms} theme={theme} onOpen={setOpenId} onForget={forget} onTitles={refreshTitles}>
-        {joinForm}
-      </MyCourses>
+      <main className="page student-root" draggable={false}>
+        <ThemeToggle theme={theme} className="theme-corner" />
+        <Logo size="lg" slogan />
+        <JoinForm join={join} />
+      </main>
     )
   }
 
-  if (!fromQr) {
-    return <Landing join={{ code, setCode, busy, error, submit: () => join(code) }} />
+  return (
+    <MyCourses rooms={rooms} theme={theme} onForget={forget} onRefresh={refreshRooms}>
+      <JoinForm join={join} />
+    </MyCourses>
+  )
+}
+
+// ---------- /s/:code : une salle ----------
+export function RoomPage() {
+  const { code: rawCode } = useParams()
+  const code = normalizeCode(rawCode)
+  const { theme, sound } = useStudentScreen()
+  const { rooms, reload } = useStudentRooms()
+  const room = findByCode(rooms, code)
+  const join = useJoin(code, reload)
+  const [joining, setJoining] = useState(!room)
+  const tried = useRef(null)
+  usePageTitle(room?.titre ?? code)
+
+  // Salle pas encore rejointe sur ce téléphone (QR code, lien, favori) : on la rejoint
+  useEffect(() => {
+    if (room || tried.current === code) return
+    tried.current = code
+    setJoining(true)
+    joinRoom(code)
+      .then(() => reload())
+      .catch((err) => join.setError(err.message ?? 'Impossible de rejoindre la salle.'))
+      .finally(() => setJoining(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, room])
+
+  if (room) {
+    return <Room key={room.id} room={room} theme={theme} sound={sound} several={rooms.length > 1} />
   }
 
   return (
     <main className="page student-root" draggable={false}>
       <ThemeToggle theme={theme} className="theme-corner" />
       <Logo size="lg" slogan />
-      {joinForm}
+      {joining ? <p className="info">Connexion à la salle…</p> : <JoinForm join={join} />}
     </main>
   )
 }
 
 // ---------- « Mes cours » ----------
-function MyCourses({ rooms, theme, onOpen, onForget, onTitles, children }) {
+function MyCourses({ rooms, theme, onForget, onRefresh, children }) {
   const [liveRooms, setLiveRooms] = useState(() => new Set())
   const ids = rooms.map((r) => r.id).join(',')
 
@@ -177,9 +196,9 @@ function MyCourses({ rooms, theme, onOpen, onForget, onTitles, children }) {
     if (!list.length) return
     const { data } = await supabase.from('sessions').select('room_id').in('room_id', list).is('ended_at', null)
     if (data) setLiveRooms(new Set(data.map((s) => s.room_id)))
-    const { data: fresh } = await supabase.from('rooms').select('id, titre').in('id', list)
-    if (fresh?.length) onTitles(fresh)
-  }, [ids, onTitles])
+    const { data: fresh } = await supabase.from('rooms').select('id, titre, code').in('id', list)
+    if (fresh?.length) onRefresh(fresh)
+  }, [ids, onRefresh])
 
   useEffect(() => {
     refresh()
@@ -202,25 +221,32 @@ function MyCourses({ rooms, theme, onOpen, onForget, onTitles, children }) {
       <Logo size="lg" />
       <h1 className="rooms-title">Mes cours</h1>
       <ul className="courses-list">
-        {rooms.map((r) => (
-          <li key={r.id} className="card course-item">
-            <button type="button" className="course-open" onClick={() => onOpen(r.id)}>
+        {rooms.map((r) => {
+          const inner = (
+            <>
               <span className="course-name">{r.titre}</span>
               <span className="course-meta">
                 {r.code && <span className="code-pill small-pill">{r.code}</span>}
                 {liveRooms.has(r.id) && <span className="badge live-badge">● En cours</span>}
               </span>
-            </button>
-            <button
-              type="button"
-              className="secondary small course-forget"
-              onClick={() => { if (window.confirm(`Retirer « ${r.titre} » de tes cours sur ce téléphone ?`)) onForget(r.id) }}
-              aria-label={`Retirer ${r.titre}`}
-            >
-              Retirer
-            </button>
-          </li>
-        ))}
+            </>
+          )
+          return (
+            <li key={r.id} className="card course-item">
+              {r.code
+                ? <Link className="course-open" to={roomPath(r.code)}>{inner}</Link>
+                : <span className="course-open" aria-disabled="true">{inner}</span>}
+              <button
+                type="button"
+                className="secondary small course-forget"
+                onClick={() => { if (window.confirm(`Retirer « ${r.titre} » de tes cours sur ce téléphone ?`)) onForget(r.id) }}
+                aria-label={`Retirer ${r.titre}`}
+              >
+                Retirer
+              </button>
+            </li>
+          )
+        })}
       </ul>
       <h2 className="courses-add">Ajouter un cours</h2>
       {children}
@@ -230,7 +256,7 @@ function MyCourses({ rooms, theme, onOpen, onForget, onTitles, children }) {
 }
 
 // ---------- Une salle : « Aujourd'hui », « Historique » et « Mes questions » ----------
-function Room({ room, theme, sound, onBack }) {
+function Room({ room, theme, sound, several }) {
   // Relecture de secours toutes les 5 s ; Realtime et les signaux du prof déclenchent une relecture immédiate
   const { sessions, current, loaded, reload: reloadSessions } = useRoomSessions(room.id, FALLBACK_MS)
   const data = useRoomQuestions(room.id, FALLBACK_MS)
@@ -251,7 +277,20 @@ function Room({ room, theme, sound, onBack }) {
     toastTimer.current = setTimeout(() => setAnsweredToast(false), 4000)
   })
   useEffect(() => () => clearTimeout(toastTimer.current), [])
-  const [tab, setTab] = useState('today')
+  // Onglet actif lu dans l'adresse (?onglet=…) ; changer d'onglet remplace l'adresse sans empiler l'historique
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = PARAM_TO_TAB[searchParams.get('onglet')] ?? 'today'
+  const tabRef = useRef(tab)
+  tabRef.current = tab
+  const setTab = useCallback((next) => {
+    setSearchParams((prev) => {
+      const params = new URLSearchParams(prev)
+      const value = TAB_TO_PARAM[next]
+      if (value) params.set('onglet', value)
+      else params.delete('onglet')
+      return params
+    }, { replace: true })
+  }, [setSearchParams])
   const [status, setStatus] = useState('')
   const statusTimer = useRef(null)
   useEffect(() => () => clearTimeout(statusTimer.current), [])
@@ -273,12 +312,21 @@ function Room({ room, theme, sound, onBack }) {
   // Vibration et son au contact du doigt (en même temps que l'effet enfoncé)
   const pressFx = useRef(null)
 
-  // Passage en séance / hors séance en direct
+  // Passage en séance / hors séance en direct ; à l'ouverture, l'onglet de l'adresse est gardé
+  const tabLive = useRef(null)
   useEffect(() => {
     if (!loaded) return
-    setTab((t) => (t === 'mine' ? t : live ? 'today' : 'history'))
+    const before = tabLive.current
+    tabLive.current = live
+    const t = tabRef.current
+    if (before === null) {
+      if (!live && t === 'today') setTab('history')
+      return
+    }
+    if (before === live) return
+    if (t !== 'mine') setTab(live ? 'today' : 'history')
     setStatus('')
-  }, [live, loaded])
+  }, [live, loaded, setTab])
 
   async function sendSignal() {
     // Synchrone, avant tout await : sinon Chrome ignore la vibration
@@ -313,9 +361,10 @@ function Room({ room, theme, sound, onBack }) {
             {sound.on ? '🔔' : '🔕'}
           </button>
           <ThemeToggle theme={theme} />
-          <button className="secondary small" onClick={onBack}>Mes cours</button>
+          {!several && <Link className="secondary small st-link-btn" to="/cours">Mes cours</Link>}
         </div>
       </header>
+      {several && <Link className="st-back" to="/cours">← Mes cours</Link>}
       <div className="room-head">
         <strong className="room-title">{room.titre}</strong>
         {loaded && (live || sessions.length > 0) && (

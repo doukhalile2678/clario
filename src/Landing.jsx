@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { RingDemo, WallDemo, AnalysisDemo } from './LandingDemos.jsx'
 
 const WORDS = ['décroche.', 'doute.', 'a une question.', 'a tout compris.']
@@ -48,7 +49,7 @@ export default function Landing({ join }) {
             <a href="#etudiants">Pour les étudiants</a>
             <a href="#rejoindre">Rejoindre</a>
           </div>
-          <a className="ld-btn ld-btn-sm" href="/prof?mode=signup">Créer mon espace prof</a>
+          <Link className="ld-btn ld-btn-sm" to="/prof/connexion?mode=inscription">Créer mon espace prof</Link>
         </div>
       </nav>
 
@@ -59,7 +60,7 @@ export default function Landing({ join }) {
             Les étudiants signalent anonymement qu'ils sont perdus et posent leurs questions. L'IA vous dit quoi réexpliquer, en direct.
           </p>
           <div className="ld-in ld-d2 ld-cta">
-            <a className="ld-btn" href="/prof?mode=signup">Créer mon espace prof</a>
+            <Link className="ld-btn" to="/prof/connexion?mode=inscription">Créer mon espace prof</Link>
             <a className="ld-btn2" href="#rejoindre">Rejoindre une salle</a>
           </div>
         </div>
@@ -145,7 +146,7 @@ export default function Landing({ join }) {
             </button>
           </form>
           {join.error && <p className="ld-error" role="alert">{join.error}</p>}
-          <p className="ld-teacher"><a href="/prof">Vous êtes enseignant·e ?</a></p>
+          <p className="ld-teacher"><Link to="/prof">Vous êtes enseignant·e ?</Link></p>
         </div>
       </section>
 

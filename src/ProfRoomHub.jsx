@@ -1,17 +1,81 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import ProfRoom from './ProfRoom.jsx'
 import RoomOffline from './RoomOffline.jsx'
 import useRoomSessions from './useRoomSessions.js'
 import { useRoomNudges } from './realtime.js'
+import { signOutProf, useProf } from './auth.jsx'
+import usePageTitle from './pageTitle.js'
+import { deleteRoom, profRoomPath, renameRoom, sessionPath } from './profRooms.js'
 
-// Une salle du prof : vue « hors séance » ou écran projeté de la séance en cours
-export default function ProfRoomHub({ room, displayName, onBack, onLogout, onRename, onDelete }) {
+/** Salle lue d'après l'adresse /prof/salles/:id (le prof ne voit que les siennes). */
+function useProfRoom(id) {
+  const [state, setState] = useState({ room: null, error: '', loaded: false })
+
+  useEffect(() => {
+    let alive = true
+    setState({ room: null, error: '', loaded: false })
+    supabase
+      .from('rooms')
+      .select('id, code, titre, created_at')
+      .eq('id', id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!alive) return
+        setState({ room: data ?? null, error: error ? `Impossible de charger la salle : ${error.message}` : '', loaded: true })
+      })
+    return () => { alive = false }
+  }, [id])
+
+  const setRoom = useCallback((room) => setState((s) => ({ ...s, room })), [])
+  return { ...state, setRoom }
+}
+
+function RoomMessage({ text, error }) {
+  return (
+    <main className="page">
+      {error ? <p className="error" role="alert">{text}</p> : <p className="info">{text}</p>}
+      <Link className="discreet" to="/prof">← Mes salles</Link>
+    </main>
+  )
+}
+
+function roomMessage({ loaded, error, room }) {
+  if (!loaded) return <RoomMessage text="Chargement de la salle…" />
+  if (error) return <RoomMessage text={error} error />
+  if (!room) return <RoomMessage text="Cette salle n'existe pas ou a été supprimée." error />
+  return null
+}
+
+// ---------- /prof/salles/:id : la salle hors séance (historique, démarrage) ----------
+export function ProfRoomPage() {
+  const { id } = useParams()
+  const state = useProfRoom(id)
+  usePageTitle(state.room?.titre ?? 'Salle')
+  return roomMessage(state) ?? <RoomView room={state.room} onRoomChange={state.setRoom} />
+}
+
+function RoomView({ room, onRoomChange }) {
+  const { displayName } = useProf()
+  const navigate = useNavigate()
   const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
   // Prévient les téléphones de la salle juste après une action du prof
   const nudge = useRoomNudges(room.id, () => reload())
   const [starting, setStarting] = useState(false)
   const [actionError, setActionError] = useState('')
+
+  // Séance dépliée dans l'historique : ?seance=ID (« aucune » = tout replié ; absent = la plus récente)
+  const [params, setParams] = useSearchParams()
+  const seance = params.get('seance')
+  const openSessionId = seance === null ? undefined : seance === 'aucune' ? null : seance
+  const toggleSession = useCallback((sessionId) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('seance', sessionId ?? 'aucune')
+      return next
+    }, { replace: true })
+  }, [setParams])
 
   async function startSession() {
     setStarting(true)
@@ -20,10 +84,54 @@ export default function ProfRoomHub({ room, displayName, onBack, onLogout, onRen
     setStarting(false)
     if (error) return setActionError(`Impossible de démarrer la séance : ${error.message}`)
     nudge('sessions')
-    reload()
+    navigate(sessionPath(room.id))
   }
 
-  // Renvoie un message d'erreur, ou null si tout s'est bien passé
+  async function rename() {
+    const titre = await renameRoom(room)
+    if (titre) onRoomChange({ ...room, titre })
+  }
+
+  async function remove() {
+    if (await deleteRoom(room)) navigate('/prof', { replace: true })
+  }
+
+  if (!loaded) {
+    return error ? <RoomMessage text={error} error /> : <RoomMessage text="Chargement de la salle…" />
+  }
+
+  return (
+    <RoomOffline
+      room={room}
+      sessions={sessions}
+      current={current}
+      displayName={displayName}
+      onLogout={signOutProf}
+      onStart={startSession}
+      starting={starting}
+      error={actionError || error}
+      onRename={rename}
+      onDelete={remove}
+      openSessionId={openSessionId}
+      onToggleSession={toggleSession}
+    />
+  )
+}
+
+// ---------- /prof/salles/:id/seance : la séance en cours (Accueil puis Cours) ----------
+export function ProfSessionPage() {
+  const { id } = useParams()
+  const state = useProfRoom(id)
+  usePageTitle('Séance en cours', state.room?.titre)
+  return roomMessage(state) ?? <SessionView room={state.room} />
+}
+
+function SessionView({ room }) {
+  const navigate = useNavigate()
+  const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
+  const nudge = useRoomNudges(room.id, () => reload())
+
+  // Seul « Terminer la séance » la termine. Renvoie un message d'erreur, ou null.
   async function endSession() {
     const ok = window.confirm(
       'Terminer la séance ?\n\nLes étudiants ne pourront plus signaler, poser de questions ni réagir. Les questions restent consultables dans l’historique.')
@@ -32,37 +140,17 @@ export default function ProfRoomHub({ room, displayName, onBack, onLogout, onRen
     if (error) return `Impossible de terminer la séance : ${error.message}`
     if (current) localStorage.removeItem(`clario_phase_${current.id}`)
     nudge('sessions')
-    reload()
+    navigate(profRoomPath(room.id), { replace: true })
     return null
   }
 
   if (!loaded) {
-    return (
-      <main className="page">
-        {error ? <p className="error" role="alert">{error}</p> : <p className="info">Chargement de la salle…</p>}
-        <button className="secondary small" onClick={onBack}>← Mes salles</button>
-      </main>
-    )
+    return error ? <RoomMessage text={error} error /> : <RoomMessage text="Chargement de la séance…" />
   }
+  // Pas (ou plus) de séance en cours : retour à la salle
+  if (!current) return <Navigate to={profRoomPath(room.id)} replace />
 
-  if (current) {
-    // Numéro de la séance dans la matière (1 = la première)
-    const number = sessions.filter((s) => new Date(s.started_at) <= new Date(current.started_at)).length
-    return <ProfRoom key={current.id} room={room} session={current} sessionNumber={number} onEndSession={endSession} nudge={nudge} />
-  }
-
-  return (
-    <RoomOffline
-      room={room}
-      sessions={sessions}
-      displayName={displayName}
-      onBack={onBack}
-      onLogout={onLogout}
-      onStart={startSession}
-      starting={starting}
-      error={actionError || error}
-      onRename={onRename}
-      onDelete={onDelete}
-    />
-  )
+  // Numéro de la séance dans la matière (1 = la première)
+  const number = sessions.filter((s) => new Date(s.started_at) <= new Date(current.started_at)).length
+  return <ProfRoom key={current.id} room={room} session={current} sessionNumber={number} onEndSession={endSession} nudge={nudge} />
 }

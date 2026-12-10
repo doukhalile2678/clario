@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import { Link } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import LostRing, { lostPercent } from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
 import Logo from './Logo.jsx'
+import { Crumbs } from './ProfHeader.jsx'
+import { profRoomPath } from './profRooms.js'
 import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import { useRoomPresence } from './presence.js'
@@ -325,6 +328,9 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   useEffect(() => () => clearTimeout(undoTimer.current), [])
   useEffect(() => { if (hiddenQuestions.length === 0) setHiddenOpen(false) }, [hiddenQuestions.length])
 
+  // « ← Salle » : quitte l'écran sans terminer la séance (elle continue)
+  const backLink = <Link className="pf-btn-ghost" to={profRoomPath(room.id)}>← Salle</Link>
+
   const connected = `${connectedCount} étudiant${connectedCount > 1 ? 's' : ''} connecté${connectedCount > 1 ? 's' : ''}`
 
   if (phase === 'accueil') {
@@ -333,9 +339,14 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         <div className="pf-halo pf-halo-welcome" aria-hidden="true" />
         <header className="welcome-top">
           <Logo size="md" />
+          <Crumbs
+            className="pf-crumbs-seance"
+            crumbs={[{ label: 'Mes salles', to: '/prof' }, { label: room.titre, to: profRoomPath(room.id) }, { label: 'Séance' }]}
+          />
           <h2 className="screen-title">{room.titre}{sessionLabel}</h2>
           <span className="pf-live-badge big"><i className="pf-blink" />Séance en cours · {startedAt}</span>
           <div className="bar-actions">
+            {backLink}
             <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
             <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
             <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
@@ -378,6 +389,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           ? <span className="pf-live-badge"><i className="pf-blink" />En direct · {elapsed}</span>
           : <span className="pf-live-badge off"><i />Connexion…</span>}
         <div className="bar-actions">
+          {backLink}
           <button
             className="pf-btn-ghost sound-toggle"
             onClick={toggleSound}
