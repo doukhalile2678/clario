@@ -55,6 +55,9 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [soundOn, setSoundOn] = useState(sound.isEnabled())
   const [volume, setVolume] = useState(sound.getVolume())
   const { items: floats, spawn, done: floatDone } = useFloats()
+  // Écrans étroits : volume et « Tester le son » regroupés dans un menu ⋯
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef(null)
 
   const phaseRef = useRef(phase)
   phaseRef.current = phase
@@ -88,6 +91,19 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const sessionLabel = sessionNumber ? ` · Séance ${sessionNumber}` : ''
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
+
+  // Menu ⋯ : se ferme au clic à l'extérieur ou avec Échap
+  useEffect(() => {
+    if (!moreOpen) return undefined
+    const onDown = (e) => { if (!moreRef.current?.contains(e.target)) setMoreOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setMoreOpen(false) }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [moreOpen])
 
   // Le navigateur n'autorise le son qu'après un geste : premier clic n'importe où
   useEffect(() => {
@@ -398,21 +414,36 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           >
             {soundOn ? '🔊' : '🔇'}
           </button>
-          <input
-            type="range"
-            className="volume-slider"
-            min="0"
-            max="1"
-            step="0.05"
-            value={volume}
-            disabled={!soundOn}
-            aria-label="Volume des sons"
-            title={`Volume : ${Math.round(volume * 100)} %`}
-            onChange={(e) => { const v = Number(e.target.value); setVolume(v); sound.setVolume(v) }}
-            onPointerUp={() => sound.play('👍')}
-            onKeyUp={() => sound.play('👍')}
-          />
-          <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
+          <div className="bar-extra" ref={moreRef}>
+            <button
+              type="button"
+              className="pf-btn-ghost bar-more"
+              onClick={() => setMoreOpen((o) => !o)}
+              aria-label="Plus d'options : volume et test du son"
+              aria-expanded={moreOpen}
+              aria-controls="bar-extra-items"
+              title="Plus d'options"
+            >
+              ⋯
+            </button>
+            <div id="bar-extra-items" className={`bar-extra-items${moreOpen ? ' open' : ''}`}>
+              <input
+                type="range"
+                className="volume-slider"
+                min="0"
+                max="1"
+                step="0.05"
+                value={volume}
+                disabled={!soundOn}
+                aria-label="Volume des sons"
+                title={`Volume : ${Math.round(volume * 100)} %`}
+                onChange={(e) => { const v = Number(e.target.value); setVolume(v); sound.setVolume(v) }}
+                onPointerUp={() => sound.play('👍')}
+                onKeyUp={() => sound.play('👍')}
+              />
+              <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
+            </div>
+          </div>
           <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
           <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
         </div>

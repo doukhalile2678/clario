@@ -2217,3 +2217,66 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   body.prof .course-main.with-themes .ring { height: min(22vh, 130px); max-width: 100%; }
   body.prof .course-main.with-themes .legend { font-size: .75rem; }
 }
+
+/* =====================================================================
+   Séance : rien ne déborde en largeur (1024×768, 1280×720, plein écran)
+   ===================================================================== */
+/* Cause du bord gauche coupé : le halo (820 px, à 30 % du bord) dépassait à droite ;
+   l'écran devenait plus large que la fenêtre et pouvait défiler (focus, molette).
+   Le halo reste maintenant dans l'écran ; « clip » interdit tout défilement en dernier recours. */
+.screen { width: 100%; box-sizing: border-box; overflow: hidden; overflow: clip; }
+.pf-halo-course { left: 30%; width: min(820px, 70%); }
+.pf-halo-welcome { right: 4%; width: min(760px, 66vw); height: min(760px, 66vw); } /* marge pour la respiration (scale 1.06) */
+
+/* Emojis flottants : marge à droite plus grande que leur oscillation (34 px max) */
+.float-layer { overflow: clip; }
+.float-item { right: calc(max(2.5vw, 48px) + var(--x)); }
+
+/* Menu ⋯ (volume, Tester le son) : sur grand écran, ses éléments restent dans la barre */
+.bar-extra { display: contents; }
+.bar-more { display: none; }
+.bar-extra-items { display: contents; }
+
+@media (max-width: 1199px) {
+  /* Barre du haut : ⋯ regroupe volume et test du son */
+  body.prof .course-bar { z-index: 5; } /* le menu ⋯ passe au-dessus du mur */
+  body.prof .bar-extra { display: block; position: relative; }
+  body.prof .bar-more { display: inline-flex; min-width: 44px; font-size: 1.1rem; line-height: 1; }
+  body.prof .bar-extra-items {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 30;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    min-width: 200px;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px solid #3A3B40;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .7);
+  }
+  body.prof .bar-extra-items.open { display: flex; }
+  body.prof .bar-extra-items .volume-slider { width: 100%; }
+  body.prof .course-bar .bar-info { flex: 1 1 220px; min-width: 0; }
+
+  /* Grille : jauge ≈ 200 px à gauche ; les thèmes passent sous le mur */
+  body.prof .course-main,
+  body.prof .course-main.with-themes {
+    grid-template-columns: clamp(160px, 19vw, 200px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body.prof .course-main.with-themes { grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr); }
+  body.prof .course-ring { grid-row: 1 / -1; padding: 16px; min-width: 0; }
+  body.prof .ring,
+  body.prof .course-main.with-themes .ring { height: clamp(100px, 22vh, 160px); max-width: 100%; }
+  body.prof .legend, body.prof .course-main.with-themes .legend { font-size: .75rem; }
+  body.prof .wall { min-width: 0; }
+  body.prof .themes { grid-column: 2; min-width: 0; animation-name: themes-in-below; }
+}
+@keyframes themes-in-below {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
