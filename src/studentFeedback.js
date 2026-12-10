@@ -19,7 +19,7 @@ export const canVibrate = () => typeof navigator !== 'undefined' && 'vibrate' in
 // ---------- iPhone : pas de navigator.vibrate ----------
 // Astuce iOS 18 : activer par programme le <label> d'un <input type="checkbox" switch>
 // produit un petit « tic » haptique. Seulement pour les gestes de l'étudiant.
-const IOS_HAPTICS = new Set(['lost', 'send', 'react', 'test'])
+const IOS_HAPTICS = new Set(['lost', 'send', 'react', 'longpress', 'test'])
 let iosLabel = null
 
 /** Le navigateur connaît l'interrupteur <input switch> (Safari 17.4+) et n'a pas navigator.vibrate. */

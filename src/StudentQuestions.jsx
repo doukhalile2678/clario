@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { supabase } from './supabase.js'
 import { EMOJIS } from './useRoomQuestions.js'
 import { haptic, playSound } from './studentFeedback.js'
 
-const LONG_PRESS_MS = 500
+const LONG_PRESS_MS = 400
 const MOVE_TOLERANCE = 10      // px : au-delà, ce n'est plus un appui long
 const CLOSE_MS = 200           // fermeture douce de la barre et du voile
 const FLY_MS = 560             // saut + vol de l'emoji jusqu'au compteur
@@ -13,6 +13,9 @@ const BAR_H = 92               // hauteur approximative (pour choisir au-dessus 
 const LABELS = { '👍': 'Moi aussi', '🤯': 'Perdu', '🔥': 'Exam', '💡': 'Presque' }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// Téléphones peu puissants : voile sombre seul, sans flou
+const LITE = typeof navigator !== 'undefined'
+  && ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2))
 
 // data = résultat de useRoomQuestions(roomId), partagé avec l'onglet Historique
 export default function StudentQuestions({ roomId, sessionId, data }) {
@@ -27,10 +30,15 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
   // Barre de réactions ouverte : { id, x, y, rect, dragging } ; closing = fermeture en cours
   const [menu, setMenu] = useState(null)
   const [closing, setClosing] = useState(false)
+  // Position de la barre, calculée dès le début de l'appui (la barre reste montée, cachée)
+  const [place, setPlace] = useState(null) // { id, x, rect }
+  const placeRef = useRef(null)
+  const [armed, setArmed] = useState(false) // appui en cours : calque du voile préparé
   const [hover, setHover] = useState(null)
   const [fly, setFly] = useState(null) // { emoji, from, to, removing, stamp }
   const closeTimer = useRef(null)
   const itemRefs = useRef(new Map())
+  const layer = useRef({ bar: null, veil: null }) // barre + voile, toujours montés
 
   useEffect(() => {
     if (!notice) return
@@ -86,13 +94,53 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
   }
 
   // ---------- Ouverture / fermeture de la barre ----------
-  function openMenu(id, x, y, dragging) {
+  // Début de l'appui : on place la barre (toujours cachée) pour n'avoir plus qu'à l'afficher
+  function prepareMenu(id, x) {
+    const el = itemRefs.current.get(id)
+    if (!el || menu) return
+    const p = { id, x, rect: el.getBoundingClientRect() }
+    placeRef.current = p // lu par le minuteur de l'appui long (closure plus ancienne)
+    setPlace(p)
+    setArmed(true)
+  }
+
+  function unprepareMenu() {
+    if (!menu) setArmed(false)
+  }
+
+  // instant = appui long reconnu : la barre, déjà montée et placée, est affichée
+  // directement (sans attendre le rendu React, qui suit en arrière-plan)
+  function openMenu(id, x, y, dragging, instant = false) {
     const el = itemRefs.current.get(id)
     if (!el) return
     clearTimeout(closeTimer.current)
-    setClosing(false)
-    setHover(null)
-    setMenu({ id, x, y, rect: el.getBoundingClientRect(), dragging })
+    const prepared = instant && placeRef.current?.id === id
+    const show = () => {
+      setClosing(false)
+      setHover(null)
+      setArmed(false)
+      if (!prepared) {
+        placeRef.current = { id, x, rect: el.getBoundingClientRect() }
+        setPlace(placeRef.current)
+      }
+      setMenu({ id, x, y, dragging })
+    }
+    if (!instant) return show()
+    const { bar, veil } = layer.current
+    if (prepared && bar && veil) {
+      // Mêmes valeurs que celles que React écrira ensuite : aucun conflit
+      veil.dataset.state = 'open'
+      bar.dataset.state = 'open'
+      bar.inert = false
+      bar.setAttribute('aria-hidden', 'false')
+      el.classList.remove('pressing')
+      el.classList.add('lifted')
+      haptic('longpress') // vibration / « tic » au moment exact où la barre apparaît
+      startTransition(show)
+    } else {
+      flushSync(show)
+      haptic('longpress')
+    }
   }
 
   function closeMenu() {
@@ -197,7 +245,9 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
                 if (el) itemRefs.current.set(q.id, el)
                 else itemRefs.current.delete(q.id)
               }}
-              onLongPress={(x, y, dragging) => openMenu(q.id, x, y, dragging)}
+              onPrepare={(x) => prepareMenu(q.id, x)}
+              onUnprepare={unprepareMenu}
+              onLongPress={(x, y, dragging, instant) => openMenu(q.id, x, y, dragging, instant)}
               onToggle={(x, y) => (menu?.id === q.id ? closeMenu() : openMenu(q.id, x, y, false))}
               onChip={(emoji) => { reactFeedback(q.id, emoji); react(q.id, emoji) }}
             />
@@ -206,12 +256,15 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
       )}
       <p className="discreet">Astuce : appui long (ou clic droit) sur une question pour réagir.</p>
 
-      {menu && menuQuestion && createPortal(
+      {questions.length > 0 && createPortal(
         <ReactionLayer
-          menu={menu}
+          menu={menu && menuQuestion ? menu : null}
+          place={place}
+          armed={armed}
+          layerRef={layer}
           closing={closing}
           hover={hover}
-          counts={reactions[menu.id]}
+          counts={place ? reactions[place.id] : undefined}
           onHover={setHover}
           onPick={pick}
           onClose={closeMenu}
@@ -224,30 +277,45 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
 }
 
 // ---------- Voile + barre d'emojis (au-dessus de tout, sauf la bulle soulevée) ----------
-function ReactionLayer({ menu, closing, hover, counts, onHover, onPick, onClose }) {
+// Toujours montés (cachés : opacity 0 + pointer-events none). data-state :
+// idle → ready (appui en cours, calque préparé) → open → closing
+function ReactionLayer({ menu, place, armed, layerRef, closing, hover, counts, onHover, onPick, onClose }) {
   const vw = window.innerWidth
   const vh = window.innerHeight
-  const { rect, x } = menu
-  const above = rect.top - BAR_H - 12 >= 8
-  const top = above ? rect.top - BAR_H - 10 : Math.min(rect.bottom + 10, vh - BAR_H - 8)
-  const left = Math.min(Math.max(x - BAR_W / 2, 8), Math.max(8, vw - BAR_W - 8))
-  const originX = Math.min(Math.max(x - left, 24), BAR_W - 24)
+  let style = { top: 0, left: 0, width: BAR_W }
+  let above = true
+  if (place) {
+    const { rect, x } = place
+    above = rect.top - BAR_H - 12 >= 8
+    const top = above ? rect.top - BAR_H - 10 : Math.min(rect.bottom + 10, vh - BAR_H - 8)
+    const left = Math.min(Math.max(x - BAR_W / 2, 8), Math.max(8, vw - BAR_W - 8))
+    const originX = Math.min(Math.max(x - left, 24), BAR_W - 24)
+    style = { top, left, width: BAR_W, transformOrigin: `${originX}px ${above ? '100%' : '0%'}` }
+  }
+  const state = menu ? (closing ? 'closing' : 'open') : armed ? 'ready' : 'idle'
+  const shown = state === 'open'
 
   return (
     <>
       <div
-        className={`react-veil${closing ? ' closing' : ''}`}
-        onClick={onClose}
+        ref={(el) => { layerRef.current.veil = el }}
+        className={`react-veil${LITE ? ' lite' : ''}`}
+        data-state={state}
+        onClick={shown ? onClose : undefined}
         aria-hidden="true"
       />
       <div
-        className={`react-bar${above ? ' above' : ' below'}${closing ? ' closing' : ''}`}
+        ref={(el) => { layerRef.current.bar = el }}
+        className={`react-bar${above ? ' above' : ' below'}`}
+        data-state={state}
         role="menu"
         aria-label="Réagir à la question"
-        style={{ top, left, width: BAR_W, transformOrigin: `${originX}px ${above ? '100%' : '0%'}` }}
-        onPointerLeave={() => !menu.dragging && onHover(null)}
+        aria-hidden={!shown}
+        inert={!shown}
+        style={style}
+        onPointerLeave={() => menu && !menu.dragging && onHover(null)}
       >
-        {EMOJIS.map((e, i) => (
+        {EMOJIS.map((e) => (
           <button
             key={e}
             type="button"
@@ -255,7 +323,6 @@ function ReactionLayer({ menu, closing, hover, counts, onHover, onPick, onClose 
             data-emoji={e}
             draggable={false}
             className={`react-opt${counts?.[e]?.mine ? ' mine' : ''}${hover === e ? ' hover' : ''}`}
-            style={{ '--i': i }}
             onPointerEnter={() => onHover(e)}
             onClick={(ev) => onPick(e, ev.currentTarget)}
           >
@@ -307,7 +374,7 @@ function FlyingEmoji({ fly }) {
 }
 
 // ---------- Une bulle de question ----------
-function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onLongPress, onToggle, onChip }) {
+function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, onUnprepare, onLongPress, onToggle, onChip }) {
   const timer = useRef(null)
   const start = useRef(null)
   const elRef = useRef(null)
@@ -316,6 +383,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onLongPress
   const [pressing, setPressing] = useState(false)
 
   function cancel() {
+    if (timer.current) onUnprepare()
     clearTimeout(timer.current)
     timer.current = null
     setPressing(false)
@@ -328,11 +396,11 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onLongPress
     start.current = { x: e.clientX, y: e.clientY }
     cancel()
     setPressing(true) // la bulle se comprime progressivement
+    onPrepare(e.clientX) // la barre (cachée) se place déjà au bon endroit
     timer.current = setTimeout(() => {
       timer.current = null
-      setPressing(false)
-      haptic('longpress')
-      onLongPress(start.current.x, start.current.y, true)
+      onLongPress(start.current.x, start.current.y, true, true)
+      startTransition(() => setPressing(false))
     }, LONG_PRESS_MS)
   }
 

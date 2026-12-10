@@ -1950,15 +1950,24 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
   inset: 0;
   z-index: 40;
   background: rgba(0, 0, 0, .35);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  animation: veil-in .22s ease both;
+  /* Toujours monté, caché ; calque préparé pour une apparition sans à-coup */
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity .2s ease;
 }
-.react-veil.closing { animation: veil-out .2s ease both; }
-@keyframes veil-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes veil-out { from { opacity: 1; } to { opacity: 0; } }
+/* Le flou n'est calculé que pendant l'appui (préparé) et quand la barre est ouverte */
+.react-veil[data-state="ready"],
+.react-veil[data-state="open"],
+.react-veil[data-state="closing"] {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.react-veil.lite { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Apparition en 120 ms, en même temps que la barre */
+.react-veil[data-state="open"] { opacity: 1; pointer-events: auto; transition: opacity .12s ease-out; }
 
-/* Barre d'emojis : grandit depuis le doigt avec un effet ressort */
+/* Barre d'emojis : toujours montée et placée dès le début de l'appui */
 .react-bar {
   position: fixed;
   z-index: 42;
@@ -1970,16 +1979,19 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
   border: 1px solid var(--border);
   border-radius: 26px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, .28);
-  animation: bar-spring .42s cubic-bezier(.3, 1.5, .55, 1) both;
+  opacity: 0;
+  transform: scale(.85);
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity .2s ease-in, transform .2s ease-in;
 }
-.react-bar.closing { animation: bar-close .2s ease-in both; }
-@keyframes bar-spring {
-  from { opacity: 0; transform: scale(.3); }
-  to { opacity: 1; transform: scale(1); }
-}
-@keyframes bar-close {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(.6); }
+/* Appui long reconnu : visible dès la première image (emojis lisibles),
+   petit grossissement 0.85 → 1 en 120 ms, sans rebond */
+.react-bar[data-state="open"] {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  transition: opacity 0s, transform .12s cubic-bezier(.2, .8, .3, 1);
 }
 .react-opt {
   min-width: 48px;
@@ -1994,14 +2006,8 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
   border: none;
   border-radius: 18px;
   touch-action: none;
-  animation: opt-pop .4s cubic-bezier(.3, 1.6, .55, 1) both;
-  animation-delay: calc(80ms + var(--i) * 40ms);
 }
 .react-opt:active:not(:disabled) { transform: none; }
-@keyframes opt-pop {
-  from { opacity: 0; transform: translateY(10px) scale(.4); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
 .react-glyph {
   display: block;
   font-size: 32px;
@@ -2032,7 +2038,7 @@ body.prof .wall-item::before { background: rgba(0, 0, 0, .45); }
   .q-item, .q-item.pressing, .q-item.lifted { transition: none; }
   .q-item.pressing { transform: none; }
   .q-item.lifted { transform: none; }
-  .react-bar, .react-opt, .react-veil { animation: none; }
+  .react-bar, .react-bar[data-state], .react-veil, .react-veil[data-state] { transition: none; transform: none; }
   .react-glyph { transition: none; }
   .react-opt.hover .react-glyph, .react-opt:hover .react-glyph { transform: none; }
   .react-opt.hover { background: var(--chip); }
