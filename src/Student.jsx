@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
+import StudentQuestions from './StudentQuestions.jsx'
 
 const ROOM_KEY = 'clario_student_room'
 
@@ -102,6 +103,7 @@ function Room({ room, onLeave }) {
         Je suis perdu 😵
       </button>
       {status && <p className="info">{status}</p>}
+      <StudentQuestions roomId={room.id} />
     </main>
   )
 }

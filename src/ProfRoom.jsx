@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from './supabase.js'
 import LostRing from './LostRing.jsx'
+import QuestionWall from './QuestionWall.jsx'
+import useRoomQuestions from './useRoomQuestions.js'
 
 const REFRESH_MS = 15000
+const QUESTIONS_POLL_MS = 3000
 
 export default function ProfRoom({ room, onNewRoom }) {
   const phaseKey = `clario_phase_${room.id}`
@@ -12,6 +15,7 @@ export default function ProfRoom({ room, onNewRoom }) {
   const [lost, setLost] = useState(0)
   const [live, setLive] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
+  const { questions, reactions, error: questionsError } = useRoomQuestions(room.id, QUESTIONS_POLL_MS)
 
   const joinUrl = `${window.location.origin}/?code=${room.code}`
 
@@ -106,8 +110,13 @@ export default function ProfRoom({ room, onNewRoom }) {
         </div>
       </header>
 
+      {questionsError && <div className="error-banner">⚠️ {questionsError}</div>}
+
       <main className="course-main">
-        <LostRing lost={lost} total={members} />
+        <aside className="course-ring">
+          <LostRing lost={lost} total={members} />
+        </aside>
+        <QuestionWall questions={questions} reactions={reactions} />
       </main>
 
       {qrOpen && (
