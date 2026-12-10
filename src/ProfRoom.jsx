@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { supabase } from './supabase.js'
 import LostRing from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
+import ThemesPanel from './ThemesPanel.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 
 const REFRESH_MS = 15000
@@ -16,6 +17,9 @@ export default function ProfRoom({ room, onNewRoom }) {
   const [live, setLive] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
   const { questions, reactions, error: questionsError } = useRoomQuestions(room.id, QUESTIONS_POLL_MS)
+  const [themes, setThemes] = useState([])
+  const [analysing, setAnalysing] = useState(false)
+  const [aiMessage, setAiMessage] = useState(null) // { type: 'error' | 'info', text }
 
   const joinUrl = `${window.location.origin}/?code=${room.code}`
 
@@ -55,6 +59,47 @@ export default function ProfRoom({ room, onNewRoom }) {
       supabase.removeChannel(channel)
     }
   }, [room.id, loadMembers, loadLost])
+
+  const loadThemes = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('themes')
+      .select('id, room_id, titre, resume, question_ids, created_at')
+      .eq('room_id', room.id)
+      .order('created_at', { ascending: true })
+    if (!error) setThemes(data ?? [])
+  }, [room.id])
+
+  // Thèmes : lecture initiale + Realtime comme simple signal de relecture
+  useEffect(() => {
+    loadThemes()
+    const channel = supabase
+      .channel(`themes-${room.id}-${Math.random().toString(36).slice(2)}`)
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'themes', filter: `room_id=eq.${room.id}` },
+        () => loadThemes())
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [room.id, loadThemes])
+
+  async function analyse() {
+    setAnalysing(true)
+    setAiMessage(null)
+    const { data, error } = await supabase.functions.invoke('analyze-questions', {
+      body: { room_id: room.id },
+    })
+    setAnalysing(false)
+    if (error) {
+      let text = error.message
+      try {
+        const payload = await error.context?.json()
+        if (payload?.error) text = payload.error
+      } catch { /* réponse non JSON */ }
+      setAiMessage({ type: 'error', text: `Analyse impossible : ${text}` })
+      return
+    }
+    if (data?.message) setAiMessage({ type: 'info', text: data.message })
+    loadThemes()
+  }
 
   function startCourse() {
     localStorage.setItem(phaseKey, 'cours')
@@ -111,12 +156,29 @@ export default function ProfRoom({ room, onNewRoom }) {
       </header>
 
       {questionsError && <div className="error-banner">⚠️ {questionsError}</div>}
+      {aiMessage && (
+        <div className={aiMessage.type === 'error' ? 'error-banner' : 'info-banner'}>
+          {aiMessage.type === 'error' ? '⚠️ ' : ''}{aiMessage.text}
+          <button className="banner-close" onClick={() => setAiMessage(null)} aria-label="Fermer">×</button>
+        </div>
+      )}
 
-      <main className="course-main">
+      <main className={`course-main${themes.length ? ' with-themes' : ''}`}>
         <aside className="course-ring">
           <LostRing lost={lost} total={members} />
         </aside>
-        <QuestionWall questions={questions} reactions={reactions} />
+        <QuestionWall
+          questions={questions}
+          reactions={reactions}
+          action={
+            <button className="ai-button" onClick={analyse} disabled={analysing}>
+              {analysing ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}
+            </button>
+          }
+        />
+        {themes.length > 0 && (
+          <ThemesPanel themes={themes} reactions={reactions} analysing={analysing} onAnalyse={analyse} />
+        )}
       </main>
 
       {qrOpen && (

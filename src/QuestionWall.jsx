@@ -10,7 +10,7 @@ function scoreOf(counts) {
   return score
 }
 
-export default function QuestionWall({ questions, reactions }) {
+export default function QuestionWall({ questions, reactions, action }) {
   const ranked = useMemo(() =>
     questions
       .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
@@ -68,7 +68,10 @@ export default function QuestionWall({ questions, reactions }) {
 
   return (
     <section className="wall">
-      <h3 className="wall-title">{n} question{n > 1 ? 's' : ''} reçue{n > 1 ? 's' : ''}</h3>
+      <div className="wall-head">
+        <h3 className="wall-title">{n} question{n > 1 ? 's' : ''} reçue{n > 1 ? 's' : ''}</h3>
+        {action}
+      </div>
       {n === 0 ? (
         <p className="wall-empty">Les questions des étudiants apparaîtront ici.</p>
       ) : (

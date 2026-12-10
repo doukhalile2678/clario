@@ -101,12 +101,26 @@ function Dashboard({ user }) {
     await supabase.auth.signOut()
   }
 
-  function newRoom() {
+  // « Nouvelle salle » : nouvelle salle (même titre) et retour à la phase Accueil
+  async function newRoom() {
+    const previous = room
     localStorage.removeItem(ROOM_KEY)
     setRoom(null)
+    const { data, error } = await supabase
+      .from('rooms')
+      .insert({ titre: previous.titre })
+      .select('id, code, titre')
+      .single()
+    if (error) {
+      setTitre(previous.titre)
+      setError(`Nouvelle salle impossible : ${error.message}`)
+      return
+    }
+    localStorage.setItem(ROOM_KEY, JSON.stringify(data))
+    setRoom(data)
   }
 
-  if (room) return <ProfRoom room={room} onNewRoom={newRoom} />
+  if (room) return <ProfRoom key={room.id} room={room} onNewRoom={newRoom} />
 
   return (
     <main className="page">
