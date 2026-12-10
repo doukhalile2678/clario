@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
 import StudentQuestions from './StudentQuestions.jsx'
 import Logo from './Logo.jsx'
+import Landing from './Landing.jsx'
 
 const ROOM_KEY = 'clario_student_room'
 
@@ -20,6 +21,8 @@ export default function Student() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const autoJoinDone = useRef(false)
+  // Arrivée par QR code (?code=) : on garde l'écran étudiant simple, sans landing
+  const [fromQr] = useState(() => new URLSearchParams(window.location.search).has('code'))
 
   async function join(rawCode) {
     setError('')
@@ -57,9 +60,8 @@ export default function Student() {
 
   if (room) return <Room room={room} onLeave={leave} />
 
-  return (
-    <main className="page">
-      <Logo size="lg" slogan />
+  const joinForm = (
+    <>
       <form className="card" onSubmit={(e) => { e.preventDefault(); join(code) }}>
         <label>
           Code de la salle
@@ -78,6 +80,15 @@ export default function Student() {
         </button>
       </form>
       <a className="discreet" href="/prof">Vous êtes enseignant·e ?</a>
+    </>
+  )
+
+  if (!fromQr) return <Landing>{joinForm}</Landing>
+
+  return (
+    <main className="page">
+      <Logo size="lg" slogan />
+      {joinForm}
     </main>
   )
 }
