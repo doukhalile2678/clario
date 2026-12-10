@@ -268,7 +268,9 @@ function Room({ room, theme, onBack }) {
   }
 
   return (
-    <main className="page student-root" draggable={false}>
+    <main className={`page student-root${live ? ' is-live' : ''}`} draggable={false}>
+      {/* Halo « séance en cours » : derrière le contenu, apparaît / disparaît en douceur */}
+      <div className="st-halo" aria-hidden="true"><i /></div>
       <header className="topbar">
         <Logo size="sm" />
         <div className="topbar-actions">
@@ -278,8 +280,13 @@ function Room({ room, theme, onBack }) {
       </header>
       <div className="room-head">
         <strong className="room-title">{room.titre}</strong>
-        {live && <span className="badge live-badge">● En cours</span>}
-        {room.code && <span className="code-pill">{room.code}</span>}
+        {loaded && (live || sessions.length > 0) && (
+          <span className={`badge st-status${live ? ' is-live' : ''}`}>
+            <i className="st-dot" aria-hidden="true" />
+            {live ? 'En cours' : 'Séance terminée'}
+          </span>
+        )}
+        {room.code && <span className="code-pill st-code">{room.code}</span>}
       </div>
 
       {loaded && !live && (

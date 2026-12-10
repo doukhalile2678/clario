@@ -1737,3 +1737,80 @@ body.print-body { background: #FFFFFF; color: #000000; }
   .print-qr { min-height: auto; padding: 0; }
   .print-qr-btn { display: none; }
 }
+
+/* =====================================================================
+   Étudiant : effet lumineux « séance en cours » (salle ouverte, main.is-live)
+   ===================================================================== */
+.student-root { --halo: rgba(198, 244, 50, .18); }
+body.student-dark .student-root { --halo: rgba(198, 244, 50, .22); }
+.st-halo {
+  position: fixed;
+  top: -220px;
+  left: 50%;
+  z-index: -1; /* derrière tout le contenu */
+  width: min(900px, 170vw);
+  height: 560px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .6s ease;
+}
+.st-halo i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--halo), rgba(198, 244, 50, 0));
+  animation: st-breathe 5s ease-in-out infinite;
+}
+@keyframes st-breathe {
+  0%, 100% { opacity: .7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+.student-root.is-live .st-halo { opacity: 1; }
+
+/* Badge : « En cours » lumineux / « Séance terminée » neutre */
+.st-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--chip);
+  color: var(--muted);
+  box-shadow: 0 0 0 0 rgba(198, 244, 50, 0);
+  transition: background-color .6s ease, color .6s ease, box-shadow .6s ease;
+}
+.st-status.is-live {
+  background: var(--done-bg);
+  color: var(--done-text);
+  box-shadow: 0 0 0 3px rgba(198, 244, 50, .22), 0 0 18px rgba(74, 222, 128, .35);
+}
+.st-dot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: background-color .6s ease;
+}
+.st-status.is-live .st-dot { background: #22C55E; }
+.st-status.is-live .st-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #22C55E;
+  animation: st-wave 1.6s ease-out infinite;
+}
+@keyframes st-wave {
+  0% { transform: scale(1); opacity: .7; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+
+/* Pastille du code : fine lueur vert citron pendant la séance */
+.st-code { transition: box-shadow .6s ease; }
+.student-root.is-live .st-code { box-shadow: 0 0 0 1px rgba(198, 244, 50, .7), 0 0 16px rgba(198, 244, 50, .45); }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-halo i { animation: none; opacity: 1; }
+  .st-status.is-live .st-dot::after { animation: none; transform: scale(1.9); opacity: .3; }
+}
