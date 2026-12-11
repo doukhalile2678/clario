@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import ClarioLogo from './ClarioLogo.jsx'
 import { RingDemo, WallDemo, AnalysisDemo } from './LandingDemos.jsx'
 import LandingHero from './LandingHero.jsx'
+import LandingIntro, { shouldPlayIntro } from './LandingIntro.jsx'
 
 function Points({ items }) {
   return (
@@ -22,6 +23,10 @@ export default function Landing({ join }) {
     return () => document.body.classList.remove('landing-body')
   }, [])
 
+  // Séquence d'ouverture : une fois par visite, décidée au premier rendu
+  const rootRef = useRef(null)
+  const [intro] = useState(shouldPlayIntro)
+
   // Hero visible ou non : la mosaïque animée s'arrête quand on ne la voit plus
   const heroRef = useRef(null)
   const [heroVisible, setHeroVisible] = useState(true)
@@ -34,11 +39,12 @@ export default function Landing({ join }) {
   }, [])
 
   return (
-    <div className="ld">
+    <div className="ld" ref={rootRef}>
+      {intro && <LandingIntro rootRef={rootRef} />}
       <nav className="ld-nav">
         <div className="ld-wrap ld-nav-inner">
           <a href="#haut" className="ld-logo" aria-label="Clario AI, haut de la page">
-            <ClarioLogo size={24} animated />
+            <ClarioLogo size={24} animated={!intro} />
           </a>
           <div className="ld-links">
             <a href="#prof">Pour les profs</a>
