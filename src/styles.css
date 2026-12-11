@@ -2418,6 +2418,7 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
 .ld-hero-card .ld-word { color: #4D7C0F; }
 .ld-hero-card p { margin: 16px 0 0; font-size: 17px; line-height: 1.55; color: #3A3D44; }
 
+/* Emplacement réservé : garde la hauteur de la carte (min-height posé en JS) */
 .ld-start-slot { margin-top: 16px; }
 .ld-start-card {
   position: relative;
@@ -2427,42 +2428,44 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   border-radius: 28px;
   color: #F4F4F1;
   box-shadow: 0 24px 60px -28px rgba(0, 0, 0, .8);
-  transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .35s ease, box-shadow .35s ease;
+  will-change: transform;
+  transition: opacity .2s ease;
 }
-/* Barre flottante : centrée, 16 px du bas, ombre plus forte */
-.ld-start-card.floating {
-  position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 20;
-  max-width: 560px;
-  margin: 0 auto;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .95), 0 0 0 1px rgba(198, 244, 50, .12);
+/* Entrée au chargement : arrive par le bas */
+.ld-start-slot:not([data-ready]) .ld-start-card {
+  transition: opacity .6s .4s, transform 1s cubic-bezier(.16, 1, .3, 1) .3s;
 }
-/* mêmes marges et tailles qu'à sa place : son contenu ne bouge pas au détachement */
-/* Section « Rejoindre » ou pied de page visibles : elle glisse vers le bas */
-.ld-start-card.floating.away { transform: translateY(calc(100% + 32px)); opacity: 0; pointer-events: none; }
-.ld-start-body[hidden] { display: none; }
-/* Téléphone, mode flottant : une seule ligne ; un appui affiche le champ */
-.ld-start-compact {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: #F4F4F1;
-  font-family: 'Outfit', sans-serif;
-  font-size: 18px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
+@starting-style {
+  .ld-start-card { opacity: 0; transform: translateY(300%); }
 }
-.ld-start-compact .ld-email-go { position: static; flex: none; }
-.ld-start-card.floating.compact { padding: 8px 8px 8px 20px; border-radius: 999px; }
+/* Flottante (slot sorti par le haut) : même largeur qu'à sa place dans le hero, jamais sur téléphone */
+@keyframes slideup {
+  0% { transform: translateY(300%); }
+  20% { transform: translateY(300%); }
+  100% { transform: translateY(0); }
+}
+@media (min-width: 640px) {
+  .ld-start-slot[data-docked] .ld-start-card {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 16px;
+    margin: 0 auto;
+    z-index: 30;
+    width: calc(100% - 48px); /* = padding latéral du hero */
+    max-width: 620px; /* = max-width de .ld-hero2-stack */
+    box-sizing: border-box;
+    transition: opacity .2s ease;
+    animation: slideup .8s cubic-bezier(.16, 1, .3, 1) forwards;
+  }
+  /* « Rejoindre » ou pied de page visible : fondu, pas de doublon */
+  .ld-start-slot[data-docked][data-away] .ld-start-card {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .2s ease, visibility 0s .2s;
+  }
+}
 .ld-start-card h2 { margin: 0; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -.02em; }
 .ld-start-sub { margin: 4px 0 18px; font-size: 14px; color: #9CA0A7; }
 
@@ -2552,8 +2555,6 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   .ld-hero2 { padding: 28px 16px 72px; min-height: 0; }
   .ld-hero-card { padding: 26px 22px 24px; border-radius: 24px; }
   .ld-start-card { padding: 22px 22px 10px; border-radius: 24px; }
-  /* Espace en bas de page : la barre compacte ne cache jamais un bouton ou un champ */
-  .ld { padding-bottom: 92px; }
   .ld-hero-card p { font-size: 16px; }
   .ld-start-card h2 { font-size: 22px; }
   .ld-mosaic-tilt { grid-template-columns: repeat(2, minmax(0, 1fr)); left: -20%; width: 140%; }
@@ -2566,7 +2567,9 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   .ld-mcol-track { animation: none; }
   .ld-mosaic-toggle { display: none; }
   .ld-email input, .ld-email label, .ld-email-go { transition: none; }
-  /* Pas de glissement : la barre apparaît / disparaît simplement */
-  .ld-start-card { transition: opacity .2s ease; }
-  .ld-start-card.floating.away { transform: none; }
+  /* Pas d'animation : la carte apparaît directement */
+  .ld-start-card,
+  .ld-start-slot:not([data-ready]) .ld-start-card,
+  .ld-start-slot[data-docked] .ld-start-card,
+  .ld-start-slot[data-docked][data-away] .ld-start-card { transition: none; animation: none; }
 }
