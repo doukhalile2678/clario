@@ -99,7 +99,9 @@ class Student {
   async join(code) {
     const { data, error } = await this.client.rpc('join_room', { p_code: code })
     if (error) throw error
-    return Array.isArray(data) ? data[0] : data
+    const room = Array.isArray(data) ? data[0] : data
+    if (!room?.id) throw new Error(`Code de salle inconnu : ${code}`)
+    return room
   }
 
   /** Présence Realtime, comme useStudentPresence() dans l'appli. */

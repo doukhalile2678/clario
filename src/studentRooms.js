@@ -43,7 +43,10 @@ export async function joinRoom(rawCode) {
   const clean = normalizeCode(rawCode)
   const { data, error } = await supabase.rpc('join_room', { p_code: clean })
   if (error) throw error
-  const joined = { ...(Array.isArray(data) ? data[0] : data), code: clean }
+  const row = Array.isArray(data) ? data[0] : data
+  // Code inconnu : aucune ligne (migration-audit.sql) ou erreur (version précédente de join_room)
+  if (!row?.id) throw new Error(`Code de salle inconnu : ${clean}`)
+  const joined = { ...row, code: clean }
   const list = loadRooms()
   saveRooms([joined, ...list.filter((r) => r.id !== joined.id)])
   return joined

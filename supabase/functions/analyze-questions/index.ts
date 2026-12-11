@@ -28,6 +28,15 @@ function json(status: number, body: unknown) {
 }
 const fail = (status: number, error: string) => json(status, { error })
 
+// Le détail technique reste dans les journaux de la fonction (Supabase > Edge Functions > Logs) ;
+// le navigateur ne reçoit qu'un message simple, sans nom de secret ni message interne.
+const SERVER_ERROR = 'Erreur du serveur : réessayez dans un instant.'
+const AI_UNAVAILABLE = 'Le service d’analyse est momentanément indisponible. Réessayez plus tard.'
+function internal(status: number, publicMessage: string, detail: unknown) {
+  console.error('[analyze-questions]', detail)
+  return fail(status, publicMessage)
+}
+
 const SYSTEM_PROMPT = `Tu es un assistant pédagogique. On te donne des questions anonymes posées par des étudiants pendant un cours, numérotées Q1, Q2, etc.
 Regroupe-les par thème.
 
@@ -66,7 +75,8 @@ async function callGroq(apiKey: string, model: string, userContent: string) {
     if ((err as Error).name === 'AbortError') {
       throw { status: 504, error: `L'IA n'a pas répondu dans le délai de ${GROQ_TIMEOUT_MS / 1000} s. Réessayez.` }
     }
-    throw { status: 502, error: `Impossible de joindre Groq : ${(err as Error).message}` }
+    console.error('[analyze-questions] Groq injoignable :', (err as Error).message)
+    throw { status: 502, error: AI_UNAVAILABLE }
   } finally {
     clearTimeout(timer)
   }
@@ -81,16 +91,12 @@ async function callGroq(apiKey: string, model: string, userContent: string) {
       code = parsed?.error?.code ?? ''
     } catch { /* corps non JSON */ }
 
-    if (res.status === 401 || code === 'invalid_api_key') {
-      throw { status: 502, error: 'Clé Groq invalide : vérifiez le secret GROQ_API_KEY.' }
-    }
-    if (res.status === 404 || code === 'model_not_found' || code === 'model_decommissioned') {
-      throw { status: 502, error: `Modèle introuvable : « ${model} ». Vérifiez le secret GROQ_MODEL.` }
-    }
     if (res.status === 429) {
-      throw { status: 429, error: 'Limite d’utilisation de Groq atteinte. Patientez une minute puis relancez l’analyse.' }
+      throw { status: 429, error: 'Limite d’utilisation de l’IA atteinte. Patientez une minute puis relancez l’analyse.' }
     }
-    throw { status: 502, error: `Erreur Groq (${res.status}) : ${detail}` }
+    // Clé invalide (401), modèle introuvable (404) ou autre : détail dans les journaux seulement
+    console.error(`[analyze-questions] Groq ${res.status} ${code} (modèle « ${model} ») :`, detail)
+    throw { status: 502, error: AI_UNAVAILABLE }
   }
 
   let content = ''
@@ -119,7 +125,7 @@ Deno.serve(async (req) => {
       !serviceKey && 'SUPABASE_SERVICE_ROLE_KEY',
     ].filter(Boolean)
     if (missing.length) {
-      return fail(500, `Secrets manquants : ${missing.join(', ')}. Ajoutez-les dans Edge Functions > Secrets.`)
+      return internal(500, AI_UNAVAILABLE, `Secrets manquants : ${missing.join(', ')}. Ajoutez-les dans Edge Functions > Secrets.`)
     }
 
     // ---- 2. Paramètre room_id ----
@@ -141,7 +147,7 @@ Deno.serve(async (req) => {
 
     const { data: room, error: roomError } = await admin
       .from('rooms').select('id, prof_id').eq('id', roomId).maybeSingle()
-    if (roomError) return fail(500, `Lecture de la salle impossible : ${roomError.message}`)
+    if (roomError) return internal(500, SERVER_ERROR, roomError)
     if (!room) return fail(404, 'Salle introuvable.')
     if (room.prof_id !== userId) return fail(403, 'Accès refusé : seul le prof de cette salle peut lancer l’analyse.')
 
@@ -152,7 +158,7 @@ Deno.serve(async (req) => {
       .eq('room_id', roomId)
       .is('ended_at', null)
       .maybeSingle()
-    if (sError) return fail(500, `Lecture de la séance impossible : ${sError.message}`)
+    if (sError) return internal(500, SERVER_ERROR, sError)
     if (!session) return fail(409, 'Aucune séance en cours : démarrez une séance pour analyser ses questions.')
 
     const { data: questions, error: qError } = await admin
@@ -162,7 +168,7 @@ Deno.serve(async (req) => {
       .is('hidden_at', null)          // les questions masquées par le prof ne partent pas à l'IA
       .order('created_at', { ascending: true })
       .limit(MAX_QUESTIONS)
-    if (qError) return fail(500, `Lecture des questions impossible : ${qError.message}`)
+    if (qError) return internal(500, SERVER_ERROR, qError)
     if (!questions || questions.length === 0) {
       return json(200, {
         themes: [],
@@ -173,7 +179,7 @@ Deno.serve(async (req) => {
 
     // ---- 5. Anti-rafale : une analyse toutes les 20 s au plus pour cette séance ----
     const { data: claimed, error: claimError } = await admin.rpc('claim_analysis', { p_session_id: session.id })
-    if (claimError) return fail(500, `Vérification du délai impossible : ${claimError.message}`)
+    if (claimError) return internal(500, SERVER_ERROR, claimError)
     if (!claimed) return fail(429, 'Patiente quelques secondes avant de relancer l\u2019analyse.')
 
     // ---- 6. Appel à Groq ----
@@ -229,7 +235,7 @@ Deno.serve(async (req) => {
       .from('themes')
       .insert(themes.map((t) => ({ room_id: roomId, session_id: session.id, ...t })))
       .select('id, room_id, session_id, titre, resume, question_ids, created_at')
-    if (insError) return fail(500, `Enregistrement des thèmes impossible : ${insError.message}`)
+    if (insError) return internal(500, SERVER_ERROR, insError)
 
     const newIds = inserted!.map((t) => t.id)
     const { error: delError } = await admin
@@ -237,10 +243,10 @@ Deno.serve(async (req) => {
       .delete()
       .eq('session_id', session.id)
       .not('id', 'in', `(${newIds.join(',')})`)
-    if (delError) return fail(500, `Suppression des anciens thèmes impossible : ${delError.message}`)
+    if (delError) return internal(500, SERVER_ERROR, delError)
 
     return json(200, { themes: inserted, analysed: questions.length })
   } catch (err) {
-    return fail(500, `Erreur interne : ${(err as Error)?.message ?? String(err)}`)
+    return internal(500, SERVER_ERROR, err)
   }
 })
