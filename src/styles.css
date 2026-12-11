@@ -2575,24 +2575,19 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
 }
 
 /* ---------- Séquence d'ouverture « de flou à net » (LandingIntro.jsx) ---------- */
-/* Calque au-dessus de la page : le symbole au centre ; le fond #0B0B0C est celui du body,
-   visible tant que le cercle (clip-path sur .ld) ne s'est pas ouvert. */
+/* Calque vide au-dessus de la page (intercepte les clics) ; le fond #0B0B0C est celui du
+   body, visible tant que le cercle (clip-path sur .ld) ne s'est pas ouvert. */
 .ld-intro {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  display: grid;
-  place-items: center;
 }
-.ld-intro svg { transform-origin: 0 0; will-change: transform, opacity; }
-.ld-intro .cl-dot, .ld-intro .cl-halo { will-change: transform, opacity; }
 /* will-change seulement pendant l'intro */
 .ld.intro-on .ld-mosaic { will-change: filter; }
 .ld.intro-on .ld-hero-card,
 .ld.intro-on .ld-start-card { will-change: transform, opacity, filter; }
 .ld.intro-on .ld-links,
-.ld.intro-on .ld-nav-actions,
-.ld.intro-on .ld-logo svg { will-change: opacity; }
+.ld.intro-on .ld-nav-actions { will-change: opacity; }
 .ld.intro-on .ld-logo .cl-ai { will-change: opacity, filter; }
 /* « Clario » éclairé par un faisceau : masque en dégradé qui balaie de gauche à droite */
 .ld.intro-on .ld-logo .cl-name {

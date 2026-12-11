@@ -1,21 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ClarioSymbol } from './ClarioLogo.jsx'
 
 // =====================================================================
-//  Séquence d'ouverture de la landing : « de flou à net » (≈ 2 s, une fois par visite)
-//  La spirale se dessine, le point vert s'allume, puis la clarté se répand depuis le
-//  point : la page apparaît dans un cercle qui s'ouvre, le fond et les cartes passent
-//  du flou au net, et le symbole rejoint sa place dans la barre de navigation.
+//  Séquence d'ouverture de la landing : « de flou à net » (≈ 1,4 s, une fois par visite)
+//  La clarté se répand depuis le centre de l'écran : la page apparaît dans un cercle
+//  qui s'ouvre, le fond et les cartes passent du flou au net, « Clario » est balayé
+//  par un faisceau et « AI » s'allume.
 //  Tout est en place dès le départ : seuls transform, opacity, filter et clip-path bougent.
 // =====================================================================
 
 const SEEN_KEY = 'clario-intro-vue'
 const SKIP_MS = 200
-const SCROLL_LOCK_MS = 2000
+const SCROLL_LOCK_MS = 1400
 const SCROLL_KEYS = new Set([' ', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'Home', 'End'])
 
-const DRAW = 'cubic-bezier(.6, 0, .2, 1)'
 const SPREAD = 'cubic-bezier(.65, 0, .35, 1)'
 const SETTLE = 'cubic-bezier(.16, 1, .3, 1)'
 
@@ -38,8 +36,7 @@ export default function LandingIntro({ rootRef }) {
   useLayoutEffect(() => {
     const root = rootRef.current
     const layer = layerRef.current
-    const mark = layer?.querySelector('svg')
-    if (!root || !layer || !mark) return undefined
+    if (!root || !layer) return undefined
     try { window.sessionStorage.setItem(SEEN_KEY, '1') } catch { /* navigation privée */ }
     // Fond #0B0B0C dès la première image (Landing l'ajoute aussi, mais après l'affichage)
     document.body.classList.add('landing-body')
@@ -49,26 +46,17 @@ export default function LandingIntro({ rootRef }) {
     const blurCard = phone ? 6 : 12
 
     const q = (sel) => root.querySelector(sel)
-    const navSymbol = q('.ld-logo svg')
     const navName = q('.ld-logo .cl-name')
     const navAI = q('.ld-logo .cl-ai')
     const mosaic = q('.ld-mosaic')
     const lightCard = q('.ld-hero-card')
     const darkCard = q('.ld-start-card')
     const navLinks = [q('.ld-links'), q('.ld-nav-actions')].filter(Boolean)
-    const dot = mark.querySelector('.cl-dot')
-    const halo = mark.querySelector('.cl-halo')
-    const spiral = mark.querySelector('.cl-draw')
 
-    // Mesures avant toute animation (FLIP + centre du cercle)
-    const from = mark.getBoundingClientRect()
-    const to = navSymbol?.getBoundingClientRect()
-    const dotBox = dot.getBoundingClientRect()
+    // Centre du cercle : le milieu de l'écran, dans le repère de .ld
     const rootBox = root.getBoundingClientRect()
-    const cx = dotBox.left + dotBox.width / 2
-    const cy = dotBox.top + dotBox.height / 2
-    const ox = cx - rootBox.left
-    const oy = cy - rootBox.top
+    const ox = window.innerWidth / 2 - rootBox.left
+    const oy = window.innerHeight / 2 - rootBox.top
     const radius = 1.5 * Math.hypot(window.innerWidth, window.innerHeight) / Math.SQRT2
 
     root.classList.add('intro-on')
@@ -79,54 +67,30 @@ export default function LandingIntro({ rootRef }) {
       anims.push(el.animate(keyframes, { fill: 'both', ...options }))
     }
 
-    // 1. 0 → 0,8 s : la spirale se dessine
-    play(spiral, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 800, easing: DRAW })
-    // 2. 0,8 s : le point s'allume, le halo pulse une fois
-    play(dot, [
-      { opacity: 0, transform: 'scale(.2)' },
-      { opacity: 1, transform: 'scale(1.4)', offset: 0.6 },
-      { opacity: 1, transform: 'scale(1)' },
-    ], { delay: 800, duration: 500, easing: 'ease-out' })
-    play(halo, [
-      { opacity: 0, transform: 'scale(.4)' },
-      { opacity: 0.8, transform: 'scale(1.8)', offset: 0.4 },
-      { opacity: 0, transform: 'scale(2.4)' },
-    ], { delay: 820, duration: 700, easing: 'ease-out' })
-    // 3. 0,9 → 1,6 s : la clarté se répand depuis le point
+    // 1. 0,1 → 0,8 s : la clarté se répand depuis le centre
     play(root, [
       { clipPath: `circle(0px at ${ox}px ${oy}px)` },
       { clipPath: `circle(${radius}px at ${ox}px ${oy}px)` },
-    ], { delay: 900, duration: 700, easing: SPREAD })
+    ], { delay: 100, duration: 700, easing: SPREAD })
     play(mosaic, [
       { filter: `blur(${blurBg}px) grayscale(1) brightness(.6)` },
       { filter: 'blur(0px) grayscale(0) brightness(1)' },
-    ], { delay: 900, duration: 700, easing: SPREAD })
-    // 4. 1,2 → 1,7 s : le symbole rejoint la barre (FLIP), « Clario » balayé, « AI » s'allume
-    if (to) {
-      const dx = to.left - from.left
-      const dy = to.top - from.top
-      const s = to.width / from.width
-      play(mark, [
-        { transform: 'translate(0, 0) scale(1)' },
-        { transform: `translate(${dx}px, ${dy}px) scale(${s})` },
-      ], { delay: 1200, duration: 500, easing: SETTLE })
-    }
-    play(mark, [{ opacity: 1 }, { opacity: 0 }], { delay: 1700, duration: 1 })
-    play(navSymbol, [{ opacity: 0 }, { opacity: 1 }], { delay: 1700, duration: 1 })
-    play(navName, [{ maskPosition: '100% 0' }, { maskPosition: '0% 0' }], { delay: 1200, duration: 500, easing: 'linear' })
+    ], { delay: 100, duration: 700, easing: SPREAD })
+    // 2. 0,4 → 0,9 s : « Clario » balayé par un faisceau, puis « AI » s'allume
+    play(navName, [{ maskPosition: '100% 0' }, { maskPosition: '0% 0' }], { delay: 400, duration: 500, easing: 'linear' })
     play(navAI, [
       { opacity: 0, filter: 'drop-shadow(0 0 0 rgba(198, 244, 50, 0))' },
       { opacity: 1, filter: 'drop-shadow(0 0 8px rgba(198, 244, 50, .9))', offset: 0.45 },
       { opacity: 1, filter: 'drop-shadow(0 0 0 rgba(198, 244, 50, 0))' },
-    ], { delay: 1700, duration: 450, easing: 'ease-out' })
-    // 5. 1,3 → 2 s : les cartes du hero passent du flou au net, puis la navigation
+    ], { delay: 900, duration: 450, easing: 'ease-out' })
+    // 3. 0,5 → 1,2 s : les cartes du hero passent du flou au net, puis la navigation
     const sharpen = [
       { filter: `blur(${blurCard}px)`, opacity: 0, transform: 'scale(.96)' },
       { filter: 'blur(0px)', opacity: 1, transform: 'scale(1)' },
     ]
-    play(lightCard, sharpen, { delay: 1300, duration: 700, easing: SETTLE })
-    play(darkCard, sharpen, { delay: 1450, duration: 700, easing: SETTLE })
-    navLinks.forEach((el) => play(el, [{ opacity: 0 }, { opacity: 1 }], { delay: 1600, duration: 400, easing: 'ease-out' }))
+    play(lightCard, sharpen, { delay: 500, duration: 700, easing: SETTLE })
+    play(darkCard, sharpen, { delay: 650, duration: 700, easing: SETTLE })
+    navLinks.forEach((el) => play(el, [{ opacity: 0 }, { opacity: 1 }], { delay: 800, duration: 400, easing: 'ease-out' }))
 
     // Fin : on rend la page telle quelle (états finaux = styles normaux)
     let finished = false
@@ -187,9 +151,8 @@ export default function LandingIntro({ rootRef }) {
 
   if (done) return null
   return createPortal(
-    <div ref={layerRef} className="ld-intro" aria-hidden="true">
-      <ClarioSymbol size={120} />
-    </div>,
+    // Calque vide : il intercepte les clics tant que la page n'est pas révélée
+    <div ref={layerRef} className="ld-intro" aria-hidden="true" />,
     document.body,
   )
 }
