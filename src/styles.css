@@ -2576,12 +2576,14 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
 }
 
 /* ---------- Séquence d'ouverture « de flou à net » (LandingIntro.jsx) ---------- */
-/* Calque vide au-dessus de la page (intercepte les clics) ; le fond #0B0B0C est celui du
-   body, visible tant que le cercle (clip-path sur .ld) ne s'est pas ouvert. */
+/* Calque vide, purement visuel : il ne reçoit jamais de clic et il est démonté à la fin.
+   Le fond #0B0B0C est celui du body, visible tant que le cercle (clip-path sur .ld)
+   ne s'est pas ouvert. */
 .ld-intro {
   position: fixed;
   inset: 0;
   z-index: 1000;
+  pointer-events: none;
 }
 /* will-change seulement pendant l'intro */
 .ld.intro-on .ld-mosaic { will-change: filter; }
