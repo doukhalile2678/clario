@@ -32,7 +32,7 @@ function StartForm() {
     e.preventDefault()
     const clean = email.trim()
     if (!clean) return setError('Saisis ton adresse e-mail pour commencer.')
-    if (!EMAIL_RE.test(clean)) return setError('Cette adresse e-mail ne semble pas valide.')
+    if (!EMAIL_RE.test(clean)) return setError('Vérifiez votre adresse e-mail.')
     setError('')
     navigate(`/prof/connexion?mode=inscription&email=${encodeURIComponent(clean)}`)
   }
@@ -51,8 +51,8 @@ function StartForm() {
           aria-describedby="ld-hero-email-msg"
           onChange={(e) => { setEmail(e.target.value); if (error) setError('') }}
         />
-        <label htmlFor="ld-hero-email">Saisissez votre adresse e-mail</label>
-        <button type="submit" className="ld-email-go" aria-label="Créer mon espace prof avec cette adresse e-mail">
+        <label htmlFor="ld-hero-email">Votre e-mail professionnel</label>
+        <button type="submit" className="ld-email-go" aria-label="Créer mon espace enseignant">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
         </button>
       </div>
@@ -62,13 +62,13 @@ function StartForm() {
   )
 }
 
-// ---------- Carte « Lancez-vous gratuitement » : à sa place, puis flottante en bas de l'écran ----------
+// ---------- Carte « Ouvrez votre première salle » : à sa place, puis flottante en bas de l'écran ----------
 const PHONE_QUERY = '(max-width: 639.98px)'
 
 /**
  * Carte sombre d'inscription, posée dans un emplacement (« slot ») qui garde toujours sa
  * hauteur. Un IntersectionObserver sur le slot ajoute data-docked quand il est sorti par le
- * haut de l'écran : la carte devient fixe en bas (animation slideup), puis reprend sa place
+ * haut de l'écran : la carte devient fixe en bas (passe du flou au net), puis reprend sa place
  * sans animation dès que le slot redevient visible. Rien sur téléphone. Aucun changement
  * d'état tant que le champ a le focus. Elle s'efface (200 ms) quand la section « Rejoindre »
  * ou le pied de page est visible.
@@ -149,8 +149,8 @@ function StartCard() {
   return (
     <div ref={slotRef} className="ld-start-slot">
       <div ref={cardRef} className="ld-start-card">
-        <h2>Lancez-vous gratuitement</h2>
-        <p className="ld-start-sub">Pour les enseignants · sans carte bancaire</p>
+        <h2>Ouvrez votre première salle</h2>
+        <p className="ld-start-sub">Gratuit pour les enseignants · prêt en 30 secondes</p>
         <StartForm />
       </div>
     </div>

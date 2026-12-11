@@ -2439,10 +2439,11 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   .ld-start-card { opacity: 0; transform: translateY(300%); }
 }
 /* Flottante (slot sorti par le haut) : même largeur qu'à sa place dans le hero, jamais sur téléphone */
-@keyframes slideup {
-  0% { transform: translateY(300%); }
-  20% { transform: translateY(300%); }
-  100% { transform: translateY(0); }
+/* Collée en bas : passe du flou au net. Pas de fill-mode : l'état final est l'état normal,
+   et le fondu « away » (opacity) reste libre de s'appliquer ensuite. */
+@keyframes dock-in {
+  from { filter: blur(10px); opacity: 0; transform: scale(.96); }
+  to { filter: blur(0); opacity: 1; transform: scale(1); }
 }
 @media (min-width: 640px) {
   .ld-start-slot[data-docked] .ld-start-card {
@@ -2456,7 +2457,7 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
     max-width: 620px; /* = max-width de .ld-hero2-stack */
     box-sizing: border-box;
     transition: opacity .2s ease;
-    animation: slideup .8s cubic-bezier(.16, 1, .3, 1) forwards;
+    animation: dock-in .5s cubic-bezier(.16, 1, .3, 1);
   }
   /* « Rejoindre » ou pied de page visible : fondu, pas de doublon */
   .ld-start-slot[data-docked][data-away] .ld-start-card {
