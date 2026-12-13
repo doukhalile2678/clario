@@ -6,6 +6,7 @@ import { DashboardPage, ProfLoginPage } from './Prof.jsx'
 import { ProfRoomPage, ProfSessionPage } from './ProfRoomHub.jsx'
 import { CoursesPage, homeRedirect, RoomPage, StudentHome } from './Student.jsx'
 import PrintQr from './PrintQr.jsx'
+import PrivacyPage from './Privacy.jsx'
 import Logo from './Logo.jsx'
 import usePageTitle from './pageTitle.js'
 
@@ -27,6 +28,7 @@ const prof = (page) => <RequireProf>{page}</RequireProf>
  *  /prof/salles/:id          salle hors séance (?seance=ID : séance dépliée dans l'historique)
  *  /prof/salles/:id/seance   séance en cours (Accueil puis Cours)
  *  /prof/qr                  page imprimable du QR code
+ *  /confidentialite          page de confidentialité
  */
 function AppRoutes({ location }) {
   return (
@@ -36,6 +38,7 @@ function AppRoutes({ location }) {
       <Route path="/s/:code" element={<RoomPage />} />
       <Route path="/prof/connexion" element={<ProfLoginPage />} />
       <Route path="/prof/qr" element={<PrintQr />} />
+      <Route path="/confidentialite" element={<PrivacyPage />} />
       <Route path="/prof" element={prof(<DashboardPage />)} />
       <Route path="/prof/salles/:id" element={prof(<ProfRoomPage />)} />
       <Route path="/prof/salles/:id/seance" element={prof(<ProfSessionPage />)} />
@@ -52,7 +55,8 @@ function Page({ pathname, children }) {
   useLayoutEffect(() => {
     const path = pathname.replace(/\/+$/, '')
     const print = path === '/prof/qr'
-    document.body.classList.toggle('prof', path.startsWith('/prof') && !print) // design sombre « vidéoprojecteur »
+    // Design sombre « vidéoprojecteur » (pages prof et page de confidentialité)
+    document.body.classList.toggle('prof', (path.startsWith('/prof') && !print) || path === '/confidentialite')
     document.body.classList.toggle('print-body', print) // page imprimable : blanche
     window.scrollTo(0, 0)
   }, [pathname])

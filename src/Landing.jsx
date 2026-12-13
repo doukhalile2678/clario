@@ -147,6 +147,7 @@ export default function Landing({ join }) {
         <div className="ld-wrap ld-footer-inner">
           <span className="ld-footer-logo"><ClarioLogo size={18} /></span>
           <span>L'assistant IA qui dit au prof ce que la salle n'a pas compris.</span>
+          <Link className="ld-footer-link" to="/confidentialite">Confidentialité</Link>
         </div>
       </footer>
     </div>

@@ -2695,3 +2695,33 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   cursor: pointer;
 }
 .banner-action:disabled { opacity: .6; cursor: default; }
+
+/* Pied de la landing et de la page de connexion : lien « Confidentialité » */
+.ld .ld-footer-link { color: #C9CBD0; text-decoration: underline; text-underline-offset: 3px; }
+.ld .ld-footer-link:hover { color: #C6F432; }
+.login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; }
+
+/* =====================================================================
+   Page /confidentialite (design sombre)
+   ===================================================================== */
+.legal { max-width: 760px; margin: 0 auto; padding: 28px 24px 64px; color: #D8DAD3; }
+.legal-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 40px; }
+.legal-top a { text-decoration: none; }
+.legal-back { color: #9CA0A7; font-size: .9375rem; font-weight: 600; }
+.legal-back:hover { color: #C6F432; }
+.legal-body h1 { margin: 0 0 12px; font-family: 'Outfit', sans-serif; font-size: 2.5rem; letter-spacing: -.02em; color: #F4F4F1; }
+.legal-lead { margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.6; color: #C9CBD0; }
+.legal-body section { padding: 24px 0; border-top: 1px solid #25262B; }
+.legal-body h2 { margin: 0 0 12px; font-family: 'Outfit', sans-serif; font-size: 1.375rem; color: #F4F4F1; }
+.legal-body p, .legal-body li { font-size: 1rem; line-height: 1.65; }
+.legal-body p { margin: 0 0 10px; }
+.legal-body ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.legal-body li::marker { color: #C6F432; }
+.legal-body strong { color: #F4F4F1; }
+.legal-body a { color: #C6F432; text-underline-offset: 3px; }
+.legal-date { margin-top: 24px; padding-top: 20px; border-top: 1px solid #25262B; color: #8A8D93; font-size: .875rem; }
+@media (max-width: 640px) {
+  .legal { padding: 20px 16px 48px; }
+  .legal-top { margin-bottom: 28px; }
+  .legal-body h1 { font-size: 2rem; }
+}

@@ -67,7 +67,10 @@ export function ProfLoginPage() {
         <p className="login-hint">Essai gratuit : vous pourrez enregistrer votre salle avec Google ensuite.</p>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      <Link className="discreet" to="/">← Espace étudiant</Link>
+      <div className="login-links">
+        <Link className="discreet" to="/">← Espace étudiant</Link>
+        <Link className="discreet" to="/confidentialite">Confidentialité</Link>
+      </div>
     </main>
   )
 }
