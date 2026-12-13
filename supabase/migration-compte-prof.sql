@@ -1,8 +1,9 @@
 -- =====================================================================
 --  CLARIO AI — Migration « compte prof » : essai sans compte, enregistrement avec Google
 --  À coller dans : Supabase > SQL Editor > New query > Run
---  À exécuter APRÈS migration-insultes-2.sql. Peut être relancé sans casse.
---  Peut passer AVANT le déploiement du front : l'ancien front n'utilise rien de nouveau.
+--  À exécuter APRÈS migration-insultes-1.sql (avant ou après -2). Peut être relancé sans casse.
+--  Doit passer AVANT le déploiement du front et AVANT le redéploiement de l'Edge Function
+--  analyze-questions (qui lit is_trial et analyses_count). L'ancien front n'utilise rien de nouveau.
 --
 --  - Un compte anonyme (prof en essai) peut créer UNE salle à la fois.
 --  - rooms.is_trial : rempli par la base (créateur anonyme), remis à false dès que le
