@@ -14,13 +14,13 @@ Le prof ouvre une salle et projette un QR code. Les étudiants la rejoignent san
 - en un clic, **l'IA regroupe les questions par thème** et indique quoi réexpliquer en premier.
 
 ## Tester
-1. Ouvrir https://clario-plum.vercel.app/prof?mode=signup
-2. Créer un compte enseignant (nom affiché, email, mot de passe)
-3. Créer une salle
+1. Ouvrir https://clario-plum.vercel.app
+2. « Créer une salle maintenant, sans compte » (essai), ou « Continuer avec Google »
+3. Créer une salle (en essai, l'enregistrer ensuite avec Google pour la garder)
 4. Scanner le QR code avec un téléphone pour rejoindre la salle comme étudiant
 
 ## Fonctionnalités Supabase utilisées
-- **Auth** : connexion anonyme pour les étudiants, email + mot de passe pour le prof.
+- **Auth** : connexion anonyme pour les étudiants et pour le prof en essai, Google pour le prof (liaison d'identité : l'essai garde ses salles).
 - **Realtime** : signaux, questions, réactions et thèmes arrivent en direct sur l'écran projeté.
 - **Row Level Security** et **droits par colonne** : chaque salle est cloisonnée, l'auteur d'une question n'est lisible par personne.
 - **Postgres** : vue `active_signals`, fonctions `join_room`, `get_room_reactions`, `set_reaction`.

@@ -10,24 +10,31 @@ import usePageTitle from './pageTitle.js'
 import { deleteRoom, profRoomPath, renameRoom, sessionPath } from './profRooms.js'
 import Logo from './Logo.jsx'
 
-/** Salle lue d'après l'adresse /prof/salles/:id (le prof ne voit que les siennes). */
+/**
+ * Salle lue d'après l'adresse /prof/salles/:id : seulement si elle appartient au prof connecté.
+ * (La salle d'un autre prof donne « Cette salle n'existe pas », sans rien révéler.)
+ */
 function useProfRoom(id) {
+  const { prof } = useProf()
+  const profId = prof?.id
   const [state, setState] = useState({ room: null, error: '', loaded: false })
 
   useEffect(() => {
     let alive = true
     setState({ room: null, error: '', loaded: false })
+    if (!profId) return () => { alive = false }
     supabase
       .from('rooms')
       .select('id, code, titre, created_at')
       .eq('id', id)
+      .eq('prof_id', profId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (!alive) return
         setState({ room: data ?? null, error: error ? `Impossible de charger la salle : ${error.message}` : '', loaded: true })
       })
     return () => { alive = false }
-  }, [id])
+  }, [id, profId])
 
   const setRoom = useCallback((room) => setState((s) => ({ ...s, room })), [])
   return { ...state, setRoom }
@@ -60,7 +67,7 @@ export function ProfRoomPage() {
 }
 
 function RoomView({ room, onRoomChange }) {
-  const { displayName } = useProf()
+  const { displayName, trial } = useProf()
   const navigate = useNavigate()
   const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
   // Prévient les téléphones de la salle juste après une action du prof
@@ -109,6 +116,7 @@ function RoomView({ room, onRoomChange }) {
       sessions={sessions}
       current={current}
       displayName={displayName}
+      trial={trial}
       onLogout={signOutProf}
       onStart={startSession}
       starting={starting}

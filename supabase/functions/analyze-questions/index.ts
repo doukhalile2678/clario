@@ -4,6 +4,8 @@
 //  (seules les questions validées et non masquées, au plus une analyse toutes les 20 s
 //  par séance). Le même appel signale les messages insultants ratés par la liste de
 //  mots : ils sont cachés (fonction SQL flag_questions), jamais réaffichés par l'IA.
+//  Salle en essai (prof sans compte) : 3 analyses au total, puis invitation à
+//  s'enregistrer avec Google.
 //  Fichier unique, à coller dans : Supabase > Edge Functions > Deploy a new function
 //  Secrets requis : GROQ_API_KEY, GROQ_MODEL
 //  (SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis automatiquement)
@@ -22,6 +24,11 @@ const MAX_THEMES = 8
 // cette part de la séance, les signalements de l'IA sont ignorés.
 const MAX_FLAGGED_SHARE = 0.25
 const MIN_FLAGGED_CAP = 3
+// Salle créée sans compte : nombre total d'analyses IA autorisées
+const TRIAL_MAX_ANALYSES = 3
+const TRIAL_LIMIT_MESSAGE =
+  `En mode essai, une salle peut être analysée ${TRIAL_MAX_ANALYSES} fois. ` +
+  'Enregistrez-vous avec Google (gratuit) pour continuer à utiliser l’analyse IA : vos salles et vos questions sont gardées.'
 const GROQ_TIMEOUT_MS = 30_000
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -156,10 +163,22 @@ Deno.serve(async (req) => {
     const userId = userData.user.id
 
     const { data: room, error: roomError } = await admin
-      .from('rooms').select('id, prof_id').eq('id', roomId).maybeSingle()
+      .from('rooms').select('id, prof_id, is_trial, analyses_count').eq('id', roomId).maybeSingle()
     if (roomError) return internal(500, SERVER_ERROR, roomError)
     if (!room) return fail(404, 'Salle introuvable.')
     if (room.prof_id !== userId) return fail(403, 'Accès refusé : seul le prof de cette salle peut lancer l’analyse.')
+
+    // Salle en essai : le compte s'est peut-être enregistré avec Google depuis (même
+    // identifiant) ; la base le fait déjà, on corrige ici au cas où.
+    let trial = room.is_trial === true
+    if (trial && userData.user.is_anonymous === false) {
+      const { error: upError } = await admin.from('rooms').update({ is_trial: false }).eq('id', roomId)
+      if (upError) console.error('[analyze-questions] is_trial non corrigé :', upError)
+      trial = false
+    }
+    if (trial && Number(room.analyses_count) >= TRIAL_MAX_ANALYSES) {
+      return json(403, { error: TRIAL_LIMIT_MESSAGE, code: 'trial_limit' })
+    }
 
     // ---- 4. Séance en cours et ses questions ----
     const { data: session, error: sError } = await admin
@@ -208,6 +227,10 @@ Deno.serve(async (req) => {
     if (!parsed || !Array.isArray(parsed.themes)) {
       return fail(502, 'L’IA a renvoyé un JSON invalide (pas de liste « themes »). Relancez l’analyse.')
     }
+
+    // Analyse réussie : comptée (limite des salles en essai)
+    const { error: countError } = await admin.rpc('count_room_analysis', { p_room_id: roomId })
+    if (countError) console.error('[analyze-questions] analyse non comptée :', countError)
 
     // ---- 7. Messages insultants signalés par l'IA : cachés, et retirés des thèmes ----
     const toIndex = (ref: unknown) => (typeof ref === 'number' ? ref : parseInt(String(ref).replace(/^\s*Q/i, ''), 10))

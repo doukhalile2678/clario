@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import Logo from './Logo.jsx'
+import { isTrialProf } from './googleAuth.js'
 
 const AuthContext = createContext({ user: null, loading: true })
 
@@ -24,14 +25,20 @@ export function AuthProvider({ children }) {
 
 export const useAuth = () => useContext(AuthContext)
 
-/** Prof connecté = compte non anonyme (une session anonyme est celle d'un étudiant). */
+/**
+ * Prof = compte Google, ou compte anonyme marqué « prof en essai » (trial).
+ * Une session anonyme sans cette marque est celle d'un étudiant.
+ * La sécurité ne dépend pas de ce choix : la base ne laisse gérer que ses propres salles.
+ */
 export function useProf() {
   const { user, loading } = useAuth()
-  const prof = user && !user.is_anonymous ? user : null
-  const displayName = prof
-    ? prof.user_metadata?.display_name?.trim() || prof.email?.split('@')[0] || 'prof'
+  const prof = user && (!user.is_anonymous || isTrialProf(user)) ? user : null
+  const trial = !!prof?.is_anonymous
+  const meta = prof?.user_metadata ?? {}
+  const displayName = prof && !trial
+    ? String(meta.full_name || meta.name || meta.display_name || prof.email?.split('@')[0] || 'prof').trim()
     : ''
-  return { prof, loading, displayName }
+  return { prof, loading, displayName, trial }
 }
 
 /** Pages prof : sans connexion, on passe par /prof/connexion puis on revient ici. */
@@ -47,22 +54,24 @@ export function RequireProf({ children }) {
     )
   }
   if (!prof) {
-    // Ancien lien /prof?mode=signup (landing, favoris) : ouvre directement l'inscription
-    const signup = new URLSearchParams(location.search).get('mode') === 'signup'
-    return (
-      <Navigate
-        to={signup ? '/prof/connexion?mode=inscription' : '/prof/connexion'}
-        replace
-        state={{ from: signup ? null : location.pathname + location.search }}
-      />
-    )
+    return <Navigate to="/prof/connexion" replace state={{ from: location.pathname + location.search }} />
   }
   return children
 }
 
-/** Déconnexion : les anciennes clés de « salle ouverte » ne servent plus (l'adresse suffit). */
+const LEAVE_TRIAL_WARNING =
+  'Vous êtes en mode essai : si vous quittez sans enregistrer avec Google, vous perdrez définitivement '
+  + 'l’accès à vos salles, à leurs séances et à leurs questions.\n\nQuitter quand même ?'
+
+/**
+ * Déconnexion : les anciennes clés de « salle ouverte » ne servent plus (l'adresse suffit).
+ * En essai, quitter fait perdre les salles : on demande d'abord confirmation.
+ */
 export async function signOutProf() {
+  const { data } = await supabase.auth.getSession()
+  if (isTrialProf(data.session?.user) && !window.confirm(LEAVE_TRIAL_WARNING)) return false
   localStorage.removeItem('clario_prof_open_room')
   localStorage.removeItem('clario_prof_room')
   await supabase.auth.signOut()
+  return true
 }

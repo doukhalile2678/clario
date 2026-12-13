@@ -1,46 +1,44 @@
-// Messages d'erreur d'authentification en français, compréhensibles par tous
-export function authErrorMessage(error) {
-  if (!error) return ''
-  const code = error.code ?? ''
-  const msg = (error.message ?? '').toLowerCase()
+// Messages d'erreur de connexion (Google, essai sans compte) en français, compréhensibles par tous
+import { LINK_CONFLICT_CODES } from './googleAuth.js'
 
-  if (error.status === 429 || code.startsWith('over_') || msg.includes('rate limit') || msg.includes('too many')) {
-    return 'Trop de tentatives. Patiente quelques minutes avant de réessayer.'
+function messageFor(code, msg, status) {
+  if (status === 429 || code.startsWith('over_') || msg.includes('rate limit') || msg.includes('too many')) {
+    return 'Trop de tentatives. Patientez quelques minutes avant de réessayer.'
   }
-  if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) {
-    return 'Email ou mot de passe incorrect.'
+  if (LINK_CONFLICT_CODES.has(code) || msg.includes('already linked') || msg.includes('already exists')) {
+    return 'Ce compte Google est déjà utilisé sur Clario.'
   }
-  if (code === 'user_already_exists' || code === 'email_exists' || msg.includes('already registered') || msg.includes('already been registered')) {
-    return 'Un compte existe déjà avec cet email. Connecte-toi, ou utilise « Mot de passe oublié ? ».'
+  if (code === 'access_denied' || msg.includes('access_denied')) {
+    return 'Connexion Google annulée.'
   }
-  if (code === 'weak_password' || msg.includes('password should') || msg.includes('password is too')) {
-    return 'Mot de passe trop court ou trop simple : 8 caractères minimum.'
+  if (code === 'manual_linking_disabled' || msg.includes('manual linking')) {
+    return 'L’enregistrement avec Google n’est pas disponible pour le moment. Réessayez plus tard.'
   }
-  if (code === 'same_password' || msg.includes('different from the old')) {
-    return 'Le nouveau mot de passe doit être différent de l’ancien.'
+  if (code === 'anonymous_provider_disabled' || msg.includes('anonymous sign-ins are disabled')) {
+    return 'La création d’une salle sans compte n’est pas disponible pour le moment.'
   }
-  if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) {
-    return 'Ton email n’est pas encore confirmé : vérifie ta boîte mail.'
-  }
-  if (code === 'email_address_invalid' || msg.includes('invalid email') || msg.includes('email address') && msg.includes('invalid')) {
-    return 'Adresse email invalide.'
-  }
-  if (code === 'signup_disabled' || msg.includes('signups not allowed')) {
-    return 'Les inscriptions sont désactivées pour le moment.'
+  if (code === 'provider_disabled' || msg.includes('provider is not enabled') || msg.includes('unsupported provider')) {
+    return 'La connexion avec Google n’est pas encore activée. Réessayez plus tard.'
   }
   if (code === 'session_not_found' || code === 'session_expired' || msg.includes('auth session missing')) {
-    return 'Ce lien a expiré ou n’est plus valide : redemande un email de réinitialisation.'
+    return 'Votre session a expiré : rechargez la page et réessayez.'
   }
   if (msg.includes('failed to fetch') || msg.includes('network')) {
-    return 'Connexion au serveur impossible : vérifie ta connexion internet.'
+    return 'Connexion au serveur impossible : vérifiez votre connexion internet.'
   }
-  return `Une erreur est survenue : ${error.message}`
+  return null
 }
 
-/** Ferme une éventuelle session anonyme (étudiant) avant une connexion ou une inscription prof. */
-export async function closeAnonymousSession(supabase) {
-  const { data } = await supabase.auth.getSession()
-  if (data.session?.user?.is_anonymous) await supabase.auth.signOut()
+/** Erreur renvoyée par supabase-js (connexion anonyme, Google, liaison, transfert). */
+export function authErrorMessage(error) {
+  if (!error) return ''
+  const known = messageFor(error.code ?? '', (error.message ?? '').toLowerCase(), error.status)
+  return known ?? `Une erreur est survenue : ${error.message}`
 }
 
-export const MIN_PASSWORD = 8
+/** Erreur trouvée dans l'adresse au retour de Google ({ code, description }). */
+export function googleReturnMessage(error) {
+  if (!error) return ''
+  const known = messageFor(error.code ?? '', (error.description ?? '').toLowerCase())
+  return known ?? `Connexion Google impossible${error.description ? ` : ${error.description}` : '.'}`
+}

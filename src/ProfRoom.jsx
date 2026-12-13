@@ -16,6 +16,9 @@ import { logStatus } from './realtime.js'
 import { rankThemes, questionTags } from './themeUtils.js'
 import * as sound from './sound.js'
 import { MIN_SCAN_MS, revealDuration } from './analysisTiming.js'
+import { useProf } from './auth.jsx'
+import { saveWithGoogle } from './googleAuth.js'
+import { authErrorMessage } from './authErrors.js'
 
 const REFRESH_MS = 15000
 const QUESTIONS_POLL_MS = 3000
@@ -65,7 +68,20 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [panelReady, setPanelReady] = useState(true)
   const [panelKey, setPanelKey] = useState(0)
   const [logoReplay, setLogoReplay] = useState(0) // analyse IA terminée : le petit logo se redessine
-  const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text }
+  const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text, action?: 'google' }
+  const { trial } = useProf()
+  const [saving, setSaving] = useState(false)
+
+  // Essai : enregistrer avec Google (même compte, les salles restent). Retour sur « Mes salles ».
+  async function save() {
+    setSaving(true)
+    try {
+      await saveWithGoogle()
+    } catch (e) {
+      setSaving(false)
+      setAiMessage({ type: 'error', text: authErrorMessage(e) })
+    }
+  }
   const [soundOn, setSoundOn] = useState(sound.isEnabled())
   const [volume, setVolume] = useState(sound.getVolume())
   const { items: floats, spawn, done: floatDone } = useFloats()
@@ -215,11 +231,13 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     await wait(Math.max(0, MIN_SCAN_MS - (performance.now() - startedAt)))
 
     let errorText = null
+    let errorCode = null
     if (error) {
       errorText = error.message
       try {
         const payload = await error.context?.json()
         if (payload?.error) errorText = payload.error
+        errorCode = payload?.code ?? null
       } catch { /* réponse non JSON */ }
     } else {
       // L'IA a pu cacher des questions : tout le monde relit tout de suite
@@ -231,7 +249,9 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
 
     if (errorText) {
       setPanelReady(true)
-      setAiMessage({ type: 'error', text: `Analyse impossible : ${errorText}` })
+      // Essai : 3 analyses par salle, puis on propose l'enregistrement Google
+      if (errorCode === 'trial_limit') setAiMessage({ type: 'error', text: errorText, action: 'google' })
+      else setAiMessage({ type: 'error', text: `Analyse impossible : ${errorText}` })
       return
     }
     if (data?.message) {
@@ -363,6 +383,23 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
 
   // « ← Salle » : quitte l'écran sans terminer la séance (elle continue)
   const backLink = <Link className="pf-btn-ghost" to={profRoomPath(room.id)}>← Salle</Link>
+  // Essai : pastille discrète (l'écran est projeté devant la classe)
+  const trialPill = trial && (
+    <button
+      type="button"
+      className="pf-trial-chip"
+      onClick={save}
+      disabled={saving}
+      title="Mode essai : enregistrez-vous avec Google pour garder cette salle"
+    >
+      {saving ? 'Redirection…' : 'Essai · Enregistrer'}
+    </button>
+  )
+  const googleAction = aiMessage?.action === 'google' && trial && (
+    <button type="button" className="banner-action" onClick={save} disabled={saving}>
+      {saving ? 'Redirection vers Google…' : 'Enregistrer avec Google'}
+    </button>
+  )
 
   const connected = `${connectedCount} étudiant${connectedCount > 1 ? 's' : ''} connecté${connectedCount > 1 ? 's' : ''}`
 
@@ -379,13 +416,14 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           <h2 className="screen-title">{room.titre}{sessionLabel}</h2>
           <span className="pf-live-badge big"><i className="pf-blink" />Séance en cours · {startedAt}</span>
           <div className="bar-actions">
+            {trialPill}
             {backLink}
             <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
             <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
             <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
           </div>
         </header>
-        {aiMessage?.type === 'error' && <p className="pf-error pf-error-banner" role="alert">{aiMessage.text}</p>}
+        {aiMessage?.type === 'error' && <p className="pf-error pf-error-banner" role="alert">{aiMessage.text}{googleAction}</p>}
         <div className="welcome-body">
           <div className="qr welcome-qr">
             <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
@@ -425,6 +463,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           ? <span className="pf-live-badge"><i className="pf-blink" />En direct · {elapsed}</span>
           : <span className="pf-live-badge off"><i />Connexion…</span>}
         <div className="bar-actions">
+          {trialPill}
           {backLink}
           <button
             className="pf-btn-ghost sound-toggle"
@@ -473,6 +512,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
       {aiMessage && (
         <div className={aiMessage.type === 'error' ? 'error-banner' : 'info-banner'}>
           {aiMessage.type === 'error' ? '⚠️ ' : ''}{aiMessage.text}
+          {googleAction}
           <button className="banner-close" onClick={() => setAiMessage(null)} aria-label="Fermer">×</button>
         </div>
       )}

@@ -1,27 +1,55 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import ProfHeader from './ProfHeader.jsx'
 import Logo from './Logo.jsx'
-import { authErrorMessage, closeAnonymousSession, MIN_PASSWORD } from './authErrors.js'
+import AccountBanner from './AccountBanner.jsx'
+import GoogleButton from './GoogleButton.jsx'
+import { authErrorMessage, googleReturnMessage } from './authErrors.js'
+import { clearGoogleReturn, continueWithGoogle, getGoogleReturn, startTrial, TRIAL_ROOM_MESSAGE } from './googleAuth.js'
 import { signOutProf, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { profRoomPath, sessionPath } from './profRooms.js'
 
-// ---------- /prof/connexion (et ?mode=inscription) ----------
+// ---------- /prof/connexion : Google, ou essai sans compte ----------
 export function ProfLoginPage() {
   const { prof, loading } = useProf()
   const location = useLocation()
-  const [params, setParams] = useSearchParams()
-  const tab = params.get('mode') === 'inscription' || params.get('mode') === 'signup' ? 'signup' : 'login'
-  usePageTitle(tab === 'signup' ? 'Créer un compte' : 'Connexion')
+  const navigate = useNavigate()
+  usePageTitle('Connexion')
+  const [busy, setBusy] = useState('') // '' | 'google' | 'trial'
+  // Retour de Google en erreur (connexion annulée, fournisseur pas encore activé…)
+  const [error, setError] = useState(() => {
+    const ret = getGoogleReturn()
+    if (!ret?.error) return ''
+    clearGoogleReturn()
+    return googleReturnMessage(ret.error)
+  })
 
-  // Connecté : retour à la page demandée au départ (ou « Mes salles »)
+  // Connecté (Google ou essai) : retour à la page demandée au départ (ou « Mes salles »)
   if (!loading && prof) return <Navigate to={location.state?.from || '/prof'} replace />
 
-  function switchTab(next) {
-    // L'adresse suit l'onglet, sans empiler l'historique ; la page demandée est gardée
-    setParams(next === 'signup' ? { mode: 'inscription' } : {}, { replace: true, state: location.state })
+  async function google() {
+    setError('')
+    setBusy('google')
+    try {
+      if (await continueWithGoogle()) navigate(location.state?.from || '/prof', { replace: true })
+    } catch (e) {
+      setBusy('')
+      setError(authErrorMessage(e))
+    }
+  }
+
+  async function trial() {
+    setError('')
+    setBusy('trial')
+    try {
+      await startTrial()
+      navigate('/prof', { replace: true })
+    } catch (e) {
+      setBusy('')
+      setError(authErrorMessage(e))
+    }
   }
 
   return (
@@ -29,140 +57,24 @@ export function ProfLoginPage() {
       <Logo size="lg" slogan animated />
       <p className="page-kicker">Espace enseignant·e</p>
 
-      <div className="auth-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'login'}
-          className={tab === 'login' ? 'active' : ''} onClick={() => switchTab('login')}>
-          Se connecter
+      <div className="card login-card">
+        <GoogleButton onClick={google} busy={busy === 'google'} disabled={!!busy} />
+        <p className="login-hint">Pas de mot de passe : Clario utilise votre compte Google.</p>
+        <div className="login-or" aria-hidden="true"><span>ou</span></div>
+        <button type="button" className="login-trial" onClick={trial} disabled={!!busy}>
+          {busy === 'trial' ? 'Ouverture…' : 'Créer une salle maintenant, sans compte'}
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'signup'}
-          className={tab === 'signup' ? 'active' : ''} onClick={() => switchTab('signup')}>
-          Créer un compte
-        </button>
+        <p className="login-hint">Essai gratuit : vous pourrez enregistrer votre salle avec Google ensuite.</p>
+        {error && <p className="error" role="alert">{error}</p>}
       </div>
-
-      {tab === 'login' ? <LoginForm /> : <SignupForm />}
       <Link className="discreet" to="/">← Espace étudiant</Link>
     </main>
   )
 }
 
-function LoginForm() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function signIn(e) {
-    e.preventDefault()
-    setError('')
-    setInfo('')
-    setBusy(true)
-    await closeAnonymousSession(supabase)
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    setBusy(false)
-    if (error) setError(authErrorMessage(error))
-  }
-
-  async function forgotPassword() {
-    setError('')
-    setInfo('')
-    if (!email.trim()) return setError('Saisis ton email ci-dessus, puis clique sur « Mot de passe oublié ? ».')
-    setBusy(true)
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin + '/prof/reset',
-    })
-    setBusy(false)
-    if (error) return setError(authErrorMessage(error))
-    setInfo('Si un compte existe pour cet email, un lien pour choisir un nouveau mot de passe vient d\u2019être envoyé.')
-  }
-
-  return (
-    <form className="card" onSubmit={signIn}>
-      <label>
-        Email
-        <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      <label>
-        Mot de passe
-        <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </label>
-      <button type="button" className="link-button" onClick={forgotPassword} disabled={busy}>
-        Mot de passe oublié ?
-      </button>
-      {error && <p className="error">{error}</p>}
-      {info && <p className="info">{info}</p>}
-      <button type="submit" disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
-    </form>
-  )
-}
-
-function SignupForm() {
-  const [params] = useSearchParams()
-  const [name, setName] = useState('')
-  // Adresse saisie sur la landing (« Ouvrez votre première salle ») : préremplie
-  const [email, setEmail] = useState(() => (params.get('email') ?? '').slice(0, 254))
-  const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function signUp(e) {
-    e.preventDefault()
-    setError('')
-    setInfo('')
-    const displayName = name.trim()
-    if (!displayName) return setError('Indique le nom à afficher.')
-    if (password.length < MIN_PASSWORD) return setError(`Le mot de passe doit contenir au moins ${MIN_PASSWORD} caractères.`)
-    if (password !== confirm) return setError('Les deux mots de passe ne sont pas identiques.')
-
-    setBusy(true)
-    await closeAnonymousSession(supabase)
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { data: { display_name: displayName } },
-    })
-    setBusy(false)
-    if (error) return setError(authErrorMessage(error))
-    // Confirmation par email désactivée : la session arrive tout de suite et l'écran prof s'affiche.
-    // Si Supabase renvoie un compte sans session, la confirmation est encore demandée.
-    if (!data.session) setInfo('Vérifie ta boîte mail pour confirmer ton compte.')
-  }
-
-  return (
-    <form className="card" onSubmit={signUp}>
-      <label>
-        Nom affiché
-        <input required maxLength={60} autoComplete="name" placeholder="Ex. : Mme Martin"
-          value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label>
-        Email
-        <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      </label>
-      <label>
-        Mot de passe
-        <input type="password" required minLength={MIN_PASSWORD} autoComplete="new-password"
-          value={password} onChange={(e) => setPassword(e.target.value)} />
-      </label>
-      <label>
-        Confirmer le mot de passe
-        <input type="password" required minLength={MIN_PASSWORD} autoComplete="new-password"
-          value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-      </label>
-      <p className="field-hint">{MIN_PASSWORD} caractères minimum.</p>
-      {error && <p className="error">{error}</p>}
-      {info && <p className="info">{info}</p>}
-      <button type="submit" disabled={busy}>{busy ? 'Création…' : 'Créer mon compte'}</button>
-    </form>
-  )
-}
-
 // ---------- « Mes salles » : une salle = une matière ----------
 export function DashboardPage() {
-  const { prof: user, displayName } = useProf()
+  const { prof: user, displayName, trial } = useProf()
   usePageTitle('Mes salles')
   const [rooms, setRooms] = useState(null) // null = chargement
   const [sessionsByRoom, setSessionsByRoom] = useState({})
@@ -223,7 +135,8 @@ export function DashboardPage() {
     setBusy(true)
     const { error } = await supabase.from('rooms').insert({ titre: titre.trim() }).select('id').single()
     setBusy(false)
-    if (error) return setError(`Création impossible : ${error.message}`)
+    // P0001 : message rédigé par la base (ex. 1 salle à la fois en mode essai)
+    if (error) return setError(error.code === 'P0001' ? error.message : `Création impossible : ${error.message}`)
     setTitre('')
     setCreating(false)
     load()
@@ -231,15 +144,26 @@ export function DashboardPage() {
 
   return (
     <div className="pf-page">
-      <ProfHeader displayName={displayName} onLogout={logout} />
+      <ProfHeader displayName={displayName} trial={trial} onLogout={logout} />
 
       <main className="pf-main pf-dashboard">
+        <AccountBanner trial={trial} onRoomsChanged={load} />
         <div className="pf-title-row">
           <div>
             <h1 className="pf-h1">Mes salles</h1>
             <p className="pf-muted pf-lead">Une salle par matière. Le code et le QR code restent les mêmes tout le semestre.</p>
           </div>
-          <button type="button" className="pf-btn-primary" onClick={() => setCreating((c) => !c)} aria-expanded={creating}>
+          <button
+            type="button"
+            className="pf-btn-primary"
+            onClick={() => {
+              // Essai : une salle à la fois (la base le vérifie aussi)
+              if (trial && rooms?.length) return setError(TRIAL_ROOM_MESSAGE)
+              setError('')
+              setCreating((c) => !c)
+            }}
+            aria-expanded={creating}
+          >
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
             Nouvelle salle
           </button>

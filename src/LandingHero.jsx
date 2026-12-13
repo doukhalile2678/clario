@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ClarioLogo from './ClarioLogo.jsx'
+import GoogleButton from './GoogleButton.jsx'
+import { continueWithGoogle, startTrial } from './googleAuth.js'
+import { authErrorMessage } from './authErrors.js'
 
 const WORDS = ['décroche.', 'doute.', 'a une question.', 'a tout compris.']
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 function ChangingWord() {
   const [index, setIndex] = useState(0)
@@ -22,43 +24,49 @@ function ChangingWord() {
   return <span className={`ld-word${hidden ? ' hidden' : ''}`}>{WORDS[index]}</span>
 }
 
-/** Champ e-mail en pilule : étiquette flottante, contour vert citron, bouton rond →. */
-function StartForm() {
+/**
+ * Deux façons de commencer : tout de suite sans compte (essai), ou avec Google.
+ * Pas de mot de passe ni d'inscription par e-mail.
+ */
+function StartActions() {
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState('') // '' | 'essai' | 'google'
   const [error, setError] = useState('')
 
-  function submit(e) {
-    e.preventDefault()
-    const clean = email.trim()
-    if (!clean) return setError('Saisis ton adresse e-mail pour commencer.')
-    if (!EMAIL_RE.test(clean)) return setError('Vérifiez votre adresse e-mail.')
+  async function run(kind, action) {
+    if (busy) return
+    setBusy(kind)
     setError('')
-    navigate(`/prof/connexion?mode=inscription&email=${encodeURIComponent(clean)}`)
+    try {
+      // Essai prêt, ou compte Google déjà connecté : on entre. Sinon, le navigateur part chez Google.
+      if (await action()) navigate('/prof')
+    } catch (e) {
+      setBusy('')
+      setError(authErrorMessage(e))
+    }
   }
 
   return (
-    <form className="ld-start-form" onSubmit={submit} noValidate>
-      <div className={`ld-email${error ? ' invalid' : ''}`}>
-        <input
-          id="ld-hero-email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          placeholder=" "
-          value={email}
-          aria-invalid={!!error}
-          aria-describedby="ld-hero-email-msg"
-          onChange={(e) => { setEmail(e.target.value); if (error) setError('') }}
-        />
-        <label htmlFor="ld-hero-email">Votre e-mail professionnel</label>
-        <button type="submit" className="ld-email-go" aria-label="Créer mon espace enseignant">
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    <div className="ld-start-form">
+      <div className="ld-start-actions">
+        <button
+          type="button"
+          className="ld-start-trial"
+          onClick={() => run('essai', startTrial)}
+          disabled={!!busy}
+        >
+          {busy === 'essai' ? 'Préparation…' : 'Créer une salle maintenant, sans compte →'}
         </button>
+        <GoogleButton
+          className="ld-start-google"
+          onClick={() => run('google', continueWithGoogle)}
+          busy={busy === 'google'}
+          disabled={!!busy}
+        />
       </div>
       {/* Hauteur réservée : le message n'insère rien dans la page */}
-      <p id="ld-hero-email-msg" className="ld-email-msg" role="status" aria-live="polite">{error}</p>
-    </form>
+      <p className="ld-email-msg" role="status" aria-live="polite">{error}</p>
+    </div>
   )
 }
 
@@ -66,11 +74,11 @@ function StartForm() {
 const PHONE_QUERY = '(max-width: 639.98px)'
 
 /**
- * Carte sombre d'inscription, posée dans un emplacement (« slot ») qui garde toujours sa
+ * Carte sombre « pour commencer », posée dans un emplacement (« slot ») qui garde toujours sa
  * hauteur. Un IntersectionObserver sur le slot ajoute data-docked quand il est sorti par le
  * haut de l'écran : la carte devient fixe en bas (passe du flou au net), puis reprend sa place
  * sans animation dès que le slot redevient visible. Rien sur téléphone. Aucun changement
- * d'état tant que le champ a le focus. Elle s'efface (200 ms) quand la section « Rejoindre »
+ * d'état tant qu'un champ de saisie a le focus. Elle s'efface (200 ms) quand la section « Rejoindre »
  * ou le pied de page est visible.
  */
 function StartCard() {
@@ -125,7 +133,8 @@ function StartCard() {
     })
     ends.forEach((el) => endIO.observe(el))
 
-    const onFocusIn = () => { focused = true }
+    // Seule une saisie fige la carte (un bouton cliqué ne doit pas la bloquer)
+    const onFocusIn = (e) => { if (e.target.matches?.('input, textarea')) focused = true }
     const onFocusOut = (e) => {
       if (card.contains(e.relatedTarget)) return
       focused = false
@@ -150,8 +159,8 @@ function StartCard() {
     <div ref={slotRef} className="ld-start-slot">
       <div ref={cardRef} className="ld-start-card">
         <h2>Ouvrez votre première salle</h2>
-        <p className="ld-start-sub">Gratuit pour les enseignants · prêt en 30 secondes</p>
-        <StartForm />
+        <p className="ld-start-sub">Gratuit · prêt en 30 secondes · sans inscription</p>
+        <StartActions />
       </div>
     </div>
   )
@@ -235,7 +244,7 @@ function Mosaic({ paused }) {
 }
 
 /**
- * Haut de la landing : deux cartes empilées (présentation, puis inscription par e-mail)
+ * Haut de la landing : deux cartes empilées (présentation, puis « Ouvrez votre première salle »)
  * sur une mosaïque animée de l'interface. `heroRef` sert à la barre (bouton après le hero).
  */
 export default function LandingHero({ heroRef, visible }) {

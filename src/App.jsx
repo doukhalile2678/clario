@@ -4,7 +4,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { RequireProf, useProf } from './auth.jsx'
 import { DashboardPage, ProfLoginPage } from './Prof.jsx'
 import { ProfRoomPage, ProfSessionPage } from './ProfRoomHub.jsx'
-import ResetPassword from './ResetPassword.jsx'
 import { CoursesPage, homeRedirect, RoomPage, StudentHome } from './Student.jsx'
 import PrintQr from './PrintQr.jsx'
 import Logo from './Logo.jsx'
@@ -22,7 +21,8 @@ const prof = (page) => <RequireProf>{page}</RequireProf>
  *  /                         landing (/?code=XXXXXX → la salle : QR codes déjà imprimés)
  *  /cours                    « Mes cours » de l'étudiant
  *  /s/:code                  salle côté étudiant (?onglet=historique | mes-questions)
- *  /prof/connexion           connexion (?mode=inscription), /prof/reset : nouveau mot de passe
+ *  /prof/connexion           connexion avec Google, ou essai sans compte
+ *                            (anciennes adresses /prof/reset et ?mode=inscription : redirigées ici)
  *  /prof                     « Mes salles »
  *  /prof/salles/:id          salle hors séance (?seance=ID : séance dépliée dans l'historique)
  *  /prof/salles/:id/seance   séance en cours (Accueil puis Cours)
@@ -35,7 +35,6 @@ function AppRoutes({ location }) {
       <Route path="/cours" element={<CoursesPage />} />
       <Route path="/s/:code" element={<RoomPage />} />
       <Route path="/prof/connexion" element={<ProfLoginPage />} />
-      <Route path="/prof/reset" element={<ResetPassword />} />
       <Route path="/prof/qr" element={<PrintQr />} />
       <Route path="/prof" element={prof(<DashboardPage />)} />
       <Route path="/prof/salles/:id" element={prof(<ProfRoomPage />)} />
@@ -83,13 +82,18 @@ function useRedirect(location) {
     const to = homeRedirect(location)
     return to && { to }
   }
+  // Anciennes adresses de la connexion par e-mail (favoris, liens d'e-mails) : page de connexion
+  if (path === '/prof/reset') return { to: '/prof/connexion' }
+  if (path === '/prof/connexion' && new URLSearchParams(location.search).has('mode')) {
+    return { to: '/prof/connexion', state: location.state }
+  }
   if (loading) return null
   if (isProtected(path) && !prof) {
-    // Ancien lien /prof?mode=signup (favoris) : ouvre directement l'inscription
-    const signup = new URLSearchParams(location.search).get('mode') === 'signup'
-    if (signup) return { to: '/prof/connexion?mode=inscription' }
-    // Après la connexion, retour à la page demandée
-    return { to: '/prof/connexion', state: { from: location.pathname + location.search } }
+    // Après la connexion, retour à la page demandée (sans l'ancien ?mode=signup)
+    const params = new URLSearchParams(location.search)
+    params.delete('mode')
+    const query = params.toString()
+    return { to: '/prof/connexion', state: { from: location.pathname + (query ? `?${query}` : '') } }
   }
   if (path === '/prof/connexion' && prof) return { to: location.state?.from || '/prof' }
   return null

@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Link } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import ProfHeader from './ProfHeader.jsx'
+import AccountBanner from './AccountBanner.jsx'
 import ProfSessionHistory from './ProfSessionHistory.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import { openPrintQr } from './PrintQr.jsx'
@@ -10,7 +11,7 @@ import { sessionPath } from './profRooms.js'
 
 // Salle du prof : code et QR permanents, démarrage (ou retour à la séance en cours), historique
 export default function RoomOffline({
-  room, sessions, current, displayName, onLogout, onStart, starting, error, onRename, onDelete, openSessionId, onToggleSession,
+  room, sessions, current, displayName, trial, onLogout, onStart, starting, error, onRename, onDelete, openSessionId, onToggleSession,
 }) {
   const { questions, reactions } = useRoomQuestions(room.id, 0)
   const [themes, setThemes] = useState([])
@@ -30,11 +31,13 @@ export default function RoomOffline({
     <div className="pf-page">
       <ProfHeader
         displayName={displayName}
+        trial={trial}
         crumbs={[{ label: 'Mes salles', to: '/prof' }, { label: room.titre }]}
         onLogout={onLogout}
       />
 
       <main className="pf-main pf-offline">
+        <AccountBanner trial={trial} />
         <section className="pf-card pf-room-card">
           <div>
             <h1 className="pf-room-title">{room.titre}</h1>
