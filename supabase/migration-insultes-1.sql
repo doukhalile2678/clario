@@ -47,7 +47,7 @@ begin
   t := lower(p_text);
   t := extensions.unaccent(t);                      -- é → e, œ → oe…
   -- Arabe : harakat, signes coraniques et tatweel retirés ; أ إ آ ٱ → ا, ة → ه, ى → ي
-  t := regexp_replace(t, '[ؐ-ًؚ-ٰٟۖ-ۭـ]', '', 'g');
+  t := regexp_replace(t, '[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]', '', 'g');
   t := translate(t, 'أإآٱةى', 'ااااهي');
   -- Chiffres et symboles utilisés comme lettres
   t := translate(t, '01345@$', 'oieasas');
@@ -56,7 +56,7 @@ begin
 
   -- Découpage en mots : espaces, ponctuation, guillemets, tirets, ponctuation arabe
   toks := regexp_split_to_array(t,
-    '[[:space:][:punct:] «»‐-―‘-‟…،؛؟٪-٭۔]+');
+    '[[:space:][:punct:]\u00A0\u00AB\u00BB\u2010-\u2015\u2018-\u201F\u2026\u060C\u061B\u061F\u066A-\u066D\u06D4]+');
 
   -- 3 lettres isolées ou plus à la suite sont recollées (« c.o.n » → « con »)
   toks := toks || null::text;   -- marque de fin
