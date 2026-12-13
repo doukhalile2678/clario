@@ -19,8 +19,9 @@ function errorText(e) {
  * - compte Google déjà utilisé : se connecter avec lui en y ajoutant les salles d'essai ;
  * - retour de Google : réussite, salles rattachées, ou erreur.
  * onRoomsChanged : appelé quand des salles d'essai viennent d'être ajoutées au compte.
+ * expired : l'essai est terminé (salle en lecture seule).
  */
-export default function AccountBanner({ trial, onRoomsChanged }) {
+export default function AccountBanner({ trial, expired = false, onRoomsChanged }) {
   const [conflict, setConflict] = useState(false)
   const [notice, setNotice] = useState(null) // { type: 'info' | 'error', text }
   const [busy, setBusy] = useState(false)
@@ -79,11 +80,13 @@ export default function AccountBanner({ trial, onRoomsChanged }) {
       {trial && (
         <section className={`pf-trial${conflict ? ' conflict' : ''}`} aria-label="Mode essai">
           <div className="pf-trial-text">
-            <strong>{conflict ? 'Ce compte Google est déjà utilisé sur Clario.' : 'Mode essai'}</strong>
+            <strong>{conflict ? 'Ce compte Google est déjà utilisé sur Clario.' : expired ? 'Essai terminé' : 'Mode essai'}</strong>
             <span>
               {conflict
                 ? 'Connectez-vous avec lui : votre salle d’essai y sera ajoutée, avec ses séances et ses questions.'
-                : 'Vos salles ne sont gardées que sur cet appareil. Si vous changez d’appareil ou videz votre navigateur, vous les perdrez.'}
+                : expired
+                  ? 'Votre salle est en lecture seule, et sera supprimée 7 jours après la fin de l’essai. Enregistrez-vous avec Google pour la réactiver et la garder.'
+                  : 'Votre salle reste active 3 h à partir de sa première séance, et n’est gardée que sur cet appareil. Enregistrez-vous avec Google pour la garder.'}
             </span>
           </div>
           <GoogleButton

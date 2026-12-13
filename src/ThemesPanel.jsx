@@ -1,13 +1,13 @@
 import { EMOJIS } from './useRoomQuestions.js'
 
 // `ranked` vient de rankThemes() : déjà trié par priorité, avec sa couleur
-export default function ThemesPanel({ ranked, analysing, onAnalyse }) {
+export default function ThemesPanel({ ranked, analysing, waitSeconds = 0, blocked = false, onAnalyse }) {
   return (
     <aside className="themes">
       <div className="themes-head">
         <h3>Thèmes</h3>
-        <button className="secondary small" onClick={onAnalyse} disabled={analysing}>
-          {analysing ? 'Analyse…' : 'Relancer l’analyse'}
+        <button className="secondary small" onClick={onAnalyse} disabled={analysing || waitSeconds > 0 || blocked}>
+          {analysing ? 'Analyse…' : waitSeconds > 0 ? `Relancer dans ${waitSeconds} s` : 'Relancer l’analyse'}
         </button>
       </div>
       <ol className="themes-list">

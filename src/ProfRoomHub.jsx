@@ -25,7 +25,7 @@ function useProfRoom(id) {
     if (!profId) return () => { alive = false }
     supabase
       .from('rooms')
-      .select('id, code, titre, created_at')
+      .select('id, code, titre, created_at, is_trial, trial_expires_at')
       .eq('id', id)
       .eq('prof_id', profId)
       .maybeSingle()

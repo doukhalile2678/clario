@@ -77,6 +77,13 @@ export default function PrivacyPage() {
               enregistrez ensuite votre salle avec un compte Google déjà utilisé sur Clario, un code à usage unique
               valable 30 minutes permet de la rattacher ; seule son empreinte est enregistrée.
             </li>
+            <li>
+              Une salle d’essai reste active 3 heures à partir de sa première séance, puis passe en lecture seule.
+            </li>
+            <li>
+              Pour limiter les abus, la création d’un essai enregistre une <strong>empreinte de votre adresse IP</strong>
+              (calculée avec une clé secrète : jamais l’adresse elle-même), effacée au bout de 48 heures.
+            </li>
             <li>Pour chaque salle : son nom, son code, les dates de début et de fin des séances.</li>
           </ul>
         </section>
@@ -105,7 +112,11 @@ export default function PrivacyPage() {
           <p>
             Quand le prof clique sur « Analyser », le <strong>texte des questions</strong> de la séance est envoyé à
             Groq, un service d’IA, pour les regrouper par thème. Seuls les textes sont envoyés, numérotés
-            (Q1, Q2…) : aucun identifiant, aucun nom, aucune adresse e-mail, aucun code de salle.
+            (Q1, Q2…) et coupés s’ils sont longs : aucun identifiant, aucun nom, aucune adresse e-mail, aucun code de salle.
+          </p>
+          <p>
+            Chaque analyse est notée dans un journal (date, salle, nombre de questions, quantité de texte traitée),
+            sans le texte des questions, pour appliquer les limites d’utilisation. Seul le prof de la salle y a accès.
           </p>
         </section>
 
@@ -132,12 +143,15 @@ export default function PrivacyPage() {
             </li>
             <li>Le compte d’un enseignant est gardé jusqu’à sa demande de suppression.</li>
             <li>
-              En essai sans compte, si vous quittez sans enregistrer, vos salles ne vous sont plus accessibles :
-              supprimez-les avant de partir si vous voulez qu’elles soient effacées.
+              En essai sans compte, une salle qui n’a pas été enregistrée avec Google est <strong>supprimée
+              automatiquement 7 jours après la fin de l’essai</strong> (ou 7 jours après sa création si aucune séance
+              n’a été démarrée), avec tout son contenu. Si vous quittez l’essai avant, elle ne vous est plus
+              accessible.
             </li>
             <li>
-              Quelques journaux anti-abus (codes de salle erronés, envois trop rapides) ne contiennent qu’un
-              identifiant anonyme et une heure, jamais de texte.
+              Quelques journaux anti-abus (codes de salle erronés, envois trop rapides, analyses IA) ne contiennent
+              qu’un identifiant anonyme et une heure, jamais de texte. Les empreintes d’adresse IP sont effacées
+              après 48 heures.
             </li>
           </ul>
         </section>

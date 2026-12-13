@@ -10,6 +10,7 @@ import { clearGoogleReturn, continueWithGoogle, getGoogleReturn, startTrial, TRI
 import { signOutProf, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { profRoomPath, sessionPath } from './profRooms.js'
+import { trialExpired } from './useAnalysisStatus.js'
 
 // ---------- /prof/connexion : Google, ou essai sans compte ----------
 export function ProfLoginPage() {
@@ -90,7 +91,7 @@ export function DashboardPage() {
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from('rooms')
-      .select('id, code, titre, created_at')
+      .select('id, code, titre, created_at, is_trial, trial_expires_at')
       .eq('prof_id', user.id)
       .order('created_at', { ascending: false })
     if (error) {
@@ -150,7 +151,7 @@ export function DashboardPage() {
       <ProfHeader displayName={displayName} trial={trial} onLogout={logout} />
 
       <main className="pf-main pf-dashboard">
-        <AccountBanner trial={trial} onRoomsChanged={load} />
+        <AccountBanner trial={trial} expired={!!rooms?.some((r) => trialExpired(r))} onRoomsChanged={load} />
         <div className="pf-title-row">
           <div>
             <h1 className="pf-h1">Mes salles</h1>
@@ -215,6 +216,8 @@ export function DashboardPage() {
                   <span className="pf-room-top">
                     {current ? (
                       <span className="pf-live-badge"><i className="pf-blink" />Séance en cours</span>
+                    ) : trialExpired(room) ? (
+                      <span className="pf-trial-pill">Essai terminé</span>
                     ) : (
                       <span className="pf-muted pf-tiny">
                         {last ? `Dernière séance : ${formatDayMonth(last)}` : 'Aucune séance'}

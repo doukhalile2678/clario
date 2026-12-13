@@ -2725,3 +2725,12 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   .legal-top { margin-bottom: 28px; }
   .legal-body h1 { font-size: 2rem; }
 }
+
+/* =====================================================================
+   Limites des analyses IA : analyses restantes, compte à rebours, essai
+   ===================================================================== */
+.ai-quota { color: #9CA0A7; font-size: .8125rem; font-weight: 500; white-space: nowrap; }
+/* Compte à rebours ou essai terminé : bouton visible mais éteint, chiffres qui ne sautent pas */
+body.prof .ai-button.waiting { background: #2B2D33; color: #C9CBD0; cursor: default; font-variant-numeric: tabular-nums; }
+.themes-head .secondary:disabled { font-variant-numeric: tabular-nums; }
+.pf-trial-time { margin: 6px 0 0; }

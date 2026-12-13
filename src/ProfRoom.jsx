@@ -19,12 +19,17 @@ import { MIN_SCAN_MS, revealDuration } from './analysisTiming.js'
 import { useProf } from './auth.jsx'
 import { saveWithGoogle } from './googleAuth.js'
 import { authErrorMessage } from './authErrors.js'
+import useAnalysisStatus, { formatLeft } from './useAnalysisStatus.js'
 
 const REFRESH_MS = 15000
 const QUESTIONS_POLL_MS = 3000
 const MODERATION_POLL_MS = 10000
 const MAX_FLOATS_PER_UPDATE = 15
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// Refus du serveur dont le message se suffit (sans « Analyse impossible : »)
+const CLEAR_REFUSALS = new Set(['busy', 'prof_daily', 'global_daily', 'trial_limit', 'trial_daily', 'trial_expired'])
+// Refus qui proposent l'enregistrement avec Google (prof en essai)
+const GOOGLE_REFUSALS = new Set(['trial_limit', 'trial_daily', 'trial_expired'])
 
 export default function ProfRoom({ room, session, sessionNumber, onEndSession, nudge }) {
   const phaseKey = `clario_phase_${session.id}`
@@ -71,6 +76,8 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text, action?: 'google' }
   const { trial } = useProf()
   const [saving, setSaving] = useState(false)
+  // Délai avant la prochaine analyse, analyses restantes, fin de l'essai (vérifiés par le serveur)
+  const quota = useAnalysisStatus(room.id)
 
   // Essai : enregistrer avec Google (même compte, les salles restent). Retour sur « Mes salles ».
   async function save() {
@@ -217,7 +224,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const tags = useMemo(() => (analysing ? {} : questionTags(rankedThemes)), [analysing, rankedThemes])
 
   async function analyse() {
-    if (analysing || revealing) return
+    if (analysing || revealing || quota.waitSeconds > 0 || quota.expired) return
     sound.unlock()
     setAiMessage(null)
     setPanelReady(false)
@@ -238,6 +245,8 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         const payload = await error.context?.json()
         if (payload?.error) errorText = payload.error
         errorCode = payload?.code ?? null
+        // Délai imposé (séance, IA très sollicitée) : compte à rebours sur le bouton
+        if (payload?.retry_after) quota.delay(payload.retry_after)
       } catch { /* réponse non JSON */ }
     } else {
       // L'IA a pu cacher des questions : tout le monde relit tout de suite
@@ -246,12 +255,18 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     }
     stopScanSound()
     setAnalysing(false)
+    quota.refresh()
 
     if (errorText) {
       setPanelReady(true)
-      // Essai : 3 analyses par salle, puis on propose l'enregistrement Google
-      if (errorCode === 'trial_limit') setAiMessage({ type: 'error', text: errorText, action: 'google' })
-      else setAiMessage({ type: 'error', text: `Analyse impossible : ${errorText}` })
+      // Délai de la séance : le compte à rebours du bouton suffit
+      if (errorCode === 'cooldown') return
+      setAiMessage({
+        type: 'error',
+        text: CLEAR_REFUSALS.has(errorCode) ? errorText : `Analyse impossible : ${errorText}`,
+        // Essai épuisé ou terminé : on propose l'enregistrement Google
+        action: GOOGLE_REFUSALS.has(errorCode) ? 'google' : undefined,
+      })
       return
     }
     if (data?.message) {
@@ -395,6 +410,21 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
       {saving ? 'Redirection…' : 'Essai · Enregistrer'}
     </button>
   )
+  // Bouton « Analyser » : compte à rebours, essai terminé ; analyses restantes, discrètes
+  const waitSeconds = quota.waitSeconds
+  const analyseLabel = analysing ? 'Analyse en cours…'
+    : quota.expired ? 'Essai terminé'
+    : waitSeconds > 0 ? `Prochaine analyse dans ${waitSeconds} s`
+    : '✦ Analyser avec l’IA'
+  const remaining = quota.status?.remaining
+  const plural = remaining > 1 ? 's' : ''
+  const quotaText = quota.status == null ? ''
+    : quota.status.trial
+      ? [
+          quota.expired ? 'Essai terminé' : `Essai : ${remaining} analyse${plural} restante${plural}`,
+          !quota.expired && quota.trialLeftMs != null && `salle active encore ${formatLeft(quota.trialLeftMs)}`,
+        ].filter(Boolean).join(' · ')
+      : `${remaining} analyse${plural} restante${plural} aujourd’hui`
   const googleAction = aiMessage?.action === 'google' && trial && (
     <button type="button" className="banner-action" onClick={save} disabled={saving}>
       {saving ? 'Redirection vers Google…' : 'Enregistrer avec Google'}
@@ -543,8 +573,14 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
                   {hiddenQuestions.length} question{hiddenQuestions.length > 1 ? 's' : ''} masquée{hiddenQuestions.length > 1 ? 's' : ''}
                 </button>
               )}
-              <button className="ai-button" onClick={analyse} disabled={analysing || revealing}>
-                {analysing ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}
+              {quotaText && <span className="ai-quota">{quotaText}</span>}
+              <button
+                className={`ai-button${waitSeconds > 0 || quota.expired ? ' waiting' : ''}`}
+                onClick={analyse}
+                disabled={analysing || revealing || waitSeconds > 0 || quota.expired}
+                aria-live="polite"
+              >
+                {analyseLabel}
               </button>
             </div>
           }
@@ -554,6 +590,8 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
             key={panelKey}
             ranked={rankedThemes}
             analysing={analysing || revealing}
+            waitSeconds={waitSeconds}
+            blocked={quota.expired}
             onAnalyse={analyse}
           />
         )}

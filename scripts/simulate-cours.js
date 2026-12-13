@@ -3,7 +3,7 @@
 //  (animations ET sons), avec le modèle actuel : salles, séances,
 //  présence Realtime, anti-spam.
 //
-//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade | --moderation]
+//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade | --moderation | --limites]
 //           (15 étudiants par défaut, 30 au maximum)
 //
 //  --cascade : test court de la montée en cascade sur le mur. 6 questions,
@@ -14,6 +14,11 @@
 //              témoin) : refus, blocage silencieux au 3e refus, réactions ignorées.
 //              À lancer dans une salle de test : les 3 refus restent comptés
 //              (« 3 messages retirés par la modération ») pour cette séance.
+//
+//  --limites : test des limites de l'analyse IA, pas à pas avec le prof : minimum
+//              de 3 questions, cache (« Aucune nouvelle question »), compte à rebours
+//              de 60 s, question masquée, puis limites réglées dans app_limits
+//              (par minute, par jour, essai). À lancer dans une NOUVELLE séance de test.
 //
 //  Le script ne modifie rien dans l'appli : il se comporte exactement comme
 //  des téléphones d'étudiants (connexion anonyme, join_room, signals,
@@ -219,18 +224,19 @@ async function main() {
   const args = process.argv.slice(2)
   const cascade = args.includes('--cascade')
   const moderation = args.includes('--moderation')
+  const limites = args.includes('--limites')
   const positional = args.filter((a) => !a.startsWith('--'))
   const code = (positional[0] ?? '').trim().toUpperCase()
   const wanted = Number.parseInt(positional[1] ?? `${DEFAULT_STUDENTS}`, 10)
 
   if (!URL || !KEY) {
     console.log(c.red('\n  Variables manquantes. Lance le script avec :'))
-    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation]\n')
+    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites]\n')
     process.exit(1)
   }
   if (!/^[A-Z0-9]{6}$/.test(code)) {
     console.log(c.red('\n  Code de salle manquant ou invalide (6 caractères).'))
-    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation]\n')
+    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites]\n')
     process.exit(1)
   }
   if (!Number.isFinite(wanted) || wanted < 1) {
@@ -293,6 +299,7 @@ async function main() {
 
   if (cascade) return runCascade({ code, room, session, first, count })
   if (moderation) return runModeration({ code, room, session, first })
+  if (limites) return runLimites({ code, room, session, first })
 
   box('AVANT DE COMMENCER', [
     '1. Ouvre /prof sur l\'écran (ou le vidéoprojecteur), dans la salle :',
@@ -841,6 +848,107 @@ async function runModeration({ code, room, session, first }) {
   if (errors.length === 0) box('RÉSUMÉ', ['Aucune erreur côté étudiants simulés. ✔'], c.green)
   else box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)
   await waitEnter('Appuie sur Entrée pour déconnecter les étudiants et quitter…')
+  return shutdown(errors.length ? 1 : 0)
+}
+
+// =====================================================================
+//  --limites : limites de l'analyse IA, pas à pas (le prof clique, le script envoie)
+// =====================================================================
+async function runLimites({ code, room, session, first }) {
+  box('MODE --limites · AVANT DE COMMENCER', [
+    'Dans une salle de TEST, avec une NOUVELLE séance (aucune question).',
+    'Ouvre /prof dans la salle et clique « Commencer le cours → ».',
+    'À chaque étape : fais ce qui est demandé sur l\'écran prof, vérifie le',
+    'résultat attendu, puis reviens ici et appuie sur Entrée.',
+  ])
+  await waitEnter('Prêt ? Appuie sur Entrée…')
+
+  // 4 étudiants qui se relaient (anti-spam : 1 question / 15 s chacun)
+  const crew = [first]
+  for (let i = 1; i < 4; i++) {
+    const st = new Student(i)
+    students.push(st)
+    try {
+      await st.signIn()
+      await st.join(code)
+      crew.push(st)
+    } catch (e) {
+      if (isRateLimit(e)) explainRateLimit()
+      fail('Connexion', `${st.name} : ${e.message}`)
+      return shutdown(1)
+    }
+  }
+  const already = (await first.visibleTexts(session.id)).length
+  if (already > 0) warn(`La séance contient déjà ${already} question(s) : les nombres attendus ci-dessous seront décalés.`)
+
+  let turn = 0
+  let sent = 0
+  const topics = ['le cas de base', 'la pile d\'appels', 'récursif ou itératif', 'la factorielle', 'la complexité',
+    'le tri fusion', 'les arbres', 'la mémoïsation', 'Fibonacci', 'la récursivité terminale']
+  async function send(nb) {
+    for (let i = 0; i < nb; i++) {
+      const st = crew[turn++ % crew.length]
+      const wait = st.lastQuestionAt + QUESTION_GAP_MS - Date.now()
+      if (wait > 0) { log(c.dim(`(${st.name} attend ${Math.ceil(wait / 1000)} s : anti-spam)`)); await sleep(wait) }
+      const texte = `Vous pouvez réexpliquer ${topics[sent % topics.length]} ? (${++sent})`
+      try {
+        const status = await st.post(room.id, texte)
+        st.lastQuestionAt = Date.now()
+        if (status === 'sent') ok(`${st.name} : « ${texte} »`)
+        else fail('Envoi', `${texte} : ${status}`)
+      } catch (e) { fail('Envoi', `${texte} : ${e.message}`) }
+    }
+  }
+  const step = async (title, lines) => {
+    box(title, lines, c.cyan)
+    await waitEnter('Fait ? Appuie sur Entrée pour continuer…')
+  }
+
+  await send(2)
+  await step('1 · MINIMUM DE 3 QUESTIONS', [
+    'Clique « ✦ Analyser avec l\'IA ».',
+    'Attendu : « Il faut au moins 3 questions pour lancer l\'analyse (2 pour',
+    'l\'instant). » Le nombre d\'analyses restantes ne bouge pas.',
+  ])
+  await send(1)
+  await step('2 · ANALYSE ET COMPTE À REBOURS', [
+    'Note le nombre « analyses restantes aujourd\'hui », puis clique Analyser.',
+    'Attendu : les thèmes apparaissent ; le compteur baisse de 1 ; le bouton',
+    'affiche « Prochaine analyse dans 60 s » et se désactive.',
+  ])
+  await step('3 · CACHE : AUCUNE NOUVELLE QUESTION', [
+    'Attends la fin du compte à rebours, puis clique Analyser SANS rien changer.',
+    'Attendu : « Aucune nouvelle question depuis la dernière analyse : les thèmes',
+    'sont à jour. » ; le compteur ne baisse PAS ; pas de nouveau compte à rebours.',
+  ])
+  await send(1)
+  await step('4 · NOUVELLE QUESTION : NOUVELLE ANALYSE', [
+    'Une question vient d\'arriver. Clique Analyser.',
+    'Attendu : nouvelle analyse (compteur -1), puis compte à rebours de 60 s.',
+  ])
+  await step('5 · QUESTION MASQUÉE', [
+    'Masque une question sur le mur. Attends la fin du compte à rebours.',
+    'Clique Analyser. Attendu : nouvelle analyse (pas « Aucune nouvelle question »).',
+  ])
+
+  box('6 · LIMITES RÉGLÉES DANS app_limits (Supabase → Table Editor)', [
+    'a) Par minute : session_cooldown_seconds = 5, global_analyses_per_minute = 1.',
+    '   Envoie une question (Entrée ci-dessous), Analyser : OK. 5 s après, une',
+    '   autre question puis Analyser : « L\'IA est très sollicitée, réessayez',
+    '   dans X s » + compte à rebours ; le compteur ne baisse pas.',
+    'b) Par jour : prof_daily_analyses = nombre déjà utilisé aujourd\'hui.',
+    '   Nouvelle question puis Analyser : « Vous avez utilisé vos N analyses ».',
+    'c) REMETS les valeurs : 60, 2 et 20 (voir docs/plan-clario.md).',
+  ], c.yellow)
+  for (;;) {
+    if (shuttingDown) return
+    const answer = (await rl.question(c.cyan('  ➜ Entrée = envoyer une question · q = terminer : '))).trim().toLowerCase()
+    if (answer === 'q') break
+    await send(1)
+  }
+
+  if (errors.length === 0) box('RÉSUMÉ', ['Aucune erreur côté étudiants simulés. ✔'], c.green)
+  else box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)
   return shutdown(errors.length ? 1 : 0)
 }
 

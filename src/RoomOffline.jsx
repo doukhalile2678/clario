@@ -8,12 +8,19 @@ import ProfSessionHistory from './ProfSessionHistory.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import { openPrintQr } from './PrintQr.jsx'
 import { sessionPath } from './profRooms.js'
+import { formatLeft, trialExpired, useNow } from './useAnalysisStatus.js'
 
 // Salle du prof : code et QR permanents, démarrage (ou retour à la séance en cours), historique
 export default function RoomOffline({
   room, sessions, current, displayName, trial, onLogout, onStart, starting, error, onRename, onDelete, openSessionId, onToggleSession,
 }) {
   const { questions, reactions } = useRoomQuestions(room.id, 0)
+  // Salle d'essai : active 3 h à partir de sa première séance, puis lecture seule
+  const now = useNow(30000)
+  const expired = trialExpired(room, now)
+  const trialLeft = room.is_trial && room.trial_expires_at && !expired
+    ? new Date(room.trial_expires_at).getTime() - now
+    : null
   const [themes, setThemes] = useState([])
   const joinUrl = `${window.location.origin}/?code=${room.code}`
 
@@ -37,7 +44,7 @@ export default function RoomOffline({
       />
 
       <main className="pf-main pf-offline">
-        <AccountBanner trial={trial} />
+        <AccountBanner trial={trial} expired={expired} />
         <section className="pf-card pf-room-card">
           <div>
             <h1 className="pf-room-title">{room.titre}</h1>
@@ -48,6 +55,15 @@ export default function RoomOffline({
               </Link>
             ) : (
               <p className="pf-muted pf-small">Pas de séance en cours</p>
+            )}
+            {room.is_trial && (
+              <p className="pf-muted pf-small pf-trial-time">
+                {expired
+                  ? 'Essai terminé : salle en lecture seule'
+                  : trialLeft != null
+                    ? `Salle d’essai active encore ${formatLeft(trialLeft)}`
+                    : 'Salle d’essai : active 3 h à partir de la première séance'}
+              </p>
             )}
           </div>
           <div className="pf-room-qr">
@@ -66,9 +82,9 @@ export default function RoomOffline({
               Reprendre la séance
             </Link>
           ) : (
-            <button type="button" className="pf-btn-go" onClick={onStart} disabled={starting}>
+            <button type="button" className="pf-btn-go" onClick={onStart} disabled={starting || expired}>
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
-              {starting ? 'Démarrage…' : 'Démarrer la séance'}
+              {starting ? 'Démarrage…' : expired ? 'Essai terminé : lecture seule' : 'Démarrer la séance'}
             </button>
           )}
           {error && <p className="pf-error" role="alert">{error}</p>}
