@@ -3,12 +3,17 @@
 //  (animations ET sons), avec le modèle actuel : salles, séances,
 //  présence Realtime, anti-spam.
 //
-//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade]
+//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade | --moderation]
 //           (15 étudiants par défaut, 30 au maximum)
 //
 //  --cascade : test court de la montée en cascade sur le mur. 6 questions,
 //              puis (après Entrée) 8 étudiants différents mettent 🤯 sur la
 //              DERNIÈRE question, un toutes les 400 ms.
+//
+//  --moderation : test du filtre des insultes avec 2 étudiants (un « troll » et un
+//              témoin) : refus, blocage silencieux au 3e refus, réactions ignorées.
+//              À lancer dans une salle de test : les 3 refus restent comptés
+//              (« 3 messages retirés par la modération ») pour cette séance.
 //
 //  Le script ne modifie rien dans l'appli : il se comporte exactement comme
 //  des téléphones d'étudiants (connexion anonyme, join_room, signals,
@@ -130,13 +135,30 @@ class Student {
     if (error) throw error
   }
 
-  /** Respecte l'anti-spam : attend si la dernière question date de moins de 15 s. */
-  async ask(roomId, texte) {
+  /**
+   * Envoie une question comme l'appli (post_question) en respectant l'anti-spam
+   * (attend si la dernière question date de moins de 15 s). Renvoie 'sent' ou 'rejected'.
+   */
+  async post(roomId, texte) {
     const wait = this.lastQuestionAt + QUESTION_GAP_MS - Date.now()
     if (wait > 0) await sleep(wait)
-    const { error } = await this.client.from('questions').insert({ room_id: roomId, texte })
+    const { data, error } = await this.client.rpc('post_question', { p_room_id: roomId, p_texte: texte })
     this.lastQuestionAt = Date.now()
     if (error) throw error
+    return data
+  }
+
+  /** Comme post(), mais une question refusée par le filtre est une erreur. */
+  async ask(roomId, texte) {
+    const status = await this.post(roomId, texte)
+    if (status === 'rejected') throw new Error('question refusée par le filtre des insultes')
+  }
+
+  /** Textes des questions que CET étudiant voit dans la séance. */
+  async visibleTexts(sessionId) {
+    const { data, error } = await this.client.from('questions').select('texte').eq('session_id', sessionId)
+    if (error) throw error
+    return (data ?? []).map((q) => q.texte)
   }
 
   async react(questionId, emoji) {
@@ -196,18 +218,19 @@ const EMOJIS = ['👍', '🤯', '🔥', '💡']
 async function main() {
   const args = process.argv.slice(2)
   const cascade = args.includes('--cascade')
+  const moderation = args.includes('--moderation')
   const positional = args.filter((a) => !a.startsWith('--'))
   const code = (positional[0] ?? '').trim().toUpperCase()
   const wanted = Number.parseInt(positional[1] ?? `${DEFAULT_STUDENTS}`, 10)
 
   if (!URL || !KEY) {
     console.log(c.red('\n  Variables manquantes. Lance le script avec :'))
-    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade]\n')
+    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation]\n')
     process.exit(1)
   }
   if (!/^[A-Z0-9]{6}$/.test(code)) {
     console.log(c.red('\n  Code de salle manquant ou invalide (6 caractères).'))
-    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade]\n')
+    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation]\n')
     process.exit(1)
   }
   if (!Number.isFinite(wanted) || wanted < 1) {
@@ -269,6 +292,7 @@ async function main() {
   log(c.dim('Les étudiants simulés resteront membres de la salle (comme de vrais étudiants).'))
 
   if (cascade) return runCascade({ code, room, session, first, count })
+  if (moderation) return runModeration({ code, room, session, first })
 
   box('AVANT DE COMMENCER', [
     '1. Ouvre /prof sur l\'écran (ou le vidéoprojecteur), dans la salle :',
@@ -539,10 +563,10 @@ async function main() {
     else fail('Fin', 'la séance semble encore en cours')
 
     // Une question doit être refusée (« Aucune séance en cours »)
-    // (insertion directe : la vérification « séance en cours » passe avant l'anti-spam)
+    // (la vérification « séance en cours » passe avant l'anti-spam)
     try {
-      const { error } = await stayer.client.from('questions')
-        .insert({ room_id: room.id, texte: 'Question envoyée après la fin de la séance (doit être refusée)' })
+      const { error } = await stayer.client.rpc('post_question',
+        { p_room_id: room.id, p_texte: 'Question envoyée après la fin de la séance (doit être refusée)' })
       if (error) throw error
       fail('Fin', 'une question a été ACCEPTÉE après la fin de la séance')
     } catch (e) {
@@ -703,6 +727,116 @@ async function runCascade({ code, room, session, first, count }) {
     await sleep(CASCADE_GAP_MS)
   }
   await sleep(3000)
+
+  if (errors.length === 0) box('RÉSUMÉ', ['Aucune erreur côté étudiants simulés. ✔'], c.green)
+  else box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)
+  await waitEnter('Appuie sur Entrée pour déconnecter les étudiants et quitter…')
+  return shutdown(errors.length ? 1 : 0)
+}
+
+// =====================================================================
+//  --moderation : filtre des insultes, blocage silencieux, réactions ignorées
+// =====================================================================
+async function runModeration({ code, room, session, first }) {
+  box('MODE --moderation · AVANT DE COMMENCER', [
+    'À faire dans une salle de TEST, séance en cours.',
+    'Ouvre /prof dans la salle et clique « Commencer le cours → ».',
+    'Rien d\'insultant ne doit JAMAIS apparaître sur l\'écran prof.',
+  ])
+  await waitEnter('Prêt ? Appuie sur Entrée…')
+
+  const troll = first
+  const witness = new Student(1)
+  students.push(witness)
+  try {
+    await witness.signIn()
+    await witness.join(code)
+  } catch (e) {
+    fail('Connexion', `${witness.name} : ${e.message}`)
+    return shutdown(1)
+  }
+  ok(`${troll.name} joue le troll, ${witness.name} est le témoin`)
+
+  const sees = async (student, texte) => (await student.visibleTexts(session.id)).includes(texte)
+  const expect = (cond, label, detail = '') => (cond ? ok(label) : fail('Modération', label + (detail ? ` (${detail})` : '')))
+  const stamp = new Date().toLocaleTimeString('fr-FR')
+
+  // 1. Question normale du témoin, avec un mot proche d'une insulte (« concept »)
+  const clean = `Je ne comprends pas le concept de récursivité (${stamp})`
+  try {
+    const st = await witness.post(room.id, clean)
+    expect(st === 'sent', 'Question normale acceptée', st)
+    await sleep(500)
+    expect(await sees(witness, clean), 'Question normale visible par son auteur')
+    expect(await sees(troll, clean), 'Question normale visible par un autre étudiant')
+  } catch (e) { fail('Modération', `question normale : ${e.message}`) }
+
+  // 2 et 3. Deux insultes déguisées : refusées avec un message clair, visibles par personne
+  for (const [i, insult] of [`c.o.n.n.a.r.d (${stamp})`, `le prof est un c0nnnnard (${stamp})`].entries()) {
+    try {
+      const st = await troll.post(room.id, insult)
+      expect(st === 'rejected', `Refus n° ${i + 1} : « ${short(insult, 30)} » refusée`, st)
+      expect(!(await sees(witness, insult)), `Refus n° ${i + 1} : invisible pour le témoin`)
+      expect(!(await sees(troll, insult)), `Refus n° ${i + 1} : invisible pour son auteur`)
+    } catch (e) { fail('Modération', `refus n° ${i + 1} : ${e.message}`) }
+  }
+
+  // 4. 3e refus : faux « envoyé », visible uniquement sur le téléphone du troll
+  const third = `gros con nard (${stamp})`
+  try {
+    const st = await troll.post(room.id, third)
+    expect(st === 'sent', '3e refus : faux « envoyé » (blocage silencieux)', st)
+    expect(await sees(troll, third), '3e refus : affichée sur le téléphone du troll')
+    expect(!(await sees(witness, third)), '3e refus : invisible pour le témoin')
+  } catch (e) { fail('Modération', `3e refus : ${e.message}`) }
+
+  // 5. Appareil bloqué : même une question normale n'est vue que par lui
+  const shadow = `Pouvez-vous répéter l'exemple ? (${stamp})`
+  try {
+    const st = await troll.post(room.id, shadow)
+    expect(st === 'sent', 'Appareil bloqué : question normale « envoyée »', st)
+    expect(await sees(troll, shadow), 'Appareil bloqué : il voit sa question')
+    expect(!(await sees(witness, shadow)), 'Appareil bloqué : le témoin ne la voit pas')
+  } catch (e) { fail('Modération', `appareil bloqué : ${e.message}`) }
+
+  // 6. Réaction et signal de l'appareil bloqué : acceptés en apparence, ignorés pour les autres
+  try {
+    const { data: rows } = await witness.client.from('questions').select('id, texte').eq('session_id', session.id)
+    const target = rows?.find((q) => q.texte === clean)
+    if (!target) throw new Error('question du témoin introuvable')
+    await troll.react(target.id, '🔥')
+    ok('Appareil bloqué : réaction 🔥 acceptée sans erreur')
+    const count = async (student) => {
+      const { data, error } = await student.client.rpc('get_room_reactions', { p_room_id: room.id })
+      if (error) throw error
+      return Number(data?.find((r) => r.question_id === target.id && r.emoji === '🔥')?.total ?? 0)
+    }
+    expect(await count(troll) === 1, 'Appareil bloqué : il voit sa réaction comptée')
+    expect(await count(witness) === 0, 'Appareil bloqué : sa réaction ne compte pas pour le témoin')
+    await troll.signal(room.id)
+    ok('Appareil bloqué : signal « Je suis perdu » accepté sans erreur')
+  } catch (e) { fail('Modération', `réactions : ${e.message}`) }
+
+  // 7. Faux positif à éviter
+  const cone = `Comment calculer le volume du cône ? (${stamp})`
+  try {
+    const st = await witness.post(room.id, cone)
+    expect(st === 'sent' && await sees(troll, cone), '« cône » n\'est pas pris pour une insulte', st)
+  } catch (e) { fail('Modération', `faux positif : ${e.message}`) }
+
+  // 8. Envoi direct (sans post_question) : refusé après la migration 2/2
+  try {
+    const { error } = await witness.client.from('questions').insert({ room_id: room.id, texte: `Envoi direct (${stamp})` })
+    if (error) ok('Envoi direct refusé : post_question est le seul moyen')
+    else warn('Envoi direct ACCEPTÉ : la migration migration-insultes-2.sql n\'est pas encore appliquée')
+  } catch (e) { ok(`Envoi direct refusé (${e.message})`) }
+
+  box('SUR L\'ÉCRAN PROF — À VÉRIFIER', [
+    '☐ seules les questions du témoin sont sur le mur (récursivité, cône)',
+    '☐ aucune trace des messages du troll, ni dans « questions masquées »',
+    '☐ « 3 messages retirés par la modération » (dans les 10 s)',
+    '☐ la question du témoin n\'a PAS de 🔥 ; la jauge des perdus ne bouge pas',
+  ])
 
   if (errors.length === 0) box('RÉSUMÉ', ['Aucune erreur côté étudiants simulés. ✔'], c.green)
   else box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)

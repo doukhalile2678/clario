@@ -11,6 +11,7 @@ const FLY_MS = 560             // saut + vol de l'emoji jusqu'au compteur
 const BAR_W = 280              // largeur de la barre d'emojis
 const BAR_H = 92               // hauteur approximative (pour choisir au-dessus / en dessous)
 const LABELS = { '👍': 'Moi aussi', '🤯': 'Perdu', '🔥': 'Exam', '💡': 'Presque' }
+const REJECTED_NOTICE = 'Ta question n’a pas été publiée : reformule-la sans propos blessants.'
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 // Téléphones peu puissants : voile sombre seul, sans flou
@@ -56,9 +57,12 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
     haptic('send')
     playSound('send')
     setSending(true)
-    const { error } = await supabase.from('questions').insert({ room_id: roomId, texte: clean })
+    // Seul moyen d'envoyer : la base vérifie la question avant qu'elle soit visible
+    const { data: status, error } = await supabase.rpc('post_question', { p_room_id: roomId, p_texte: clean })
     setSending(false)
     if (error) return setNotice(`Question non envoyée : ${error.message}`)
+    // Refusée par le filtre : le texte reste dans le champ pour être reformulé
+    if (status === 'rejected') return setNotice(REJECTED_NOTICE)
     setTexte('')
     reload()
   }

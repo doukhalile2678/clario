@@ -1145,6 +1145,8 @@ button.danger { color: #DC2626; border-color: #F3C4C4; }
   font-weight: 600;
   text-decoration: underline;
 }
+/* Compteur des messages retirés par la modération (aucun texte affiché) */
+.moderated-note { padding: 4px 2px; color: var(--muted); font-size: .9rem; font-weight: 600; }
 .hide-btn {
   flex: none;
   align-self: center;
@@ -1629,6 +1631,7 @@ body.prof .wall-title { font-weight: 700; font-size: clamp(1.1rem, 2.6vh, 1.4rem
 body.prof .wall-empty { color: #9CA0A7; }
 body.prof .ai-button { background: #C6F432; color: #0B0B0C; font-weight: 600; font-size: .875rem; padding: 9px 14px; border-radius: 12px; }
 body.prof .hidden-link { color: #C9CBD0; }
+body.prof .moderated-note { color: #9CA0A7; }
 body.prof .wall-list { gap: 10px; }
 body.prof .wall-item {
   gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px;

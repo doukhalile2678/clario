@@ -19,6 +19,7 @@ import { MIN_SCAN_MS, revealDuration } from './analysisTiming.js'
 
 const REFRESH_MS = 15000
 const QUESTIONS_POLL_MS = 3000
+const MODERATION_POLL_MS = 10000
 const MAX_FLOATS_PER_UPDATE = 15
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -44,6 +45,17 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [hiddenOpen, setHiddenOpen] = useState(false)
   const [undo, setUndo] = useState(null) // question masquée à l'instant (annulable)
   const undoTimer = useRef(null)
+  // « X messages retirés par la modération » : un nombre, jamais le texte
+  const [moderated, setModerated] = useState(0)
+  const loadModerated = useCallback(async () => {
+    const { data, error } = await supabase.rpc('get_moderation_count', { p_session_id: session.id })
+    if (!error && typeof data === 'number') setModerated(data)
+  }, [session.id])
+  useEffect(() => {
+    loadModerated()
+    const timer = setInterval(loadModerated, MODERATION_POLL_MS)
+    return () => clearInterval(timer)
+  }, [loadModerated])
   // Présence réelle ; à défaut, nombre de membres de la salle
   const presence = useRoomPresence(room.id)
   const connectedCount = presence.available ? presence.count : members
@@ -210,7 +222,9 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         if (payload?.error) errorText = payload.error
       } catch { /* réponse non JSON */ }
     } else {
-      await loadThemes()
+      // L'IA a pu cacher des questions : tout le monde relit tout de suite
+      await Promise.all([loadThemes(), reloadQuestions(), loadModerated()])
+      nudge?.('questions')
     }
     stopScanSound()
     setAnalysing(false)
@@ -479,6 +493,11 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           onHide={hideQuestion}
           action={
             <div className="wall-actions">
+              {moderated > 0 && (
+                <span className="moderated-note">
+                  {moderated} message{moderated > 1 ? 's' : ''} retiré{moderated > 1 ? 's' : ''} par la modération
+                </span>
+              )}
               {hiddenQuestions.length > 0 && (
                 <button type="button" className="hidden-link" onClick={() => setHiddenOpen(true)}>
                   {hiddenQuestions.length} question{hiddenQuestions.length > 1 ? 's' : ''} masquée{hiddenQuestions.length > 1 ? 's' : ''}
