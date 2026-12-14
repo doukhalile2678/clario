@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import Logo from './Logo.jsx'
+import Menu, { MenuItem, MenuNote } from './Menu.jsx'
 
 /**
- * Fil d'Ariane des écrans prof : « Mes salles / Nom de la salle / Séance ».
+ * Fil d'Ariane des écrans de séance : « Mes salles / Nom de la salle / Séance ».
  * crumbs = [{ label, to }] ; le dernier élément (sans `to`) est la page actuelle.
  */
 export function Crumbs({ crumbs, className = '' }) {
@@ -22,28 +23,26 @@ export function Crumbs({ crumbs, className = '' }) {
 }
 
 /**
- * Barre du haut des écrans prof hors séance : logo, fil d'Ariane, « Bonjour », avatar, déconnexion.
- * trial (prof sans compte) : pastille « Mode essai » ; « Quitter l'essai » demande confirmation
- * (le bandeau de la page porte le bouton « Enregistrer avec Google »).
+ * Barre du haut des écrans prof hors séance.
+ * À gauche : le retour (« ← Mes salles ») s'il y en a un, sinon le logo. À droite : menu ⋯
+ * (compte, déconnexion ; en essai : « Quitter l'essai », qui demande confirmation).
+ * Le bandeau d'essai de la page porte le seul bouton « Enregistrer avec Google ».
  */
-export default function ProfHeader({ displayName, trial = false, crumbs, onLogout }) {
-  const initial = (displayName?.trim()?.[0] ?? 'P').toUpperCase()
+export default function ProfHeader({ displayName, trial = false, back, onLogout }) {
   return (
     <header className="pf-header">
       <div className="pf-header-in">
-        <Logo size="sm" />
-        <Crumbs crumbs={crumbs} />
-        {trial ? (
-          <span className="pf-hello"><span className="pf-trial-pill">Mode essai</span></span>
-        ) : (
-          <>
-            <span className="pf-hello">Bonjour, {displayName}</span>
-            <span className="pf-avatar" aria-hidden="true">{initial}</span>
-          </>
-        )}
-        <button type="button" className="pf-btn-ghost" onClick={onLogout}>
-          {trial ? 'Quitter l’essai' : 'Déconnexion'}
-        </button>
+        {back
+          ? <Link className="pf-back" to={back.to}>← {back.label}</Link>
+          : <Logo size="sm" />}
+        <Menu label="Compte et déconnexion" className="pf-header-menu">
+          {(close) => (
+            <>
+              <MenuNote>{trial ? 'Mode essai, sans compte' : `Connecté : ${displayName}`}</MenuNote>
+              <MenuItem close={close} onClick={onLogout}>{trial ? 'Quitter l’essai' : 'Se déconnecter'}</MenuItem>
+            </>
+          )}
+        </Menu>
       </div>
     </header>
   )

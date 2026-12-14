@@ -16,17 +16,17 @@ export function formatDuration(startIso, endIso) {
 export const pctOf = (part, total) => (total > 0 ? Math.round((part / total) * 100) : 0)
 
 /**
- * Historique des séances côté prof (maquette 2-salle-hors-seance) : une ligne par séance terminée,
- * dépliable ; la plus récente est dépliée.
+ * Historique des séances côté prof : le bilan de la salle en tête, puis une ligne par séance
+ * terminée, repliée par défaut (chaque séance s'ouvre au clic).
  * Avec onToggle, la séance dépliée vient de l'extérieur (adresse ?seance=ID) :
- * openId absent = la plus récente, null = tout replié.
+ * openId absent ou null = tout replié.
  */
 export default function ProfSessionHistory({ sessions, questions, reactions, themes, openId: openProp, onToggle, labels = 'emoji' }) {
   const ordered = [...sessions].sort((a, b) => new Date(a.started_at) - new Date(b.started_at))
   const numbers = new Map(ordered.map((s, i) => [s.id, i + 1]))
   const past = sessions.filter((s) => s.ended_at) // déjà triées : la plus récente d'abord
-  const [openLocal, setOpenLocal] = useState(() => past[0]?.id ?? null)
-  const openId = onToggle ? (openProp === undefined ? past[0]?.id ?? null : openProp) : openLocal
+  const [openLocal, setOpenLocal] = useState(null)
+  const openId = onToggle ? openProp ?? null : openLocal
   const setOpenId = onToggle ?? setOpenLocal
 
   const visible = questions.filter((q) => !q.hidden_at && past.some((s) => s.id === q.session_id))
@@ -37,7 +37,7 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
       <div className="pf-history-head">
         <h2>Historique des séances</h2>
         <span className="pf-muted">
-          {plural(past.length, 'séance')} · {plural(visible.length, 'question')} · {pctOf(doneTotal, visible.length)} % traitées
+          {plural(past.length, 'séance')} · {plural(visible.length, 'question')} · {pctOf(doneTotal, visible.length)} % répondues
         </span>
       </div>
 
@@ -71,7 +71,7 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
                 <span className="pf-session-title">Séance {numbers.get(s.id)} · {formatDuration(s.started_at, s.ended_at)}</span>
                 {s.subject && <span className="pf-session-subject" dir="auto">{s.subject}</span>}
                 <span className="pf-muted pf-session-meta">
-                  {plural(shown.length, 'question')} · {plural(done, 'traitée')}
+                  {plural(shown.length, 'question')} · {plural(done, 'répondue')}
                   {typeof peak === 'number' && ` · pic de ${peak} % de perdus`}
                 </span>
               </span>
@@ -106,8 +106,8 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
                           {q.hidden_at
                             ? <span className="pf-pill pf-pill-muted">Masquée</span>
                             : q.answered_at
-                              ? <span className="pf-pill pf-pill-done">✓ Traitée</span>
-                              : <span className="pf-pill pf-pill-muted">Non traitée</span>}
+                              ? <span className="pf-pill pf-pill-done">✓ Répondue</span>
+                              : <span className="pf-pill pf-pill-muted">Sans réponse</span>}
                           <span className="pf-q-text">{q.texte}</span>
                           {summary && <span className="pf-muted pf-small">{summary}</span>}
                         </li>

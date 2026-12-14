@@ -99,6 +99,59 @@ export function useProf() {
   return { prof, loading, displayName, trial }
 }
 
+/**
+ * Session gardée par le navigateur, lue sans attendre (avant que Supabase ait fini de démarrer) :
+ * sert seulement à décider s'il faut patienter avant d'afficher la landing.
+ */
+function storedUser() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!/^sb-.+-auth-token$/.test(key ?? '')) continue
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+      return saved?.user ?? saved?.currentSession?.user ?? null
+    }
+  } catch { /* stockage indisponible */ }
+  return null
+}
+const mayBeProf = (user) => !!user && (!user.is_anonymous || isTrialProf(user))
+
+/**
+ * Adresse / ouverte par un prof : faut-il l'envoyer vers « Mes salles » ?
+ * Oui pour un compte Google ; pour un compte d'essai, seulement s'il possède au moins une salle.
+ * Jamais pour un étudiant (compte anonyme sans la marque « prof »).
+ * Renvoie true, false, ou 'pending' (réponse en attente : rien à afficher encore).
+ * active : la page / est affichée (la vérification est refaite à chaque passage).
+ */
+export function useProfHome(active) {
+  const { user, loading } = useAuth()
+  const trialId = active && user && isTrialProf(user) ? user.id : null
+  const [owned, setOwned] = useState({ id: null, value: false })
+
+  useEffect(() => {
+    if (!trialId) return undefined
+    let alive = true
+    supabase
+      .from('rooms')
+      .select('id', { count: 'exact', head: true })
+      .eq('prof_id', trialId)
+      .then(({ count, error }) => {
+        if (alive) setOwned({ id: trialId, value: !error && (count ?? 0) > 0 })
+      })
+    return () => {
+      alive = false
+      setOwned({ id: null, value: false })
+    }
+  }, [trialId])
+
+  if (!active) return false
+  if (loading) return mayBeProf(storedUser()) ? 'pending' : false
+  if (!user) return false
+  if (!user.is_anonymous) return true
+  if (!trialId) return false
+  return owned.id === trialId ? owned.value : 'pending'
+}
+
 /** Pages prof : sans connexion, on passe par /prof/connexion puis on revient ici. */
 export function RequireProf({ children }) {
   const { prof, loading } = useProf()

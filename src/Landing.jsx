@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import ClarioLogo from './ClarioLogo.jsx'
 import { RingDemo, WallDemo, AnalysisDemo } from './LandingDemos.jsx'
 import LandingHero from './LandingHero.jsx'
-import LandingIntro, { shouldPlayIntro } from './LandingIntro.jsx'
 
 function Points({ items }) {
   return (
@@ -13,8 +12,19 @@ function Points({ items }) {
   )
 }
 
+/** « Je suis étudiant » : descend au champ du code et le sélectionne. */
+function goToCode(e) {
+  const input = document.getElementById('ld-code')
+  if (!input) return
+  e.preventDefault()
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  document.getElementById('rejoindre')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
+  input.focus({ preventScroll: true })
+}
+
 /**
- * Landing page sombre (docs/landing-reference.html).
+ * Landing page sombre : en haut, une seule question pour le prof (docs/maquettes-v2/1) ;
+ * plus bas, ce que fait Clario, puis le champ du code pour les étudiants.
  * `join` = le parcours étudiant existant : { code, setCode, busy, error, submit }
  */
 export default function Landing({ join }) {
@@ -23,41 +33,21 @@ export default function Landing({ join }) {
     return () => document.body.classList.remove('landing-body')
   }, [])
 
-  // Séquence d'ouverture : une fois par visite, décidée au premier rendu
-  const rootRef = useRef(null)
-  const [intro] = useState(shouldPlayIntro)
-
-  // Hero visible ou non : la mosaïque animée s'arrête quand on ne la voit plus
-  const heroRef = useRef(null)
-  const [heroVisible, setHeroVisible] = useState(true)
-  useEffect(() => {
-    const el = heroRef.current
-    if (!el || !('IntersectionObserver' in window)) return undefined
-    const observer = new IntersectionObserver(([entry]) => setHeroVisible(entry.isIntersecting), { rootMargin: '-70px 0px 0px 0px' })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
   return (
-    <div className="ld" ref={rootRef}>
-      {intro && <LandingIntro rootRef={rootRef} />}
+    <div className="ld">
       <nav className="ld-nav">
         <div className="ld-wrap ld-nav-inner">
           <a href="#haut" className="ld-logo" aria-label="Clario AI, haut de la page">
-            <ClarioLogo size={24} animated={!intro} />
+            <ClarioLogo size={24} />
           </a>
-          <div className="ld-links">
-            <a href="#prof">Pour les profs</a>
-            <a href="#etudiants">Pour les étudiants</a>
-            <a href="#rejoindre">Rejoindre</a>
-          </div>
           <div className="ld-nav-actions">
-            <Link className="ld-nav-login" to="/prof/connexion">Se connecter</Link>
+            <a className="ld-nav-student" href="#rejoindre" onClick={goToCode}>Je suis étudiant</a>
+            <Link className="ld-nav-rooms" to="/prof">Mes salles</Link>
           </div>
         </div>
       </nav>
 
-      <LandingHero heroRef={heroRef} visible={heroVisible} />
+      <LandingHero />
 
       <section id="prof" className="ld-section">
         <div className="ld-wrap">
@@ -95,9 +85,9 @@ export default function Landing({ join }) {
       <div className="ld-stats">
         <div className="ld-wrap ld-stats-grid">
           <div><strong>0</strong><span>compte à créer pour les étudiants</span></div>
-          <div><strong>30 s</strong><span>pour ouvrir une salle</span></div>
+          <div><strong>1 clic</strong><span>pour afficher le QR</span></div>
           <div><strong>100 %</strong><span>anonyme</span></div>
-          <div><strong>1 clic</strong><span>pour l'analyse IA</span></div>
+          <div><strong>8 thèmes</strong><span>au plus, regroupés par l'IA</span></div>
         </div>
       </div>
 
@@ -126,6 +116,7 @@ export default function Landing({ join }) {
             <label className="ld-field">
               <span className="ld-sr">Code de la salle</span>
               <input
+                id="ld-code"
                 type="text"
                 maxLength={6}
                 autoComplete="off"
@@ -139,7 +130,6 @@ export default function Landing({ join }) {
             </button>
           </form>
           {join.error && <p className="ld-error" role="alert">{join.error}</p>}
-          <p className="ld-teacher"><Link to="/prof">Vous êtes enseignant·e ?</Link></p>
         </div>
       </section>
 

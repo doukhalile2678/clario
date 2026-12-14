@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { AuthNotice, RequireProf, useAuth, useProf } from './auth.jsx'
+import { AuthNotice, RequireProf, useAuth, useProf, useProfHome } from './auth.jsx'
+import { isCreatingRoom } from './profRooms.js'
 import { DashboardPage, ProfLoginPage } from './Prof.jsx'
 import { ProfRoomPage, ProfSessionPage } from './ProfRoomHub.jsx'
 import { CoursesPage, homeRedirect, RoomPage, StudentHome } from './Student.jsx'
@@ -83,9 +84,17 @@ function useRedirect(location) {
   const { prof, loading } = useProf()
   const { goHome } = useAuth()
   const path = location.pathname.replace(/\/+$/, '') || '/'
+  const qrCode = path === '/' && new URLSearchParams(location.search).has('code')
+  const profHome = useProfHome(path === '/' && !qrCode)
   // Salle d'essai ajoutée au compte Google : « Mes salles », quelle que soit la page de retour
   if (goHome && path !== '/prof') return { to: '/prof' }
   if (path === '/') {
+    // QR code déjà imprimé (/?code=…) : toujours la salle, même pour un prof
+    if (!qrCode && !isCreatingRoom()) {
+      // Prof déjà connecté (Google, ou essai avec une salle) : « Mes salles ». Jamais un étudiant.
+      if (profHome === true) return { to: '/prof' }
+      if (profHome === 'pending') return { wait: true }
+    }
     const to = homeRedirect(location)
     return to && { to }
   }
@@ -113,6 +122,8 @@ export default function App() {
   useEffect(() => {
     if (goHome && location.pathname.replace(/\/+$/, '') === '/prof') homeReached()
   }, [goHome, location.pathname, homeReached])
+  // Vérification en cours (prof qui ouvre le site) : fond sombre, sans montrer la landing
+  if (redirect?.wait) return <div className="boot-screen" aria-busy="true" />
   if (redirect) return <Navigate to={redirect.to} state={redirect.state} replace />
   return (
     <>

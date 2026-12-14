@@ -8,7 +8,7 @@ import useReactionSettings from './useReactionSettings.js'
 import { useRoomNudges } from './realtime.js'
 import { signOutProf, useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
-import { deleteRoom, profRoomPath, renameRoom, sessionPath } from './profRooms.js'
+import { deleteRoom, profRoomPath, renameRoom, sessionPath, startSession } from './profRooms.js'
 import Logo from './Logo.jsx'
 
 /**
@@ -111,14 +111,12 @@ function RoomView({ room, onRoomChange }) {
   }, [setParams])
 
   // Sujet du jour facultatif (nettoyé et limité à 120 caractères par le serveur)
-  async function startSession(subject) {
+  async function start(subject) {
     setStarting(true)
     setActionError('')
-    const cleaned = typeof subject === 'string' ? subject.replace(/\s+/g, ' ').trim() : ''
-    const { error } = await supabase.rpc('start_session',
-      cleaned ? { p_room_id: room.id, p_subject: cleaned } : { p_room_id: room.id })
+    const problem = await startSession(room.id, subject)
     setStarting(false)
-    if (error) return setActionError(`Impossible de démarrer la séance : ${error.message}`)
+    if (problem) return setActionError(problem)
     nudge('sessions')
     navigate(sessionPath(room.id))
   }
@@ -144,7 +142,7 @@ function RoomView({ room, onRoomChange }) {
       displayName={displayName}
       trial={trial}
       onLogout={signOutProf}
-      onStart={startSession}
+      onStart={start}
       starting={starting}
       error={actionError || error}
       onRename={rename}
