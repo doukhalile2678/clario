@@ -194,13 +194,14 @@ export function DashboardPage() {
           <ul className="pf-room-grid">
             {ordered.map(({ room, current, last }, i) => {
               const expired = !current && trialExpired(room)
-              // Un seul bouton vert citron à l'écran : celui de la première salle
-              const btn = i === 0 && !showForm ? 'pf-btn-go' : 'pf-btn-ghost'
+              // Vert citron réservé à « Reprendre » (séance en cours) : la salle en direct
+              // est toujours en tête ; jamais pendant la création d'une salle
+              const btn = current && i === 0 && !showForm ? 'pf-btn-go' : 'pf-btn-ghost'
               return (
                 <li key={room.id} className={`pf-room${current ? ' is-live' : ''}`}>
                   <div className="pf-room-head">
                     <h2 className="pf-room-name">
-                      <Link className="pf-room-link" to={profRoomPath(room.id)}>{room.titre}</Link>
+                      <Link className="pf-room-link" to={profRoomPath(room.id)} title={room.titre}>{room.titre}</Link>
                     </h2>
                     <span className="pf-code-chip" aria-label={`Code ${room.code}`}>{room.code}</span>
                   </div>
