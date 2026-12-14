@@ -88,10 +88,13 @@ function RoomView({ room, onRoomChange }) {
     }, { replace: true })
   }, [setParams])
 
-  async function startSession() {
+  // Sujet du jour facultatif (nettoyé et limité à 120 caractères par le serveur)
+  async function startSession(subject) {
     setStarting(true)
     setActionError('')
-    const { error } = await supabase.rpc('start_session', { p_room_id: room.id })
+    const cleaned = typeof subject === 'string' ? subject.replace(/\s+/g, ' ').trim() : ''
+    const { error } = await supabase.rpc('start_session',
+      cleaned ? { p_room_id: room.id, p_subject: cleaned } : { p_room_id: room.id })
     setStarting(false)
     if (error) return setActionError(`Impossible de démarrer la séance : ${error.message}`)
     nudge('sessions')

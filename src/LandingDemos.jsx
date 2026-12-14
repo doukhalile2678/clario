@@ -6,7 +6,7 @@ import ThemesPanel from './ThemesPanel.jsx'
 import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
 import useDemoSimulation from './useDemoSimulation.js'
 import useInView from './useInView.js'
-import { rankThemes, questionTags } from './themeUtils.js'
+import { rankThemes, questionTags, splitThemes } from './themeUtils.js'
 
 // Largeur « réelle » de l'écran affiché, réduit à la largeur de la carte comme une capture
 const SCREEN_W = 720
@@ -109,10 +109,12 @@ function WallScreen({ active }) {
 function AnalysisScreen({ active }) {
   const { questions, reactions, themes, phase, cycle } = useDemoSimulation('analysis', active)
   const ranked = useMemo(() => rankThemes(themes, reactions), [themes, reactions])
+  const split = useMemo(() => splitThemes(themes), [themes])
   const tags = useMemo(
-    () => (phase === 'revealing' || phase === 'done' ? questionTags(ranked) : {}),
-    [phase, ranked],
+    () => (phase === 'revealing' || phase === 'done' ? questionTags(ranked, split.organisation, split.offTopic) : {}),
+    [phase, ranked, split],
   )
+  const offQuestions = useMemo(() => questions.filter((q) => split.offTopic.includes(q.id)), [questions, split])
   const scanning = phase === 'scanning'
   const showPanel = phase === 'done'
 
@@ -131,7 +133,7 @@ function AnalysisScreen({ active }) {
             </span>
           }
         />
-        {showPanel && <ThemesPanel key={cycle} ranked={ranked} analysing={false} onAnalyse={() => {}} />}
+        {showPanel && <ThemesPanel key={cycle} ranked={ranked} offQuestions={offQuestions} analysing={false} onAnalyse={() => {}} />}
       </div>
     </BrowserFrame>
   )

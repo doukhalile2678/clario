@@ -366,7 +366,13 @@ function Room({ room, theme, sound, several }) {
       </header>
       {several && <Link className="st-back" to="/cours">← Mes cours</Link>}
       <div className="room-head">
-        <strong className="room-title">{room.titre}</strong>
+        {/* « Algorithmique · Récursivité et pile d'appels » : sujet du jour de la séance en cours */}
+        <strong className="room-title">
+          <bdi>{room.titre}</bdi>
+          {live && current?.subject && (
+            <span className="room-subject"><span aria-hidden="true"> · </span><bdi>{current.subject}</bdi></span>
+          )}
+        </strong>
         {loaded && (live || sessions.length > 0) && (
           <span className={`badge st-status${live ? ' is-live' : ''}`}>
             <i className="st-dot" aria-hidden="true" />

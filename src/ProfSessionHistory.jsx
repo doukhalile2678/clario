@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { EMOJIS } from './useRoomQuestions.js'
-import { rankThemes } from './themeUtils.js'
+import { rankThemes, splitThemes } from './themeUtils.js'
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
 
@@ -49,7 +49,9 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
         const done = shown.filter((q) => q.answered_at).length
         const open = openId === s.id
         const d = new Date(s.started_at)
-        const sessionThemes = rankThemes(themes.filter((t) => t.session_id === s.id), reactions)
+        const ofSession = themes.filter((t) => t.session_id === s.id)
+        const sessionThemes = rankThemes(ofSession, reactions)
+        const { organisation, offTopic } = splitThemes(ofSession)
         const peak = s.peak_lost_pct
         return (
           <div key={s.id} className={`pf-session${open ? ' open' : ''}`}>
@@ -67,6 +69,7 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
               </span>
               <span className="pf-session-main">
                 <span className="pf-session-title">Séance {numbers.get(s.id)} · {formatDuration(s.started_at, s.ended_at)}</span>
+                {s.subject && <span className="pf-session-subject" dir="auto">{s.subject}</span>}
                 <span className="pf-muted pf-session-meta">
                   {plural(shown.length, 'question')} · {plural(done, 'traitée')}
                   {typeof peak === 'number' && ` · pic de ${peak} % de perdus`}
@@ -78,11 +81,17 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
 
             {open && (
               <div className="pf-session-body" id={`pf-session-${s.id}`}>
-                {sessionThemes.length > 0 && (
+                {(sessionThemes.length > 0 || organisation.length > 0 || offTopic.length > 0) && (
                   <div className="pf-theme-chips">
                     {sessionThemes.map((t) => (
                       <span key={t.id} className="pf-theme-chip" style={{ background: t.color.bg, color: t.color.fg }}>{t.titre}</span>
                     ))}
+                    {organisation.length > 0 && (
+                      <span className="pf-theme-chip pf-theme-chip-muted">Organisation · {organisation.length}</span>
+                    )}
+                    {offTopic.length > 0 && (
+                      <span className="pf-theme-chip pf-theme-chip-muted">Hors sujet · {offTopic.length}</span>
+                    )}
                   </div>
                 )}
                 {qs.length === 0 ? (

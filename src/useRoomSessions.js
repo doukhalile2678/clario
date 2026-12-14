@@ -17,7 +17,11 @@ export default function useRoomSessions(roomId, pollMs = 20000) {
       .select(columns)
       .eq('room_id', roomId)
       .order('started_at', { ascending: false })
-    let { data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct')
+    let { data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct, subject')
+    // migration-sujet.sql pas encore collée : on relit sans le sujet du jour
+    if (error && /subject/.test(error.message)) {
+      ({ data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct'))
+    }
     // migration-design-prof.sql pas encore collée : on relit sans le pic
     if (error && /peak_lost_pct/.test(error.message)) {
       ({ data, error } = await query('id, room_id, started_at, ended_at'))

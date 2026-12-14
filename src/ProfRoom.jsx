@@ -13,7 +13,7 @@ import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
 import { useRoomPresence } from './presence.js'
 import { logStatus } from './realtime.js'
-import { rankThemes, questionTags } from './themeUtils.js'
+import { rankThemes, questionTags, splitThemes, kindOf, KIND_OFF } from './themeUtils.js'
 import * as sound from './sound.js'
 import { MIN_SCAN_MS, revealDuration } from './analysisTiming.js'
 import { useProf } from './auth.jsx'
@@ -200,11 +200,14 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   }, [reactions, loaded, spawn])
 
   const loadThemes = useCallback(async () => {
-    const { data, error } = await supabase
+    const query = (columns) => supabase
       .from('themes')
-      .select('id, room_id, session_id, titre, resume, question_ids, created_at')
+      .select(columns)
       .eq('session_id', session.id)
       .order('created_at', { ascending: true })
+    let { data, error } = await query('id, room_id, session_id, titre, resume, question_ids, kind, created_at')
+    // migration-sujet.sql pas encore collée : on relit sans la catégorie
+    if (error && /kind/.test(error.message)) ({ data, error } = await query('id, room_id, session_id, titre, resume, question_ids, created_at'))
     if (!error) setThemes(data ?? [])
   }, [session.id])
 
@@ -220,8 +223,57 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     return () => { supabase.removeChannel(channel) }
   }, [room.id, loadThemes])
 
+  // 3 catégories : thèmes du cours (priorités), « Organisation », « Hors sujet »
   const rankedThemes = useMemo(() => rankThemes(themes, reactions), [themes, reactions])
-  const tags = useMemo(() => (analysing ? {} : questionTags(rankedThemes)), [analysing, rankedThemes])
+  const split = useMemo(() => splitThemes(themes), [themes])
+  const offTopicIds = useMemo(() => (split.offTopic.length ? new Set(split.offTopic) : null), [split])
+  const tags = useMemo(
+    () => (analysing ? {} : questionTags(rankedThemes, split.organisation, split.offTopic)),
+    [analysing, rankedThemes, split])
+  const orgQuestions = useMemo(() => {
+    const ids = new Set(split.organisation)
+    return questions.filter((q) => ids.has(q.id))
+  }, [questions, split])
+  const offQuestions = useMemo(() => questions.filter((q) => offTopicIds?.has(q.id)), [questions, offTopicIds])
+
+  // Filtre du mur (clic sur un thème ou un bloc). Après une nouvelle analyse, un thème garde
+  // son filtre s'il existe encore (même titre) ; sinon retour à toutes les questions.
+  const [filter, setFilter] = useState(null)
+  useEffect(() => {
+    if (!filter) return
+    if (filter.type === 'theme' && !rankedThemes.some((t) => t.id === filter.id)) {
+      const same = rankedThemes.find((t) => t.titre.toLowerCase() === filter.titre?.toLowerCase())
+      setFilter(same ? { type: 'theme', id: same.id, titre: same.titre } : null)
+    } else if (filter.type === 'organisation' && orgQuestions.length === 0) setFilter(null)
+    else if (filter.type === 'hors_sujet' && offQuestions.length === 0) setFilter(null)
+  }, [filter, rankedThemes, orgQuestions.length, offQuestions.length])
+  const filterTheme = filter?.type === 'theme' ? rankedThemes.find((t) => t.id === filter.id) : null
+  const filterIds = useMemo(() => {
+    if (filter?.type === 'theme') return filterTheme ? new Set(filterTheme.question_ids ?? []) : null
+    if (filter?.type === 'organisation') return new Set(split.organisation)
+    if (filter?.type === 'hors_sujet') return offTopicIds ?? new Set()
+    return null
+  }, [filter, filterTheme, split, offTopicIds])
+  const filterLabel = filterTheme?.titre ?? (filter?.type === 'organisation' ? 'Organisation' : filter?.type === 'hors_sujet' ? 'Hors sujet' : '')
+  const chooseFilter = useCallback((f) => {
+    if (f?.type === 'theme') {
+      const t = rankedThemes.find((x) => x.id === f.id)
+      setFilter(t ? { ...f, titre: t.titre } : null)
+    } else setFilter(f)
+  }, [rankedThemes])
+
+  // « Remettre dans les questions » : la question quitte le bloc Hors sujet (jusqu'à la
+  // prochaine analyse). Retirée tout de suite à l'écran ; relue si le serveur refuse.
+  async function restoreQuestion(question) {
+    setThemes((list) => list
+      .map((t) => (kindOf(t) === KIND_OFF ? { ...t, question_ids: (t.question_ids ?? []).filter((id) => id !== question.id) } : t))
+      .filter((t) => kindOf(t) !== KIND_OFF || t.question_ids.length > 0))
+    const { error } = await supabase.rpc('unmark_off_topic', { p_question_id: question.id })
+    if (error) {
+      setAiMessage({ type: 'error', text: `Impossible de remettre la question : ${error.message}` })
+    }
+    loadThemes()
+  }
 
   async function analyse() {
     if (analysing || revealing || quota.waitSeconds > 0 || quota.expired) return
@@ -431,6 +483,15 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     </button>
   )
 
+  // Sujet du jour : affiché sous le titre, modifiable pendant la séance (✎)
+  const subjectEditor = (
+    <SessionSubject
+      session={session}
+      nudge={nudge}
+      onError={(text) => setAiMessage({ type: 'error', text })}
+    />
+  )
+
   const connected = `${connectedCount} étudiant${connectedCount > 1 ? 's' : ''} connecté${connectedCount > 1 ? 's' : ''}`
 
   if (phase === 'accueil') {
@@ -443,7 +504,10 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
             className="pf-crumbs-seance"
             crumbs={[{ label: 'Mes salles', to: '/prof' }, { label: room.titre, to: profRoomPath(room.id) }, { label: 'Séance' }]}
           />
-          <h2 className="screen-title">{room.titre}{sessionLabel}</h2>
+          <div className="screen-title-wrap">
+            <h2 className="screen-title">{room.titre}{sessionLabel}</h2>
+            {subjectEditor}
+          </div>
           <span className="pf-live-badge big"><i className="pf-blink" />Séance en cours · {startedAt}</span>
           <div className="bar-actions">
             {trialPill}
@@ -487,6 +551,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         </button>
         <div className="bar-info">
           <strong>{room.titre}{sessionLabel}</strong>
+          {subjectEditor}
           <span>Code <b className="mono">{room.code}</b> · {connected}</span>
         </div>
         {live
@@ -561,6 +626,11 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           onRankChange={(kind, step) => sound.play(kind, { step })}
           onToggleAnswered={toggleAnswered}
           onHide={hideQuestion}
+          offTopicIds={offTopicIds}
+          filterIds={filterIds}
+          filterLabel={filterLabel}
+          onClearFilter={() => setFilter(null)}
+          onRestore={restoreQuestion}
           action={
             <div className="wall-actions">
               {moderated > 0 && (
@@ -589,10 +659,16 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           <ThemesPanel
             key={panelKey}
             ranked={rankedThemes}
+            orgQuestions={orgQuestions}
+            offQuestions={offQuestions}
             analysing={analysing || revealing}
             waitSeconds={waitSeconds}
             blocked={quota.expired}
             onAnalyse={analyse}
+            filter={filter}
+            onFilter={chooseFilter}
+            onToggleAnswered={toggleAnswered}
+            onRestore={restoreQuestion}
           />
         )}
       </main>
@@ -636,5 +712,64 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         </div>
       )}
     </div>
+  )
+}
+
+// ---------- Sujet du jour (facultatif, 120 caractères au plus, vérifié par le serveur) ----------
+function SessionSubject({ session, nudge, onError }) {
+  const [shown, setShown] = useState(session.subject ?? null)
+  useEffect(() => { setShown(session.subject ?? null) }, [session.subject])
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  function open() {
+    setDraft(shown ?? '')
+    setEditing(true)
+  }
+
+  async function save(e) {
+    e.preventDefault()
+    const next = draft.replace(/\s+/g, ' ').trim() || null
+    if (next === shown) { setEditing(false); return }
+    setSaving(true)
+    const { data, error } = await supabase.rpc('set_session_subject', { p_session_id: session.id, p_subject: next })
+    setSaving(false)
+    if (error) {
+      onError(`Impossible de modifier le sujet du jour : ${error.message}`)
+      return
+    }
+    setShown(data && 'subject' in data ? data.subject : next)
+    setEditing(false)
+    nudge?.('sessions')
+  }
+
+  if (editing) {
+    return (
+      <form className="subject-edit" onSubmit={save}>
+        <input
+          type="text"
+          dir="auto"
+          autoFocus
+          maxLength={120}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setEditing(false) } }}
+          placeholder="Sujet du jour (facultatif)"
+          aria-label="Sujet du jour"
+          disabled={saving}
+        />
+        <button type="submit" className="pf-btn-ghost" disabled={saving}>{saving ? '…' : 'OK'}</button>
+        <button type="button" className="pf-btn-ghost" onClick={() => setEditing(false)} disabled={saving}>Annuler</button>
+      </form>
+    )
+  }
+  return shown ? (
+    <span className="session-subject">
+      <bdi className="subject-text" title={shown}>{shown}</bdi>
+      <button type="button" className="subject-pencil" onClick={open} aria-label="Modifier le sujet du jour" title="Modifier le sujet du jour">✎</button>
+    </span>
+  ) : (
+    <button type="button" className="subject-add" onClick={open}>+ Sujet du jour</button>
   )
 }

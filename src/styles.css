@@ -2750,3 +2750,94 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
 body.prof .ai-button.waiting { background: #2B2D33; color: #C9CBD0; cursor: default; font-variant-numeric: tabular-nums; }
 .themes-head .secondary:disabled { font-variant-numeric: tabular-nums; }
 .pf-trial-time { margin: 6px 0 0; }
+
+/* =====================================================================
+   Sujet du jour et analyse en 3 catégories (thèmes, Organisation, Hors sujet)
+   ===================================================================== */
+/* Salle hors séance : champ « Sujet du jour » au-dessus de « Démarrer la séance » */
+.pf-start-form { display: flex; flex-direction: column; gap: 14px; }
+.pf-start-form .pf-btn-go { width: 100%; }
+.pf-subject-field { display: flex; flex-direction: column; gap: 6px; font-size: .875rem; font-weight: 600; }
+.pf-subject-field input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 10px; font-size: .9375rem; font-weight: 400; }
+.pf-session-subject { margin-top: 2px; font-size: .875rem; color: #C9CBD0; overflow-wrap: anywhere; }
+.pf-theme-chip-muted { background: #25262B; color: #9CA0A7; }
+
+/* Écran de séance : sujet sous le titre, ✎ pour le modifier */
+body.prof .welcome-top > .screen-title-wrap { grid-area: title; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.session-subject { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.subject-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .875rem; font-weight: 500; color: #C9CBD0;
+}
+.subject-pencil, .subject-add {
+  flex: none; padding: 2px 8px; border-radius: 8px; border: 1px solid transparent;
+  background: transparent; color: #9CA0A7; font-size: .8125rem; font-weight: 500; cursor: pointer;
+}
+.subject-add { align-self: flex-start; padding: 2px 0; }
+.subject-pencil:hover, .subject-add:hover { color: #C6F432; border-color: transparent; background: transparent; }
+.subject-pencil:focus-visible, .subject-add:focus-visible { outline: 2px solid #C6F432; outline-offset: 2px; }
+.subject-edit { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.subject-edit input {
+  flex: 1 1 220px; min-width: 0; padding: 6px 10px; border-radius: 8px; font-size: .875rem;
+}
+.subject-edit .pf-btn-ghost { padding: 6px 10px; font-size: .8125rem; }
+body.prof .bar-info .subject-text, body.prof .bar-info .subject-add { font-size: .8125rem; }
+body.prof .bar-info .session-subject { margin: 1px 0; }
+
+/* Mur : pastille « Filtre : … × », bouton « Remettre dans les questions » */
+.filter-chip {
+  flex: 0 1 auto; min-width: 0;
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 5px 12px; border-radius: 999px; border: 1px solid #C6F432;
+  background: rgba(198, 244, 50, .12); color: #E8F9B0; font-size: .8125rem; font-weight: 600; cursor: pointer;
+}
+.filter-chip bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }
+.filter-chip span { font-size: 1rem; line-height: 1; }
+.filter-chip:hover { background: rgba(198, 244, 50, .22); }
+.wall-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.restore-btn {
+  padding: 3px 10px; border-radius: 999px; border: 1px solid #3A3B40;
+  background: transparent; color: #C9CBD0; font-size: .75rem; font-weight: 600; cursor: pointer;
+}
+.restore-btn:hover { border-color: #C6F432; color: #C6F432; background: transparent; }
+
+/* Bloc Thèmes : clic = filtre */
+.theme-card.is-filter, .theme-top.is-filter { cursor: pointer; }
+.theme-card.is-filter:focus-visible, .theme-top.is-filter:focus-visible { outline: 2px solid #C6F432; outline-offset: 2px; }
+body.prof .theme-card.is-filter:hover { background: #222328; }
+body.prof .theme-card.is-active { background: #24271C; box-shadow: inset 0 0 0 1px #C6F432; }
+
+/* Organisation : toujours dépliée, ✓ sur chaque question, traitées grisées à la fin */
+.org-left { flex: none; font-size: .75rem; font-weight: 600; color: #9CA0A7; white-space: nowrap; }
+.org-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.org-list li { display: flex; align-items: center; gap: 8px; }
+.org-list p { flex: 1; min-width: 0; margin: 0; font-size: .875rem; line-height: 1.35; color: #E4E5E1; overflow-wrap: anywhere; }
+.org-list li.done p { color: #8A8D93; text-decoration: line-through; text-decoration-color: rgba(138, 141, 147, .6); }
+body.prof .org-list .answer-btn { width: 30px; height: 30px; font-size: .8125rem; }
+
+/* Hors sujet : repliée, tout en bas */
+.off-block { flex: none; border-top: 1px dashed #3A3B40; padding-top: 10px; }
+.off-block summary {
+  display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
+  font-size: .875rem; font-weight: 600; color: #9CA0A7;
+}
+.off-block summary::-webkit-details-marker { display: none; }
+.off-block summary::before { content: '▸'; transition: transform .2s ease; }
+.off-block[open] summary::before { transform: rotate(90deg); }
+.off-block summary:hover { color: #F4F4F1; }
+.off-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 30vh; overflow-y: auto; }
+.off-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.off-list p { flex: 1 1 160px; min-width: 0; margin: 0; font-size: .8125rem; color: #9CA0A7; overflow-wrap: anywhere; }
+.off-filter {
+  margin-top: 8px; padding: 0; border: none; background: transparent;
+  color: #9CA0A7; font-size: .75rem; font-weight: 600; text-decoration: underline; cursor: pointer;
+}
+.off-filter:hover { color: #C6F432; background: transparent; }
+.off-block.is-active summary { color: #C6F432; }
+body.prof .off-block .theme-swatch, body.prof .org-block .theme-swatch { display: none; }
+
+/* Étudiant : « Algorithmique · Récursivité et pile d'appels » (long, accents, arabe, emojis) */
+.room-head .room-title { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.room-subject { font-weight: 600; color: var(--muted); font-size: .95em; }
+.history-date { min-width: 0; overflow-wrap: anywhere; }
+.history-subject { display: block; margin-top: 2px; font-weight: 600; font-size: .875rem; color: var(--muted); }

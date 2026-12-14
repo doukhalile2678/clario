@@ -49,17 +49,30 @@ function planClimb(display, target) {
   return { base, steps }
 }
 
-export default function QuestionWall({ questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide }) {
+// Groupes du mur, de haut en bas : à traiter, hors sujet (grisées), traitées
+const groupOf = (q, offTopicIds) => (q.answered_at ? 2 : offTopicIds?.has(q.id) ? 1 : 0)
+
+/**
+ * offTopicIds : questions classées « Hors sujet » (grisées, sous les vraies questions, jamais
+ * premières) ; filterIds : seules ces questions sont affichées (filtre du bloc Thèmes),
+ * avec la pastille « Filtre : filterLabel × » (onClearFilter).
+ */
+export default function QuestionWall({
+  questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide,
+  offTopicIds = null, filterIds = null, filterLabel = '', onClearFilter, onRestore,
+}) {
   const reduce = useReducedMotion()
 
-  // Tri réel : score décroissant, la plus ancienne devant à égalité ; traitées en bas ; masquées absentes
-  const ranked = useMemo(() =>
+  // Tri réel : score décroissant, la plus ancienne devant à égalité ; hors sujet puis traitées
+  // en bas ; masquées absentes
+  const all = useMemo(() =>
     questions
       .filter((q) => !q.hidden_at)
-      .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
-      .sort((a, b) => (a.answered_at ? 1 : 0) - (b.answered_at ? 1 : 0)
+      .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]), offTopic: !!offTopicIds?.has(q.id) }))
+      .sort((a, b) => groupOf(a, offTopicIds) - groupOf(b, offTopicIds)
         || b.score - a.score || new Date(a.created_at) - new Date(b.created_at)),
-  [questions, reactions])
+  [questions, reactions, offTopicIds])
+  const ranked = useMemo(() => (filterIds ? all.filter((q) => filterIds.has(q.id)) : all), [all, filterIds])
   const byId = useMemo(() => new Map(ranked.map((q) => [q.id, q])), [ranked])
 
   // Ordre AFFICHÉ, distinct de l'ordre réel : il le rejoint marche par marche
@@ -103,7 +116,7 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
       return copy
     }), RISE_MS)
     // Devient première : couronne qui tombe, particules, double pulsation, accord
-    const leader = finalOrder.find((id) => !byId.get(id)?.answered_at)
+    const leader = finalOrder.find((id) => !byId.get(id)?.answered_at && !byId.get(id)?.offTopic)
     if (leader && ups[leader]) {
       setBurst({ id: leader, stamp })
       rankCallback.current?.('first')
@@ -167,16 +180,29 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
   }, [ranked, order, settled, reduce])
 
   const shown = order.map((id) => byId.get(id)).filter(Boolean)
-  const n = ranked.length
+  const n = all.length
 
   return (
     <section className={`wall${scanning ? ' is-scanning' : ''}`}>
       <div className="wall-head">
         <h3 className="wall-title">{n} question{n > 1 ? 's' : ''} reçue{n > 1 ? 's' : ''}</h3>
+        {filterIds && (
+          <button
+            type="button"
+            className="filter-chip"
+            onClick={onClearFilter}
+            title="Afficher toutes les questions"
+            aria-label={`Filtre : ${filterLabel}. Retirer le filtre`}
+          >
+            Filtre : <bdi>{filterLabel}</bdi> <span aria-hidden="true">×</span>
+          </button>
+        )}
         {action}
       </div>
       {n === 0 ? (
         <p className="wall-empty">Les questions des étudiants apparaîtront ici.</p>
+      ) : ranked.length === 0 ? (
+        <p className="wall-empty">Aucune question dans ce filtre pour l’instant.</p>
       ) : (
         <ol className={`wall-list${revealing ? ' revealing' : ''}`}>
           <AnimatePresence initial={false} mode="popLayout">
@@ -194,6 +220,7 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
                 burst={burst?.id === q.id ? burst : null}
                 onToggleAnswered={onToggleAnswered}
                 onHide={onHide}
+                onRestore={onRestore}
               />
             ))}
           </AnimatePresence>
@@ -210,10 +237,12 @@ export default function QuestionWall({ questions, reactions, action, scanning, r
 }
 
 // ---------- Une carte du mur (motion : glisse vers sa place, jamais de saut) ----------
-function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, burst, onToggleAnswered, onHide, ref }) {
+function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, burst, onToggleAnswered, onHide, onRestore, ref }) {
   const scale = useMotionValue(1)
   const answered = !!q.answered_at
-  const lead = index === 0 && !answered
+  const offTopic = q.offTopic || tag?.kind === 'hors_sujet'
+  // Une question hors sujet n'est jamais première (ni couronne ni « Priorité »)
+  const lead = index === 0 && !answered && !offTopic
   const bursting = lead && !!burst
 
   // Soulevée pendant toute la montée
@@ -234,7 +263,7 @@ function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, 
     'wall-item',
     lead && 'first',
     rise && 'rising',
-    tag?.offTopic && 'off-topic',
+    offTopic && 'off-topic',
     answered && 'answered',
     lifted && 'climbing',
     flashing && 'flash',
@@ -285,10 +314,19 @@ function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, 
               </span>
             ))}
           </div>
-          {tag && (
-            <span className="theme-tag" style={{ background: tag.color.bg, color: tag.color.fg }}>
-              ✓ {tag.label}
-            </span>
+          {(tag || (offTopic && onRestore)) && (
+            <div className="wall-tags">
+              {offTopic && onRestore && (
+                <button type="button" className="restore-btn" onClick={() => onRestore(q)}>
+                  Remettre dans les questions
+                </button>
+              )}
+              {tag && (
+                <span className="theme-tag" style={{ background: tag.color.bg, color: tag.color.fg }}>
+                  ✓ {tag.label}
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>

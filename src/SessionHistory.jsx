@@ -21,7 +21,10 @@ export default function SessionHistory({ sessions, questions, reactions, themes 
         return (
           <details key={s.id} className="history-session" open={openAll}>
             <summary>
-              <span className="history-date">{formatSessionDate(s.started_at)}</span>
+              <span className="history-date">
+                {formatSessionDate(s.started_at)}
+                {s.subject && <span className="history-subject" dir="auto">{s.subject}</span>}
+              </span>
               <span className="history-meta">
                 {plural(qs.length, 'question')} · {plural(done, 'traitée')}
               </span>

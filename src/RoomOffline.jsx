@@ -22,15 +22,21 @@ export default function RoomOffline({
     ? new Date(room.trial_expires_at).getTime() - now
     : null
   const [themes, setThemes] = useState([])
+  const [subject, setSubject] = useState('')
   const joinUrl = `${window.location.origin}/?code=${room.code}`
 
   const loadThemes = useCallback(async () => {
-    const { data } = await supabase
-      .from('themes')
-      .select('id, room_id, session_id, titre, resume, question_ids, created_at')
-      .eq('room_id', room.id)
+    const query = (columns) => supabase.from('themes').select(columns).eq('room_id', room.id)
+    let { data, error } = await query('id, room_id, session_id, titre, resume, question_ids, kind, created_at')
+    // migration-sujet.sql pas encore collée : on relit sans la catégorie
+    if (error && /kind/.test(error.message)) ({ data } = await query('id, room_id, session_id, titre, resume, question_ids, created_at'))
     setThemes(data ?? [])
   }, [room.id])
+
+  function start(e) {
+    e.preventDefault()
+    onStart(subject)
+  }
 
   useEffect(() => { loadThemes() }, [loadThemes, sessions.length])
 
@@ -82,10 +88,27 @@ export default function RoomOffline({
               Reprendre la séance
             </Link>
           ) : (
-            <button type="button" className="pf-btn-go" onClick={onStart} disabled={starting || expired}>
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
-              {starting ? 'Démarrage…' : expired ? 'Essai terminé : lecture seule' : 'Démarrer la séance'}
-            </button>
+            <form className="pf-start-form" onSubmit={start}>
+              {!expired && (
+                <label className="pf-subject-field">
+                  <span>Sujet du jour <span className="pf-muted">(facultatif)</span></span>
+                  <input
+                    type="text"
+                    dir="auto"
+                    maxLength={120}
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="Ex. : Récursivité et pile d’appels"
+                    disabled={starting}
+                  />
+                  <span className="pf-muted pf-tiny">Aide l’IA à repérer les questions hors sujet. Visible par les étudiants.</span>
+                </label>
+              )}
+              <button type="submit" className="pf-btn-go" disabled={starting || expired}>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
+                {starting ? 'Démarrage…' : expired ? 'Essai terminé : lecture seule' : 'Démarrer la séance'}
+              </button>
+            </form>
           )}
           {error && <p className="pf-error" role="alert">{error}</p>}
           <div className="pf-row-btns">
