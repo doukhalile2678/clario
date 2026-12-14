@@ -42,12 +42,15 @@ function planClimb(display, target) {
   return { base, steps }
 }
 
-// Groupes du mur, de haut en bas : à traiter, hors sujet (grisées), traitées
-const groupOf = (q, offTopicIds) => (q.answered_at ? 2 : offTopicIds?.has(q.id) ? 1 : 0)
+const LONG_PRESS_MS = 550     // appui long (téléphone) : ouvre le petit menu de la carte
+
+// Groupes du mur, de haut en bas : à traiter, répondues
+const groupOf = (q) => (q.answered_at ? 1 : 0)
 
 /**
- * offTopicIds : questions classées « Hors sujet » (grisées, sous les vraies questions, jamais
- * premières) ; filterIds : seules ces questions sont affichées (filtre du bloc Thèmes),
+ * offTopicIds : questions classées « Hors sujet » : elles quittent le mur (elles vivent dans la
+ * ligne « Hors sujet » des thèmes) ; le titre garde le total réel (« 24 questions · 1 hors sujet »).
+ * filterIds : seules ces questions sont affichées (filtre du bloc Thèmes),
  * avec la pastille « Filtre : filterLabel × » (onClearFilter).
  * screen (réglage de la salle) : 'animees' (compteurs qui sautent, couronne et gerbe de la
  * 1re question), 'discretes' (compteurs fixes, « 1 » et « Priorité »), 'masquees' (aucune
@@ -56,20 +59,23 @@ const groupOf = (q, offTopicIds) => (q.answered_at ? 2 : offTopicIds?.has(q.id) 
  */
 export default function QuestionWall({
   questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide,
-  offTopicIds = null, filterIds = null, filterLabel = '', onClearFilter, onRestore,
+  offTopicIds = null, filterIds = null, filterLabel = '', onClearFilter,
   screen = 'animees', labels = 'emoji',
 }) {
   const reduce = useReducedMotion()
 
-  // Tri réel : score décroissant, la plus ancienne devant à égalité ; hors sujet puis traitées
-  // en bas ; masquées absentes
+  // Tri réel : score décroissant, la plus ancienne devant à égalité ; répondues en bas ;
+  // masquées et hors sujet absentes
+  const isOff = (q) => !!offTopicIds?.has(q.id) || tags?.[q.id]?.kind === 'hors_sujet'
+  const visible = questions.filter((q) => !q.hidden_at)
+  const offCount = visible.filter(isOff).length
   const all = useMemo(() =>
     questions
-      .filter((q) => !q.hidden_at)
-      .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]), offTopic: !!offTopicIds?.has(q.id) }))
-      .sort((a, b) => groupOf(a, offTopicIds) - groupOf(b, offTopicIds)
+      .filter((q) => !q.hidden_at && !offTopicIds?.has(q.id) && tags?.[q.id]?.kind !== 'hors_sujet')
+      .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
+      .sort((a, b) => groupOf(a) - groupOf(b)
         || b.score - a.score || new Date(a.created_at) - new Date(b.created_at)),
-  [questions, reactions, offTopicIds])
+  [questions, reactions, offTopicIds, tags])
   const ranked = useMemo(() => (filterIds ? all.filter((q) => filterIds.has(q.id)) : all), [all, filterIds])
   const byId = useMemo(() => new Map(ranked.map((q) => [q.id, q])), [ranked])
 
@@ -114,7 +120,7 @@ export default function QuestionWall({
       return copy
     }), RISE_MS)
     // Devient première : couronne qui tombe, particules, double pulsation, accord
-    const leader = finalOrder.find((id) => !byId.get(id)?.answered_at && !byId.get(id)?.offTopic)
+    const leader = finalOrder.find((id) => !byId.get(id)?.answered_at)
     if (leader && ups[leader]) {
       setBurst({ id: leader, stamp })
       rankCallback.current?.('first')
@@ -178,12 +184,15 @@ export default function QuestionWall({
   }, [ranked, order, settled, reduce])
 
   const shown = order.map((id) => byId.get(id)).filter(Boolean)
-  const n = all.length
+  const n = visible.length // total réel, hors sujet compris
 
   return (
     <section className={`wall${scanning ? ' is-scanning' : ''}`}>
       <div className="wall-head">
-        <h3 className="wall-title">{n} question{n > 1 ? 's' : ''} reçue{n > 1 ? 's' : ''}</h3>
+        <h3 className="wall-title">
+          {n} question{n > 1 ? 's' : ''}
+          {offCount > 0 && <span className="wall-title-off"> · {offCount} hors sujet</span>}
+        </h3>
         {filterIds && (
           <button
             type="button"
@@ -200,7 +209,7 @@ export default function QuestionWall({
       {n === 0 ? (
         <p className="wall-empty">Les questions des étudiants apparaîtront ici.</p>
       ) : ranked.length === 0 ? (
-        <p className="wall-empty">Aucune question dans ce filtre pour l’instant.</p>
+        <p className="wall-empty">{filterIds ? 'Aucune question dans ce filtre pour l’instant.' : 'Toutes les questions sont hors sujet.'}</p>
       ) : (
         <ol className={`wall-list${revealing ? ' revealing' : ''}`}>
           <AnimatePresence initial={false} mode="popLayout">
@@ -218,7 +227,6 @@ export default function QuestionWall({
                 burst={burst?.id === q.id ? burst : null}
                 onToggleAnswered={onToggleAnswered}
                 onHide={onHide}
-                onRestore={onRestore}
                 screen={screen}
                 labels={labels}
               />
@@ -237,7 +245,7 @@ export default function QuestionWall({
 }
 
 // ---------- Une carte du mur (motion : glisse vers sa place, jamais de saut) ----------
-function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStamp: passedIn, rise: riseIn, burst, onToggleAnswered, onHide, onRestore, screen, labels, ref }) {
+function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStamp: passedIn, rise: riseIn, burst, onToggleAnswered, onHide, screen, labels, ref }) {
   // Masquées : la carte change de place sans signal (ni « Monte au rang », ni ↓, ni éclair)
   const calm = screen === 'masquees'
   const rise = calm ? null : riseIn
@@ -245,12 +253,13 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
   const flashing = calm ? false : flashIn
   const scale = useMotionValue(1)
   const answered = !!q.answered_at
-  const offTopic = q.offTopic || tag?.kind === 'hors_sujet'
-  // Une question hors sujet n'est jamais première (ni couronne ni « Priorité »)
-  const lead = index === 0 && !answered && !offTopic
+  const lead = index === 0 && !answered
   const animated = screen === 'animees'
   const marked = lead && screen !== 'masquees' // « Priorité » (et couronne si animées)
   const bursting = lead && animated && !!burst
+
+  // Petit menu de la carte (« Masquer aux étudiants ») : bouton ⋯, clic droit ou appui long
+  const menu = useCardMenu(!!onHide)
 
   // Soulevée pendant toute la montée
   useEffect(() => {
@@ -270,8 +279,8 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
     'wall-item',
     marked && 'first',
     rise && 'rising',
-    offTopic && 'off-topic',
     answered && 'answered',
+    menu.open && 'menu-open',
     lifted && 'climbing',
     flashing && 'flash',
     passedStamp && 'overtaken',
@@ -287,9 +296,10 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
       transition={{ layout: LAYOUT_SPRING, opacity: { duration: 0.3 }, y: { duration: 0.35, ease: 'easeOut' } }}
       style={{ scale, zIndex: lifted ? 5 : passedStamp ? 1 : 2, '--i': Math.min(index, MAX_REVEAL_STAGGER) }}
       className={className}
+      {...menu.triggers}
     >
       <div className="wall-rank">
-        {answered ? '✓' : lead && animated ? (
+        {answered ? null : lead && animated ? (
           <span key={bursting ? burst.stamp : 'crown'} className={`crown${bursting ? ' crown-drop' : ''}`}>👑</span>
         ) : (
           <span className="rank-clip"><span key={index + 1} className="rank-roll">{index + 1}</span></span>
@@ -309,7 +319,6 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
       <div className="wall-body">
         <div className="wall-badges">
           {marked && <span className="badge prio">Priorité</span>}
-          {answered && <span className="badge done">✓ Traitée</span>}
           {rise && <span key={rise.stamp} className="badge up">↑ Monte au rang {rise.rank}</span>}
         </div>
         <p className="wall-text">{q.texte}</p>
@@ -324,20 +333,7 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
               </span>
             ))}
           </div>
-          {(tag || (offTopic && onRestore)) && (
-            <div className="wall-tags">
-              {offTopic && onRestore && (
-                <button type="button" className="restore-btn" onClick={() => onRestore(q)}>
-                  Remettre dans les questions
-                </button>
-              )}
-              {tag && (
-                <span className="theme-tag" style={{ background: tag.color.bg, color: tag.color.fg }}>
-                  ✓ {tag.label}
-                </span>
-              )}
-            </div>
-          )}
+          {tag && <span className="wall-theme"><bdi>{tag.label}</bdi></span>}
         </div>
       </div>
       {(onHide || onToggleAnswered) && (
@@ -345,28 +341,83 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
           {onToggleAnswered && (
             <button
               type="button"
-              className={`answer-btn${answered ? ' on' : ''}`}
+              className={`answer-btn${answered ? ' on' : ''}${lead ? ' is-lead' : ''}`}
               onClick={() => onToggleAnswered(q)}
-              title={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
-              aria-label={answered ? 'Marquer comme non traitée' : 'Marquer comme traitée'}
+              title={answered ? 'Annuler : pas encore répondue' : 'Marquer comme répondue'}
               aria-pressed={answered}
             >
-              ✓
+              {answered ? '✓ Répondu' : 'Répondu'}
             </button>
           )}
           {onHide && (
-            <button
-              type="button"
-              className="hide-btn"
-              onClick={() => onHide(q)}
-              title="Masquer cette question aux étudiants"
-              aria-label="Masquer la question"
-            >
-              ⊘
-            </button>
+            <span className="card-menu-anchor" ref={menu.anchorRef}>
+              <button
+                type="button"
+                className="card-more"
+                onClick={menu.toggle}
+                aria-label="Plus d'actions sur cette question"
+                title="Plus d'actions"
+                aria-expanded={menu.open}
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+              </button>
+              {menu.open && (
+                <span className="card-menu" role="menu">
+                  <button type="button" role="menuitem" className="menu-item" onClick={() => { menu.close(); onHide(q) }}>
+                    Masquer aux étudiants
+                  </button>
+                </span>
+              )}
+            </span>
           )}
         </div>
       )}
     </motion.li>
   )
+}
+
+/**
+ * Petit menu d'une carte : bouton ⋯, clic droit (ordinateur) ou appui long (téléphone).
+ * Se ferme au clic à l'extérieur ou avec Échap.
+ */
+function useCardMenu(enabled) {
+  const [open, setOpen] = useState(false)
+  const anchorRef = useRef(null)
+  const press = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (e) => { if (!anchorRef.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    anchorRef.current?.querySelector('.card-menu button')?.focus({ preventScroll: true })
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  useEffect(() => () => clearTimeout(press.current), [])
+
+  const cancel = () => clearTimeout(press.current)
+  const isControl = (e) => !!e.target.closest?.('button, a, input')
+  const triggers = enabled
+    ? {
+        onContextMenu: (e) => {
+          if (isControl(e)) return
+          e.preventDefault()
+          setOpen(true)
+        },
+        onPointerDown: (e) => {
+          if (e.pointerType !== 'touch' || isControl(e)) return
+          cancel()
+          press.current = setTimeout(() => setOpen(true), LONG_PRESS_MS)
+        },
+        onPointerUp: cancel,
+        onPointerCancel: cancel,
+        onPointerLeave: cancel,
+        onPointerMove: (e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 6 || Math.abs(e.movementY) > 6)) cancel() },
+      }
+    : {}
+  return { open, anchorRef, triggers, toggle: () => setOpen((o) => !o), close: () => setOpen(false) }
 }

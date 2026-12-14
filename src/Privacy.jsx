@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <main className="legal">
       <header className="legal-top">
-        <Link to="/" aria-label="Clario AI, retour à l’accueil"><Logo size="md" /></Link>
+        <Logo size="md" />
         <Link className="legal-back" to="/">← Retour à l’accueil</Link>
       </header>
 

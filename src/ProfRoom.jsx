@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from './supabase.js'
-import LostRing, { lostPercent } from './LostRing.jsx'
+import LostRing, { LostBar, lostPercent } from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
-import Logo from './Logo.jsx'
-import { ClarioSymbol } from './ClarioLogo.jsx'
-import { Crumbs } from './ProfHeader.jsx'
+import Menu, { MenuItem } from './Menu.jsx'
+import GoogleButton from './GoogleButton.jsx'
 import { profRoomPath } from './profRooms.js'
 import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
@@ -21,7 +20,7 @@ import { saveWithGoogle } from './googleAuth.js'
 import { authErrorMessage } from './authErrors.js'
 import useAnalysisStatus, { formatLeft } from './useAnalysisStatus.js'
 import { ReactionEditor, ReactionQuickPanel } from './ReactionSettings.jsx'
-import { DEFAULT_SETTINGS, STYLES, styleOf } from './reactions.js'
+import { DEFAULT_SETTINGS } from './reactions.js'
 
 const REFRESH_MS = 15000
 const QUESTIONS_POLL_MS = 3000
@@ -30,17 +29,24 @@ const MAX_FLOATS_PER_UPDATE = 15
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Refus du serveur dont le message se suffit (sans « Analyse impossible : »)
 const CLEAR_REFUSALS = new Set(['busy', 'prof_daily', 'global_daily', 'trial_limit', 'trial_daily', 'trial_expired'])
-// Refus qui proposent l'enregistrement avec Google (prof en essai)
-const GOOGLE_REFUSALS = new Set(['trial_limit', 'trial_daily', 'trial_expired'])
+// Téléphone du prof : une colonne, onglets « Questions » / « Thèmes IA »
+const PHONE_QUERY = '(max-width: 899px)'
 
-export default function ProfRoom({ room, session, sessionNumber, onEndSession, nudge, reactionSettings = DEFAULT_SETTINGS, onSaveReactions }) {
+export default function ProfRoom({ room, session, onEndSession, nudge, reactionSettings = DEFAULT_SETTINGS, onSaveReactions }) {
   // Réactions sur l'écran projeté : 'animees' (flottants), 'discretes' (compteurs), 'masquees'
   const screen = reactionSettings.screen
   const screenRef = useRef(screen)
   screenRef.current = screen
-  const [rxOpen, setRxOpen] = useState(false)     // panneau rapide « Réactions »
-  const [rxEditor, setRxEditor] = useState(false) // éditeur complet, par-dessus l'écran
-  const rxRef = useRef(null)
+  const navigate = useNavigate()
+  // Panneau ouvert depuis la barre : 'reactions' | 'sound' | 'subject' | 'trial' | null
+  const [panel, setPanel] = useState(null)
+  const panelRef = useRef(null)
+  const [rxEditor, setRxEditor] = useState(false) // éditeur complet des réactions, par-dessus l'écran
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [tab, setTab] = useState('questions')    // téléphone : 'questions' | 'themes'
+  // Sujet du jour : affiché dans la barre, modifiable depuis ⋯
+  const [subject, setSubject] = useState(session.subject ?? null)
+  useEffect(() => { setSubject(session.subject ?? null) }, [session.subject])
   const phaseKey = `clario_phase_${session.id}`
   const [phase, setPhase] = useState(() => localStorage.getItem(phaseKey) || 'accueil')
   const [members, setMembers] = useState(0)
@@ -81,8 +87,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [revealing, setRevealing] = useState(false)   // questions qui redeviennent nettes
   const [panelReady, setPanelReady] = useState(true)
   const [panelKey, setPanelKey] = useState(0)
-  const [logoReplay, setLogoReplay] = useState(0) // analyse IA terminée : le petit logo se redessine
-  const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text, action?: 'google' }
+  const [aiMessage, setAiMessage] = useState(null)    // { type: 'error' | 'info', text }
   const { trial } = useProf()
   const [saving, setSaving] = useState(false)
   // Délai avant la prochaine analyse, analyses restantes, fin de l'essai (vérifiés par le serveur)
@@ -101,9 +106,6 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   const [soundOn, setSoundOn] = useState(sound.isEnabled())
   const [volume, setVolume] = useState(sound.getVolume())
   const { items: floats, spawn, done: floatDone } = useFloats()
-  // Écrans étroits : volume et « Tester le son » regroupés dans un menu ⋯
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreRef = useRef(null)
 
   const phaseRef = useRef(phase)
   phaseRef.current = phase
@@ -133,23 +135,24 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   }, [])
   const elapsedMin = Math.max(0, Math.floor((now - new Date(session.started_at)) / 60000))
   const elapsed = elapsedMin < 60 ? `${elapsedMin} min` : `${Math.floor(elapsedMin / 60)} h ${String(elapsedMin % 60).padStart(2, '0')}`
-  const startedAt = new Date(session.started_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  const sessionLabel = sessionNumber ? ` · Séance ${sessionNumber}` : ''
 
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
-  // Menu ⋯ : se ferme au clic à l'extérieur ou avec Échap
+  // Panneau de la barre : se ferme au clic à l'extérieur ou avec Échap
   useEffect(() => {
-    if (!moreOpen) return undefined
-    const onDown = (e) => { if (!moreRef.current?.contains(e.target)) setMoreOpen(false) }
-    const onKey = (e) => { if (e.key === 'Escape') setMoreOpen(false) }
+    if (!panel) return undefined
+    const onDown = (e) => {
+      if (!panelRef.current?.contains(e.target) && !e.target.closest?.('.session-menu')) setPanel(null)
+    }
+    const onKey = (e) => { if (e.key === 'Escape') setPanel(null) }
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
+    panelRef.current?.querySelector('input, button:not(.session-pop-close)')?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [moreOpen])
+  }, [panel])
 
   // Le navigateur n'autorise le son qu'après un geste : premier clic n'importe où
   useEffect(() => {
@@ -211,24 +214,13 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     else sound.play(fresh[0])
   }, [reactions, loaded, spawn])
 
-  // Panneau « Réactions » : se ferme au clic à l'extérieur ou avec Échap
+  // Éditeur des réactions et confirmation de fin : Échap ferme
   useEffect(() => {
-    if (!rxOpen) return undefined
-    const onDown = (e) => { if (!rxRef.current?.contains(e.target)) setRxOpen(false) }
-    const onKey = (e) => { if (e.key === 'Escape') setRxOpen(false) }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [rxOpen])
-  useEffect(() => {
-    if (!rxEditor) return undefined
-    const onKey = (e) => { if (e.key === 'Escape') setRxEditor(false) }
+    if (!rxEditor && !confirmEnd) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') { setRxEditor(false); setConfirmEnd(false) } }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [rxEditor])
+  }, [rxEditor, confirmEnd])
 
   const loadThemes = useCallback(async () => {
     const query = (columns) => supabase
@@ -307,7 +299,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   }
 
   async function analyse() {
-    if (analysing || revealing || quota.waitSeconds > 0 || quota.expired) return
+    if (analysing || revealing || quota.waitSeconds > 0 || quota.expired || quota.status?.remaining === 0) return
     sound.unlock()
     setAiMessage(null)
     setPanelReady(false)
@@ -344,11 +336,10 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
       setPanelReady(true)
       // Délai de la séance : le compte à rebours du bouton suffit
       if (errorCode === 'cooldown') return
+      // Essai épuisé ou terminé : le bouton devient « Enregistrer avec Google pour regrouper »
       setAiMessage({
         type: 'error',
-        text: CLEAR_REFUSALS.has(errorCode) ? errorText : `Analyse impossible : ${errorText}`,
-        // Essai épuisé ou terminé : on propose l'enregistrement Google
-        action: GOOGLE_REFUSALS.has(errorCode) ? 'google' : undefined,
+        text: CLEAR_REFUSALS.has(errorCode) ? errorText : `Regroupement impossible : ${errorText}`,
       })
       return
     }
@@ -361,12 +352,13 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     // Les questions redeviennent nettes une par une, puis le bloc Thèmes arrive
     setRevealing(true)
     sound.play('tada')
-    setLogoReplay((n) => n + 1)
     const revealMs = revealDuration(questions.length)
     timers.current.push(setTimeout(() => {
       setRevealing(false)
       setPanelKey((k) => k + 1)
       setPanelReady(true)
+      // Téléphone : on montre les thèmes dès qu'ils sont prêts
+      if (window.matchMedia?.(PHONE_QUERY).matches) setTab('themes')
     }, revealMs))
   }
 
@@ -375,6 +367,17 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     localStorage.setItem(phaseKey, 'cours')
     setPhase('cours')
   }
+
+  // Accueil : le mur s'affiche tout seul à la première question qui arrive
+  const seenCount = useRef(null)
+  useEffect(() => {
+    if (phase !== 'accueil' || !loaded) return
+    if (seenCount.current === null) { seenCount.current = questions.length; return }
+    if (questions.length > seenCount.current) {
+      localStorage.setItem(phaseKey, 'cours')
+      setPhase('cours')
+    }
+  }, [phase, loaded, questions.length, phaseKey])
 
   function toggleSound() {
     const next = !soundOn
@@ -393,9 +396,29 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     else document.documentElement.requestFullscreen?.()
   }
 
+  const [ending, setEnding] = useState(false)
   async function endSession() {
+    setEnding(true)
     const problem = await onEndSession()
-    if (problem) setAiMessage({ type: 'error', text: problem })
+    setEnding(false)
+    if (problem) {
+      setConfirmEnd(false)
+      setAiMessage({ type: 'error', text: problem })
+    }
+  }
+
+  // Sujet du jour (facultatif, 120 caractères au plus, vérifié par le serveur). Renvoie true si enregistré.
+  async function saveSubject(draft) {
+    const next = draft.replace(/\s+/g, ' ').trim() || null
+    if (next === subject) return true
+    const { data, error } = await supabase.rpc('set_session_subject', { p_session_id: session.id, p_subject: next })
+    if (error) {
+      setAiMessage({ type: 'error', text: `Impossible de modifier le sujet du jour : ${error.message}` })
+      return false
+    }
+    setSubject(data && typeof data === 'object' && 'subject' in data ? data.subject : next)
+    nudge?.('sessions')
+    return true
   }
 
   // Applique tout de suite un changement local ; le retire si le serveur refuse
@@ -479,268 +502,159 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   useEffect(() => () => clearTimeout(undoTimer.current), [])
   useEffect(() => { if (hiddenQuestions.length === 0) setHiddenOpen(false) }, [hiddenQuestions.length])
 
-  // « ← Salle » : quitte l'écran sans terminer la séance (elle continue)
-  const backLink = <Link className="pf-btn-ghost" to={profRoomPath(room.id)}>← Salle</Link>
-  // Essai : pastille discrète (l'écran est projeté devant la classe)
-  const trialPill = trial && (
+  // ---------- Regrouper avec l'IA : un seul bouton (colonne de droite ; en bas sur téléphone) ----------
+  const waitSeconds = quota.waitSeconds
+  const remaining = quota.status?.remaining
+  // Essai : plus de regroupement possible → le bouton propose l'enregistrement avec Google
+  const noneLeft = remaining === 0
+  const trialBlocked = !!trial && (quota.expired || noneLeft)
+  const aiLabel = analysing || revealing ? 'Regroupement en cours…'
+    : trialBlocked ? (saving ? 'Redirection vers Google…' : 'Enregistrer avec Google pour regrouper')
+    : quota.expired ? 'Essai terminé'
+    : noneLeft ? 'Plus de regroupement aujourd’hui'
+    : waitSeconds > 0 ? `Prochain regroupement dans ${waitSeconds} s`
+    : 'Regrouper avec l’IA'
+  const aiDisabled = analysing || revealing || saving || (!trialBlocked && (waitSeconds > 0 || quota.expired || noneLeft))
+  const plural = remaining > 1 ? 's' : ''
+  const lastAt = themes.reduce((max, t) => Math.max(max, new Date(t.created_at).getTime() || 0), 0)
+  const lastMin = lastAt ? Math.max(0, Math.floor((now - lastAt) / 60000)) : null
+  const quotaText = [
+    lastMin !== null && (lastMin < 1 ? 'Dernier regroupement à l’instant' : `Dernier regroupement il y a ${lastMin} min`),
+    quota.status == null || quota.expired || !remaining ? null
+      : quota.status.trial ? `${remaining} restant${plural} pendant l’essai`
+      : `${remaining} restant${plural} aujourd’hui`,
+  ].filter(Boolean).join(' · ')
+  const aiButton = (
     <button
       type="button"
-      className="pf-trial-chip"
-      onClick={save}
-      disabled={saving}
-      title="Mode essai : enregistrez-vous avec Google pour garder cette salle"
+      className={`ai-button${aiDisabled && !analysing && !revealing ? ' waiting' : ''}${trialBlocked ? ' is-google' : ''}`}
+      onClick={trialBlocked ? save : analyse}
+      disabled={aiDisabled}
+      aria-live="polite"
     >
-      {saving ? 'Redirection…' : 'Essai · Enregistrer'}
+      {aiLabel}
     </button>
   )
-  // Bouton « Analyser » : compte à rebours, essai terminé ; analyses restantes, discrètes
-  const waitSeconds = quota.waitSeconds
-  const analyseLabel = analysing ? 'Analyse en cours…'
-    : quota.expired ? 'Essai terminé'
-    : waitSeconds > 0 ? `Prochaine analyse dans ${waitSeconds} s`
-    : '✦ Analyser avec l’IA'
-  const remaining = quota.status?.remaining
-  const plural = remaining > 1 ? 's' : ''
-  const quotaText = quota.status == null ? ''
-    : quota.status.trial
-      ? [
-          quota.expired ? 'Essai terminé' : `Essai : ${remaining} analyse${plural} restante${plural}`,
-          !quota.expired && quota.trialLeftMs != null && `salle active encore ${formatLeft(quota.trialLeftMs)}`,
-        ].filter(Boolean).join(' · ')
-      : `${remaining} analyse${plural} restante${plural} aujourd’hui`
-  const googleAction = aiMessage?.action === 'google' && trial && (
-    <button type="button" className="banner-action" onClick={save} disabled={saving}>
-      {saving ? 'Redirection vers Google…' : 'Enregistrer avec Google'}
-    </button>
+  const aiBlock = (
+    <div className="ai-block">
+      {aiButton}
+      {quotaText && <p className="ai-quota">{quotaText}</p>}
+    </div>
   )
 
-  // Sujet du jour : affiché sous le titre, modifiable pendant la séance (✎)
-  const subjectEditor = (
-    <SessionSubject
-      session={session}
-      nudge={nudge}
-      onError={(text) => setAiMessage({ type: 'error', text })}
-    />
+  const studentsText = `${connectedCount} étudiant${connectedCount > 1 ? 's' : ''}`
+  const trialLeft = quota.trialLeftMs != null && !quota.expired ? formatLeft(quota.trialLeftMs) : null
+  const togglePanel = (name) => setPanel((p) => (p === name ? null : name))
+
+  // ---------- Barre : nom · sujet ; à droite Essai, Plein écran, ⋯ (et le panneau ouvert) ----------
+  const titleLine = (
+    <p className="bar-title">
+      <strong>{room.titre}</strong>
+      {subject && <span className="bar-subject"> · <bdi>{subject}</bdi></span>}
+    </p>
   )
-
-  const connected = `${connectedCount} étudiant${connectedCount > 1 ? 's' : ''} connecté${connectedCount > 1 ? 's' : ''}`
-
-  if (phase === 'accueil') {
-    return (
-      <div className="screen welcome">
-        <div className="pf-halo pf-halo-welcome" aria-hidden="true" />
-        <header className="welcome-top">
-          <Logo size="md" />
-          <Crumbs
-            className="pf-crumbs-seance"
-            crumbs={[{ label: 'Mes salles', to: '/prof' }, { label: room.titre, to: profRoomPath(room.id) }, { label: 'Séance' }]}
-          />
-          <div className="screen-title-wrap">
-            <h2 className="screen-title">{room.titre}{sessionLabel}</h2>
-            {subjectEditor}
-          </div>
-          <span className="pf-live-badge big"><i className="pf-blink" />Séance en cours · {startedAt}</span>
-          <div className="bar-actions">
-            {trialPill}
-            {backLink}
-            <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
-            <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
-            <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
-          </div>
-        </header>
-        {aiMessage?.type === 'error' && <p className="pf-error pf-error-banner" role="alert">{aiMessage.text}{googleAction}</p>}
-        <div className="welcome-body">
-          <div className="qr welcome-qr">
-            <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
-          </div>
-          <div className="welcome-side">
-            <p className="hint">Scannez le QR code ou entrez le code</p>
-            <div className="big-code">{room.code}</div>
-            <p className="welcome-host">sur <b>{window.location.host}</b></p>
-            <div className="welcome-actions">
-              <div className="counter">
-                <span className="pf-ping" aria-hidden="true"><i /><i /></span>
-                {connected}
-              </div>
-              <button className="start-button" onClick={startCourse}>Commencer le cours →</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="screen course">
-      <div className="pf-halo pf-halo-course" aria-hidden="true" />
-      <header className="course-bar">
-        <span className="course-logo" title="Clario AI">
-          <ClarioSymbol key={logoReplay} size={30} animated={logoReplay > 0} title="Clario AI" />
-        </span>
-        <button className="mini-qr" onClick={() => setQrOpen(true)} title="Agrandir le QR code" aria-label="Agrandir le QR code">
-          <QRCodeSVG value={joinUrl} size={96} marginSize={1} bgColor="#FFFFFF" fgColor="#000000" />
+  const barRight = (
+    <div className="bar-right">
+      {trial && (
+        <button
+          type="button"
+          className={`pf-trial-chip${panel === 'trial' ? ' is-open' : ''}`}
+          onClick={() => togglePanel('trial')}
+          aria-expanded={panel === 'trial'}
+          title="Salle d’essai : l’enregistrer avec Google"
+        >
+          {quota.expired ? 'Essai terminé' : trialLeft ? `Essai · ${trialLeft}` : 'Essai'}
         </button>
-        <div className="bar-info">
-          <strong>{room.titre}{sessionLabel}</strong>
-          {subjectEditor}
-          <span>Code <b className="mono">{room.code}</b> · {connected}</span>
-        </div>
-        {live
-          ? <span className="pf-live-badge"><i className="pf-blink" />En direct · {elapsed}</span>
-          : <span className="pf-live-badge off"><i />Connexion…</span>}
-        <div className="bar-actions">
-          {trialPill}
-          {backLink}
-          {onSaveReactions && (
-            <div className="rx-anchor" ref={rxRef}>
-              <button
-                type="button"
-                className={`pf-btn-ghost rx-button${rxOpen ? ' is-open' : ''}`}
-                onClick={() => setRxOpen((o) => !o)}
-                aria-expanded={rxOpen}
-                aria-controls="rx-quick-panel"
-                title="Réactions des étudiants et écran projeté"
-              >
-                Réactions · {STYLES.find((st) => st.key === styleOf(reactionSettings))?.label ?? 'Personnalisé'}
+      )}
+      <button type="button" className="pf-btn-ghost bar-fullscreen" onClick={toggleFullscreen}>Plein écran</button>
+      <Menu label="Options de la séance" className="session-menu">
+        {(close) => (
+          <>
+            {onSaveReactions && (
+              <MenuItem close={close} onClick={() => setPanel('reactions')}>Réactions et écran projeté</MenuItem>
+            )}
+            <MenuItem close={close} onClick={() => setPanel('sound')}>Son · {soundOn ? 'activé' : 'coupé'}</MenuItem>
+            <MenuItem close={close} onClick={() => setPanel('subject')}>Sujet du jour</MenuItem>
+            {hiddenQuestions.length > 0 && (
+              <MenuItem close={close} onClick={() => setHiddenOpen(true)}>
+                Questions masquées · {hiddenQuestions.length}
+              </MenuItem>
+            )}
+            <MenuItem close={close} onClick={() => navigate(profRoomPath(room.id))}>Retour à la salle</MenuItem>
+            <MenuItem close={close} danger onClick={() => setConfirmEnd(true)}>Terminer la séance</MenuItem>
+          </>
+        )}
+      </Menu>
+      {panel && (
+        <div className="session-pop" ref={panelRef} role="dialog" aria-label={POP_TITLES[panel]}>
+          <div className="session-pop-head">
+            <h3>{POP_TITLES[panel]}</h3>
+            <button type="button" className="session-pop-close" onClick={() => setPanel(null)} aria-label="Fermer">×</button>
+          </div>
+          {panel === 'reactions' && (
+            <ReactionQuickPanel
+              settings={reactionSettings}
+              onSave={onSaveReactions}
+              onError={(problem) => setAiMessage({ type: 'error', text: `Réactions non modifiées : ${problem}` })}
+              onCustomize={() => { setPanel(null); setRxEditor(true) }}
+            />
+          )}
+          {panel === 'sound' && (
+            <div className="sound-pop">
+              <button type="button" className="pf-btn-ghost" onClick={toggleSound} aria-pressed={soundOn}>
+                {soundOn ? '🔊 Son activé' : '🔇 Son coupé'}
               </button>
-              {rxOpen && (
-                <div id="rx-quick-panel" className="rx-popover" role="dialog" aria-label="Réactions">
-                  <ReactionQuickPanel
-                    settings={reactionSettings}
-                    onSave={onSaveReactions}
-                    onError={(problem) => setAiMessage({ type: 'error', text: `Réactions non modifiées : ${problem}` })}
-                    onCustomize={() => { setRxOpen(false); setRxEditor(true) }}
-                  />
-                </div>
-              )}
+              <label className="sound-volume">
+                <span>Volume</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={volume}
+                  disabled={!soundOn}
+                  onChange={(e) => { const v = Number(e.target.value); setVolume(v); sound.setVolume(v) }}
+                  onPointerUp={() => sound.play('👍')}
+                  onKeyUp={() => sound.play('👍')}
+                />
+              </label>
+              <button type="button" className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
             </div>
           )}
-          <button
-            className="pf-btn-ghost sound-toggle"
-            onClick={toggleSound}
-            title={soundOn ? 'Couper le son' : 'Activer le son'}
-            aria-label={soundOn ? 'Couper le son' : 'Activer le son'}
-          >
-            {soundOn ? '🔊' : '🔇'}
-          </button>
-          <div className="bar-extra" ref={moreRef}>
-            <button
-              type="button"
-              className="pf-btn-ghost bar-more"
-              onClick={() => setMoreOpen((o) => !o)}
-              aria-label="Plus d'options : volume et test du son"
-              aria-expanded={moreOpen}
-              aria-controls="bar-extra-items"
-              title="Plus d'options"
-            >
-              ⋯
-            </button>
-            <div id="bar-extra-items" className={`bar-extra-items${moreOpen ? ' open' : ''}`}>
-              <input
-                type="range"
-                className="volume-slider"
-                min="0"
-                max="1"
-                step="0.05"
-                value={volume}
-                disabled={!soundOn}
-                aria-label="Volume des sons"
-                title={`Volume : ${Math.round(volume * 100)} %`}
-                onChange={(e) => { const v = Number(e.target.value); setVolume(v); sound.setVolume(v) }}
-                onPointerUp={() => sound.play('👍')}
-                onKeyUp={() => sound.play('👍')}
-              />
-              <button className="pf-btn-ghost" onClick={testSound}>Tester le son</button>
+          {panel === 'subject' && (
+            <SubjectForm subject={subject} onSave={saveSubject} onDone={() => setPanel(null)} />
+          )}
+          {panel === 'trial' && (
+            <div className="trial-pop">
+              <p>
+                {quota.expired
+                  ? 'L’essai de cette salle est terminé.'
+                  : trialLeft ? `Salle d’essai : active encore ${trialLeft}.` : 'Salle d’essai.'}
+                {' '}Enregistrez-la avec Google pour la garder, avec son historique.
+              </p>
+              <GoogleButton onClick={save} busy={saving} label="Enregistrer avec Google" />
             </div>
-          </div>
-          <button className="pf-btn-ghost" onClick={toggleFullscreen}>Plein écran</button>
-          <button className="pf-btn-danger" onClick={endSession}>Terminer la séance</button>
+          )}
         </div>
-      </header>
+      )}
+    </div>
+  )
 
+  const banners = (
+    <>
       {questionsError && <div className="error-banner">⚠️ {questionsError}</div>}
       {aiMessage && (
-        <div className={aiMessage.type === 'error' ? 'error-banner' : 'info-banner'}>
+        <div className={aiMessage.type === 'error' ? 'error-banner' : 'info-banner'} role={aiMessage.type === 'error' ? 'alert' : 'status'}>
           {aiMessage.type === 'error' ? '⚠️ ' : ''}{aiMessage.text}
-          {googleAction}
           <button className="banner-close" onClick={() => setAiMessage(null)} aria-label="Fermer">×</button>
         </div>
       )}
+    </>
+  )
 
-      <main className={`course-main${themes.length > 0 && panelReady ? ' with-themes' : ''}`}>
-        <aside className="course-ring">
-          <p className="ring-kicker">Compréhension</p>
-          <LostRing lost={lost} total={connectedCount} palette="dark" />
-        </aside>
-        <QuestionWall
-          questions={questions}
-          reactions={reactions}
-          scanning={analysing}
-          revealing={revealing}
-          tags={tags}
-          onRankChange={(kind, step) => sound.play(kind, { step })}
-          onToggleAnswered={toggleAnswered}
-          onHide={hideQuestion}
-          offTopicIds={offTopicIds}
-          filterIds={filterIds}
-          filterLabel={filterLabel}
-          onClearFilter={() => setFilter(null)}
-          onRestore={restoreQuestion}
-          screen={screen}
-          labels={reactionSettings.labels}
-          action={
-            <div className="wall-actions">
-              {moderated > 0 && (
-                <span className="moderated-note">
-                  {moderated} message{moderated > 1 ? 's' : ''} retiré{moderated > 1 ? 's' : ''} par la modération
-                </span>
-              )}
-              {hiddenQuestions.length > 0 && (
-                <button type="button" className="hidden-link" onClick={() => setHiddenOpen(true)}>
-                  {hiddenQuestions.length} question{hiddenQuestions.length > 1 ? 's' : ''} masquée{hiddenQuestions.length > 1 ? 's' : ''}
-                </button>
-              )}
-              {quotaText && <span className="ai-quota">{quotaText}</span>}
-              <button
-                className={`ai-button${waitSeconds > 0 || quota.expired ? ' waiting' : ''}`}
-                onClick={analyse}
-                disabled={analysing || revealing || waitSeconds > 0 || quota.expired}
-                aria-live="polite"
-              >
-                {analyseLabel}
-              </button>
-            </div>
-          }
-        />
-        {themes.length > 0 && panelReady && (
-          <ThemesPanel
-            key={panelKey}
-            ranked={rankedThemes}
-            orgQuestions={orgQuestions}
-            offQuestions={offQuestions}
-            analysing={analysing || revealing}
-            waitSeconds={waitSeconds}
-            blocked={quota.expired}
-            onAnalyse={analyse}
-            filter={filter}
-            onFilter={chooseFilter}
-            onToggleAnswered={toggleAnswered}
-            onRestore={restoreQuestion}
-            screen={screen}
-            labels={reactionSettings.labels}
-          />
-        )}
-      </main>
-
-      <FloatLayer items={floats} onDone={floatDone} />
-
-      {undo && (
-        <div className="undo-toast" role="status">
-          Question masquée aux étudiants.
-          <button type="button" onClick={undoHide}>Annuler</button>
-        </div>
-      )}
-
+  // Fenêtres par-dessus l'écran (les deux vues)
+  const overlays = (
+    <>
       {hiddenOpen && (
         <div className="hidden-overlay" onClick={() => setHiddenOpen(false)}>
           <div className="hidden-panel" role="dialog" aria-label="Questions masquées" onClick={(e) => e.stopPropagation()}>
@@ -748,7 +662,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
               <h3>Questions masquées</h3>
               <button className="pf-btn-ghost" onClick={() => setHiddenOpen(false)}>Fermer</button>
             </div>
-            <p className="pf-muted pf-small">Les étudiants ne les voient plus et elles ne sont pas envoyées à l'analyse IA.</p>
+            <p className="pf-muted pf-small">Les étudiants ne les voient plus et l’IA ne les regroupe pas.</p>
             <ul className="hidden-list">
               {hiddenQuestions.map((q) => (
                 <li key={q.id}>
@@ -773,6 +687,138 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         </div>
       )}
 
+      {confirmEnd && (
+        <div className="hidden-overlay" onClick={() => !ending && setConfirmEnd(false)}>
+          <div className="hidden-panel end-panel" role="alertdialog" aria-labelledby="end-title" aria-describedby="end-text" onClick={(e) => e.stopPropagation()}>
+            <h3 id="end-title">Terminer la séance ?</h3>
+            <p id="end-text">Les étudiants ne pourront plus signaler, poser de questions ni réagir. Les questions restent dans l’historique de la salle.</p>
+            <div className="end-actions">
+              <button type="button" className="pf-btn-ghost" onClick={() => setConfirmEnd(false)} disabled={ending} autoFocus>Annuler</button>
+              <button type="button" className="pf-btn-danger" onClick={endSession} disabled={ending}>
+                {ending ? 'Fin de la séance…' : 'Terminer la séance'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+
+  if (phase === 'accueil') {
+    return (
+      <div className="screen welcome">
+        <div className="pf-halo pf-halo-welcome" aria-hidden="true" />
+        <header className="session-bar welcome-top">
+          <div className="bar-info">{titleLine}</div>
+          {barRight}
+        </header>
+        {banners}
+        <div className="welcome-body">
+          <div className="qr welcome-qr">
+            <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
+          </div>
+          <div className="welcome-side">
+            <p className="hint">Scannez le QR code ou entrez le code</p>
+            <div className="big-code">{room.code}</div>
+            <p className="welcome-host">sur <b>{window.location.host}</b></p>
+            <div className="welcome-actions">
+              <div className="counter">
+                <span className="pf-ping" aria-hidden="true"><i /><i /></span>
+                {studentsText} connecté{connectedCount > 1 ? 's' : ''}
+              </div>
+              <button className="start-button" onClick={startCourse}>Voir les questions →</button>
+            </div>
+          </div>
+        </div>
+        {overlays}
+      </div>
+    )
+  }
+
+  const visibleCount = questions.filter((q) => !offTopicIds?.has(q.id)).length
+  return (
+    <div className={`screen course${tab === 'themes' ? ' tab-themes' : ''}`}>
+      <div className="pf-halo pf-halo-course" aria-hidden="true" />
+      <header className="session-bar course-bar">
+        <button className="mini-qr" onClick={() => setQrOpen(true)} title="Agrandir le QR code" aria-label="Agrandir le QR code">
+          <QRCodeSVG value={joinUrl} size={96} marginSize={1} bgColor="#FFFFFF" fgColor="#000000" />
+        </button>
+        <div className="bar-info">
+          {titleLine}
+          <p className="bar-meta">
+            <span>Code <b className="bar-code">{room.code}</b></span> · <span>{studentsText}</span> ·{' '}
+            <span className={`bar-live${live ? '' : ' off'}`}>
+              <i className={live ? 'pf-blink' : undefined} aria-hidden="true" />
+              {live ? elapsed : 'connexion…'}
+            </span>
+          </p>
+        </div>
+        {barRight}
+      </header>
+
+      {banners}
+
+      <main className={`course-main${analysing || revealing ? ' is-busy' : ''}`}>
+        <aside className="course-ring" aria-label="Étudiants perdus">
+          <p className="ring-kicker">Perdus</p>
+          <LostRing lost={lost} total={connectedCount} palette="dark" />
+          <LostBar lost={lost} total={connectedCount} />
+        </aside>
+        <nav className="course-tabs" aria-label="Vues">
+          <button type="button" aria-pressed={tab === 'questions'} onClick={() => setTab('questions')}>
+            Questions · {visibleCount}
+          </button>
+          <button type="button" aria-pressed={tab === 'themes'} onClick={() => setTab('themes')}>
+            Thèmes IA
+          </button>
+        </nav>
+        <QuestionWall
+          questions={questions}
+          reactions={reactions}
+          scanning={analysing}
+          revealing={revealing}
+          tags={tags}
+          onRankChange={(kind, step) => sound.play(kind, { step })}
+          onToggleAnswered={toggleAnswered}
+          onHide={hideQuestion}
+          offTopicIds={offTopicIds}
+          filterIds={filterIds}
+          filterLabel={filterLabel}
+          onClearFilter={() => setFilter(null)}
+          screen={screen}
+          labels={reactionSettings.labels}
+          action={moderated > 0 && (
+            <span className="moderated-note">
+              {moderated} message{moderated > 1 ? 's' : ''} retiré{moderated > 1 ? 's' : ''} par la modération
+            </span>
+          )}
+        />
+        <ThemesPanel
+          key={panelKey}
+          ranked={rankedThemes}
+          orgQuestions={orgQuestions}
+          offQuestions={offQuestions}
+          action={aiBlock}
+          pending={!panelReady}
+          filter={filter}
+          onFilter={(f) => { chooseFilter(f); if (f) setTab('questions') }}
+          onRestore={restoreQuestion}
+        />
+      </main>
+      {/* Téléphone : « Regrouper avec l'IA » fixé en bas (la colonne de droite cache le sien) */}
+      <div className="ai-dock">{aiButton}</div>
+
+      <FloatLayer items={floats} onDone={floatDone} />
+
+      {undo && (
+        <div className="undo-toast" role="status">
+          Question masquée aux étudiants.
+          <button type="button" onClick={undoHide}>Annuler</button>
+        </div>
+      )}
+
+      {overlays}
+
       {qrOpen && (
         <div className="qr-overlay" onClick={() => setQrOpen(false)}>
           <div className="qr overlay-qr">
@@ -786,61 +832,40 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
   )
 }
 
+const POP_TITLES = {
+  reactions: 'Réactions et écran projeté',
+  sound: 'Son',
+  subject: 'Sujet du jour',
+  trial: 'Salle d’essai',
+}
+
 // ---------- Sujet du jour (facultatif, 120 caractères au plus, vérifié par le serveur) ----------
-function SessionSubject({ session, nudge, onError }) {
-  const [shown, setShown] = useState(session.subject ?? null)
-  useEffect(() => { setShown(session.subject ?? null) }, [session.subject])
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
+function SubjectForm({ subject, onSave, onDone }) {
+  const [draft, setDraft] = useState(subject ?? '')
   const [saving, setSaving] = useState(false)
 
-  function open() {
-    setDraft(shown ?? '')
-    setEditing(true)
-  }
-
-  async function save(e) {
+  async function submit(e) {
     e.preventDefault()
-    const next = draft.replace(/\s+/g, ' ').trim() || null
-    if (next === shown) { setEditing(false); return }
     setSaving(true)
-    const { data, error } = await supabase.rpc('set_session_subject', { p_session_id: session.id, p_subject: next })
+    const ok = await onSave(draft)
     setSaving(false)
-    if (error) {
-      onError(`Impossible de modifier le sujet du jour : ${error.message}`)
-      return
-    }
-    setShown(data && 'subject' in data ? data.subject : next)
-    setEditing(false)
-    nudge?.('sessions')
+    if (ok) onDone()
   }
 
-  if (editing) {
-    return (
-      <form className="subject-edit" onSubmit={save}>
-        <input
-          type="text"
-          dir="auto"
-          autoFocus
-          maxLength={120}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); setEditing(false) } }}
-          placeholder="Sujet du jour (facultatif)"
-          aria-label="Sujet du jour"
-          disabled={saving}
-        />
-        <button type="submit" className="pf-btn-ghost" disabled={saving}>{saving ? '…' : 'OK'}</button>
-        <button type="button" className="pf-btn-ghost" onClick={() => setEditing(false)} disabled={saving}>Annuler</button>
-      </form>
-    )
-  }
-  return shown ? (
-    <span className="session-subject">
-      <bdi className="subject-text" title={shown}>{shown}</bdi>
-      <button type="button" className="subject-pencil" onClick={open} aria-label="Modifier le sujet du jour" title="Modifier le sujet du jour">✎</button>
-    </span>
-  ) : (
-    <button type="button" className="subject-add" onClick={open}>+ Sujet du jour</button>
+  return (
+    <form className="subject-form" onSubmit={submit}>
+      <input
+        type="text"
+        dir="auto"
+        maxLength={120}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="Ex. : Récursivité et pile d’appels"
+        aria-label="Sujet du jour"
+        disabled={saving}
+      />
+      <p className="pf-help">Visible par les étudiants. Aide l’IA à repérer le hors sujet.</p>
+      <button type="submit" className="pf-btn-ghost" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
+    </form>
   )
 }

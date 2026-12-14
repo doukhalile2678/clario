@@ -75,8 +75,8 @@ export default function Landing({ join }) {
             <AnalysisDemo />
             <div className="ld-text">
               <h3>L'IA fait le tri pour vous</h3>
-              <p>Un clic sur « Analyser » : les questions sont regroupées par thème et classées par priorité.</p>
-              <Points items={['Jusqu’à 8 thèmes, résumés en une phrase', 'Les hors-sujet mis de côté', 'Relancez l’analyse quand vous voulez']} />
+              <p>Un clic sur « Regrouper avec l’IA » : les questions sont regroupées par thème et classées par priorité.</p>
+              <Points items={['Jusqu’à 8 thèmes, résumés en une phrase', 'Les hors-sujet mis de côté', 'Regroupez à nouveau quand vous voulez']} />
             </div>
           </div>
         </div>

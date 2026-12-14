@@ -8,13 +8,30 @@ const LEVELS = [
   { max: Infinity, color: '#DC2626', dark: '#F87171', label: 'Plus de 50 %' },
 ]
 
-function levelFor(pct) {
+export function levelFor(pct) {
   return LEVELS.find((l) => pct < l.max) ?? LEVELS[LEVELS.length - 1]
 }
 
 /** Même calcul que l'anneau : pourcentage d'étudiants perdus (0 à 100). */
 export function lostPercent(lost, total) {
   return total > 0 ? Math.min(100, Math.round((lost / total) * 100)) : 0
+}
+
+/** Jauge en barre (prof sur téléphone) : mêmes couleurs et même calcul que l'anneau. */
+export function LostBar({ lost, total }) {
+  const pct = lostPercent(lost, total)
+  const shownLost = Math.min(lost, total)
+  return (
+    <div className="lost-bar">
+      <p className="lost-bar-top">
+        <span className="lost-bar-label">Perdus</span>
+        <span className="lost-bar-value">{pct} % <small>· {shownLost} sur {total}</small></span>
+      </p>
+      <div className="lost-bar-track" role="img" aria-label={`Jauge : ${pct} % d'étudiants perdus`}>
+        <i style={{ width: `${pct}%`, background: levelFor(pct).dark }} />
+      </div>
+    </div>
+  )
 }
 
 // palette 'dark' : écrans prof sombres (couleurs lisibles sur fond noir)

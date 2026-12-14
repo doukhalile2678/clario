@@ -129,11 +129,11 @@ function AnalysisScreen({ active }) {
           tags={tags}
           action={
             <span className="ai-button demo-ai-button">
-              {scanning ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}
+              {scanning ? 'Regroupement en cours…' : 'Regrouper avec l’IA'}
             </span>
           }
         />
-        {showPanel && <ThemesPanel key={cycle} ranked={ranked} offQuestions={offQuestions} analysing={false} onAnalyse={() => {}} />}
+        {showPanel && <ThemesPanel key={cycle} ranked={ranked} offQuestions={offQuestions} />}
       </div>
     </BrowserFrame>
   )

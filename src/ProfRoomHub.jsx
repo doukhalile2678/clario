@@ -165,7 +165,7 @@ export function ProfSessionPage() {
 
 function SessionView({ room }) {
   const navigate = useNavigate()
-  const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
+  const { current, loaded, error, reload } = useRoomSessions(room.id)
   const nudgeRef = useRef(null)
   const reactions = useProfReactions(room.id, nudgeRef)
   const nudge = useRoomNudges(room.id, (what) => {
@@ -174,11 +174,8 @@ function SessionView({ room }) {
   })
   nudgeRef.current = nudge
 
-  // Seul « Terminer la séance » la termine. Renvoie un message d'erreur, ou null.
+  // Seul « Terminer la séance » la termine (confirmé dans l'écran de séance). Renvoie un message d'erreur, ou null.
   async function endSession() {
-    const ok = window.confirm(
-      'Terminer la séance ?\n\nLes étudiants ne pourront plus signaler, poser de questions ni réagir. Les questions restent consultables dans l’historique.')
-    if (!ok) return null
     const { error } = await supabase.rpc('end_session', { p_room_id: room.id })
     if (error) return `Impossible de terminer la séance : ${error.message}`
     if (current) localStorage.removeItem(`clario_phase_${current.id}`)
@@ -193,14 +190,11 @@ function SessionView({ room }) {
   // Pas (ou plus) de séance en cours : retour à la salle
   if (!current) return <Navigate to={profRoomPath(room.id)} replace />
 
-  // Numéro de la séance dans la matière (1 = la première)
-  const number = sessions.filter((s) => new Date(s.started_at) <= new Date(current.started_at)).length
   return (
     <ProfRoom
       key={current.id}
       room={room}
       session={current}
-      sessionNumber={number}
       onEndSession={endSession}
       nudge={nudge}
       reactionSettings={reactions.settings}
