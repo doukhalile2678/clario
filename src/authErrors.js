@@ -1,5 +1,7 @@
 // Messages d'erreur de connexion (Google, essai sans compte) en français, compréhensibles par tous
-import { LINK_CONFLICT_CODES } from './googleAuth.js'
+
+/** Erreurs de liaison quand le compte Google est déjà utilisé sur Clario. */
+export const LINK_CONFLICT_CODES = new Set(['identity_already_exists', 'email_exists', 'user_already_exists'])
 
 function messageFor(code, msg, status) {
   if (status === 429 || code.startsWith('over_') || msg.includes('rate limit') || msg.includes('too many')) {
@@ -32,6 +34,9 @@ function messageFor(code, msg, status) {
 /** Erreur renvoyée par supabase-js (connexion anonyme, Google, liaison, transfert). */
 export function authErrorMessage(error) {
   if (!error) return ''
+  // Messages déjà rédigés pour le prof : fonction SQL (raise exception) ou appli (new Error)
+  if (error.code === 'P0001' && error.message) return error.message
+  if (error.name === 'Error' && error.message) return error.message
   const known = messageFor(error.code ?? '', (error.message ?? '').toLowerCase(), error.status)
   return known ?? `Une erreur est survenue : ${error.message}`
 }

@@ -2637,7 +2637,6 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   border-radius: 16px;
   background: #1C2116;
 }
-.pf-trial.conflict { border-color: #5A3A12; background: #241A0E; }
 .pf-trial-text { margin: 0; flex: 1 1 320px; display: flex; flex-direction: column; gap: 2px; font-size: .9375rem; line-height: 1.5; color: #D8DAD3; }
 .pf-trial-text strong { color: #F4F4F1; }
 .pf-trial .google-btn { flex: none; }
@@ -2667,6 +2666,23 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
   background: transparent; border: none; color: inherit; font-size: 1.3rem; padding: 0 8px; cursor: pointer;
 }
+
+/* Même message, affiché par l'appli au retour de Google, au-dessus de n'importe quelle page */
+.app-notice {
+  position: fixed;
+  z-index: 1000;
+  top: 78px; /* sous l'en-tête des pages prof */
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100vw - 32px));
+  margin: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  font-family: inherit;
+}
+.app-notice.info { background: #14301F; color: #4ADE80; }
+.app-notice.error { background: #3A1512; color: #FFB4A9; }
 
 /* Séance projetée : pastille discrète, et bouton Google dans un bandeau d'erreur */
 .pf-trial-chip {

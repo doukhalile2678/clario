@@ -1,26 +1,84 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import Logo from './Logo.jsx'
-import { isTrialProf } from './googleAuth.js'
+import { forgetPendingUpgrade, handleGoogleReturn, isTrialProf, ROOMS_CHANGED_KEY } from './googleAuth.js'
+import { authErrorMessage } from './authErrors.js'
 
-const AuthContext = createContext({ user: null, loading: true })
+const AuthContext = createContext({ user: null, loading: true, busyText: '', notice: null, roomsVersion: 0, goHome: false })
 
-/** Session Supabase partagée par toutes les pages (lue une seule fois, puis suivie). */
+// Délai maximal du démarrage (retour de Google, transfert de salle) : ensuite, l'appli s'affiche
+const START_TIMEOUT_MS = 20000
+const SLOW_TEXT = 'Le serveur met trop de temps à répondre. Rechargez la page pour réessayer : votre salle d’essai n’est pas perdue.'
+
+/**
+ * Session Supabase partagée par toutes les pages (lue une seule fois, puis suivie).
+ * Au démarrage, le retour de Google est terminé avant d'afficher les pages
+ * (salle d'essai ajoutée au compte, connexion au compte Google déjà inscrit…).
+ */
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ user: null, loading: true })
+  const [busyText, setBusyText] = useState('')       // message pendant l'attente au démarrage
+  const [notice, setNotice] = useState(null)         // { type: 'info' | 'error', text } : affiché une fois
+  const [roomsVersion, setRoomsVersion] = useState(0) // salles ajoutées au compte : listes à recharger
+  // Après un passage à Google : ouvrir « Mes salles » (redirection faite par App, avant toute page)
+  const [goHome, setGoHome] = useState(false)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setState({ user: data.session?.user ?? null, loading: false })
-    })
+    let alive = true
+    let ready = false
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setState({ user: session?.user ?? null, loading: false })
+      if (alive) setState({ user: session?.user ?? null, loading: !ready })
     })
-    return () => data.subscription.unsubscribe()
+
+    // Résultat du démarrage. Une réponse arrivée après le délai maximal s'applique quand même.
+    async function finish(result) {
+      const first = !ready
+      ready = true
+      clearTimeout(guard)
+      const { data: current } = await supabase.auth.getSession()
+      if (!alive) return
+      setBusyText('')
+      if (result.notice) setNotice(result.notice)
+      if (result.roomsChanged) setRoomsVersion((v) => v + 1)
+      // Après un passage à Google : « Mes salles » (l'ancienne page d'essai n'a plus de sens)
+      if (result.goHome && window.location.pathname.replace(/\/+$/, '') !== '/prof') setGoHome(true)
+      if (first || result.goHome) setState({ user: current.session?.user ?? null, loading: false })
+    }
+
+    // Jamais bloqué sur « Chargement… »
+    const guard = setTimeout(() => finish({ notice: { type: 'error', text: SLOW_TEXT } }), START_TIMEOUT_MS)
+
+    supabase.auth.getSession()
+      .then(({ data: current }) => handleGoogleReturn(current.session?.user ?? null, (text) => { if (alive) setBusyText(text) }))
+      .catch((e) => ({ notice: { type: 'error', text: authErrorMessage(e) } }))
+      .then((result) => {
+        // Départ vers Google : la page va changer, l'écran d'attente reste
+        if (alive && !result.redirecting) finish(result)
+      })
+
+    // Autre onglet : salle d'essai ajoutée au compte → listes à recharger
+    const onStorage = (e) => {
+      if (e.key === ROOMS_CHANGED_KEY) setRoomsVersion((v) => v + 1)
+    }
+    window.addEventListener('storage', onStorage)
+
+    return () => {
+      alive = false
+      clearTimeout(guard)
+      data.subscription.unsubscribe()
+      window.removeEventListener('storage', onStorage)
+    }
   }, [])
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>
+  const dismissNotice = useCallback(() => setNotice(null), [])
+  const homeReached = useCallback(() => setGoHome(false), [])
+
+  return (
+    <AuthContext.Provider value={{ ...state, busyText, notice, dismissNotice, roomsVersion, goHome, homeReached }}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
 export const useAuth = () => useContext(AuthContext)
@@ -44,12 +102,13 @@ export function useProf() {
 /** Pages prof : sans connexion, on passe par /prof/connexion puis on revient ici. */
 export function RequireProf({ children }) {
   const { prof, loading } = useProf()
+  const { busyText } = useAuth()
   const location = useLocation()
   if (loading) {
     return (
       <main className="page">
         <Logo size="lg" animated />
-        <p className="info">Chargement…</p>
+        <p className="info" role="status">{busyText || 'Chargement…'}</p>
       </main>
     )
   }
@@ -57,6 +116,26 @@ export function RequireProf({ children }) {
     return <Navigate to="/prof/connexion" replace state={{ from: location.pathname + location.search }} />
   }
   return children
+}
+
+/**
+ * Message du retour de Google (salle ajoutée, enregistrement annulé, erreur…),
+ * affiché une seule fois, sur n'importe quelle page. Les réussites disparaissent seules.
+ */
+export function AuthNotice() {
+  const { notice, dismissNotice } = useAuth()
+  useEffect(() => {
+    if (notice?.type !== 'info') return undefined
+    const timer = setTimeout(dismissNotice, 10000)
+    return () => clearTimeout(timer)
+  }, [notice, dismissNotice])
+  if (!notice) return null
+  return (
+    <div className={`pf-notice app-notice ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+      <span>{notice.text}</span>
+      <button type="button" className="pf-notice-close" onClick={dismissNotice} aria-label="Fermer">×</button>
+    </div>
+  )
 }
 
 const LEAVE_TRIAL_WARNING =
@@ -72,6 +151,7 @@ export async function signOutProf() {
   if (isTrialProf(data.session?.user) && !window.confirm(LEAVE_TRIAL_WARNING)) return false
   localStorage.removeItem('clario_prof_open_room')
   localStorage.removeItem('clario_prof_room')
+  forgetPendingUpgrade()
   await supabase.auth.signOut()
   return true
 }

@@ -1,7 +1,7 @@
-import { useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { RequireProf, useProf } from './auth.jsx'
+import { AuthNotice, RequireProf, useAuth, useProf } from './auth.jsx'
 import { DashboardPage, ProfLoginPage } from './Prof.jsx'
 import { ProfRoomPage, ProfSessionPage } from './ProfRoomHub.jsx'
 import { CoursesPage, homeRedirect, RoomPage, StudentHome } from './Student.jsx'
@@ -81,7 +81,10 @@ const isProtected = (path) => path === '/prof' || path.startsWith('/prof/salles/
  */
 function useRedirect(location) {
   const { prof, loading } = useProf()
+  const { goHome } = useAuth()
   const path = location.pathname.replace(/\/+$/, '') || '/'
+  // Salle d'essai ajoutée au compte Google : « Mes salles », quelle que soit la page de retour
+  if (goHome && path !== '/prof') return { to: '/prof' }
   if (path === '/') {
     const to = homeRedirect(location)
     return to && { to }
@@ -106,13 +109,21 @@ function useRedirect(location) {
 export default function App() {
   const location = useLocation()
   const redirect = useRedirect(location)
+  const { goHome, homeReached } = useAuth()
+  useEffect(() => {
+    if (goHome && location.pathname.replace(/\/+$/, '') === '/prof') homeReached()
+  }, [goHome, location.pathname, homeReached])
   if (redirect) return <Navigate to={redirect.to} state={redirect.state} replace />
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <Page key={location.pathname} pathname={location.pathname}>
-        <AppRoutes location={location} />
-      </Page>
-    </AnimatePresence>
+    <>
+      {/* Message du retour de Google (salle ajoutée, annulation…), sur n'importe quelle page */}
+      <AuthNotice />
+      <AnimatePresence mode="wait" initial={false}>
+        <Page key={location.pathname} pathname={location.pathname}>
+          <AppRoutes location={location} />
+        </Page>
+      </AnimatePresence>
+    </>
   )
 }
 

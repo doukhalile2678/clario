@@ -5,7 +5,7 @@ import ProfRoom from './ProfRoom.jsx'
 import RoomOffline from './RoomOffline.jsx'
 import useRoomSessions from './useRoomSessions.js'
 import { useRoomNudges } from './realtime.js'
-import { signOutProf, useProf } from './auth.jsx'
+import { signOutProf, useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { deleteRoom, profRoomPath, renameRoom, sessionPath } from './profRooms.js'
 import Logo from './Logo.jsx'
@@ -16,6 +16,7 @@ import Logo from './Logo.jsx'
  */
 function useProfRoom(id) {
   const { prof } = useProf()
+  const { roomsVersion } = useAuth() // salle d'essai ajoutée au compte dans un autre onglet
   const profId = prof?.id
   const [state, setState] = useState({ room: null, error: '', loaded: false })
 
@@ -34,7 +35,7 @@ function useProfRoom(id) {
         setState({ room: data ?? null, error: error ? `Impossible de charger la salle : ${error.message}` : '', loaded: true })
       })
     return () => { alive = false }
-  }, [id, profId])
+  }, [id, profId, roomsVersion])
 
   const setRoom = useCallback((room) => setState((s) => ({ ...s, room })), [])
   return { ...state, setRoom }

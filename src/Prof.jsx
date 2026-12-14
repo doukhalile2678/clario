@@ -5,9 +5,9 @@ import ProfHeader from './ProfHeader.jsx'
 import Logo from './Logo.jsx'
 import AccountBanner from './AccountBanner.jsx'
 import GoogleButton from './GoogleButton.jsx'
-import { authErrorMessage, googleReturnMessage } from './authErrors.js'
-import { clearGoogleReturn, continueWithGoogle, getGoogleReturn, startTrial, TRIAL_ROOM_MESSAGE } from './googleAuth.js'
-import { signOutProf, useProf } from './auth.jsx'
+import { authErrorMessage } from './authErrors.js'
+import { continueWithGoogle, startTrial, TRIAL_ROOM_MESSAGE } from './googleAuth.js'
+import { signOutProf, useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { profRoomPath, sessionPath } from './profRooms.js'
 import { trialExpired } from './useAnalysisStatus.js'
@@ -19,13 +19,8 @@ export function ProfLoginPage() {
   const navigate = useNavigate()
   usePageTitle('Connexion')
   const [busy, setBusy] = useState('') // '' | 'google' | 'trial'
-  // Retour de Google en erreur (connexion annulée, fournisseur pas encore activé…)
-  const [error, setError] = useState(() => {
-    const ret = getGoogleReturn()
-    if (!ret?.error) return ''
-    clearGoogleReturn()
-    return googleReturnMessage(ret.error)
-  })
+  // (Retour de Google en erreur : message affiché par l'appli, AuthNotice)
+  const [error, setError] = useState('')
 
   // Connecté (Google ou essai) : retour à la page demandée au départ (ou « Mes salles »)
   if (!loading && prof) return <Navigate to={location.state?.from || '/prof'} replace />
@@ -79,6 +74,7 @@ export function ProfLoginPage() {
 // ---------- « Mes salles » : une salle = une matière ----------
 export function DashboardPage() {
   const { prof: user, displayName, trial } = useProf()
+  const { roomsVersion } = useAuth() // salle d'essai ajoutée au compte (cet onglet ou un autre)
   usePageTitle('Mes salles')
   const [rooms, setRooms] = useState(null) // null = chargement
   const [sessionsByRoom, setSessionsByRoom] = useState({})
@@ -127,7 +123,7 @@ export function DashboardPage() {
     }
   }, [user.id])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, roomsVersion])
 
   async function logout() {
     await signOutProf()
@@ -151,7 +147,7 @@ export function DashboardPage() {
       <ProfHeader displayName={displayName} trial={trial} onLogout={logout} />
 
       <main className="pf-main pf-dashboard">
-        <AccountBanner trial={trial} expired={!!rooms?.some((r) => trialExpired(r))} onRoomsChanged={load} />
+        <AccountBanner trial={trial} expired={!!rooms?.some((r) => trialExpired(r))} />
         <div className="pf-title-row">
           <div>
             <h1 className="pf-h1">Mes salles</h1>
