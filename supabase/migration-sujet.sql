@@ -20,14 +20,16 @@ alter table public.sessions drop constraint if exists sessions_subject_check;
 alter table public.sessions add constraint sessions_subject_check
   check (subject is null or char_length(subject) between 1 and 120);
 
--- Sujet nettoyé : espaces (et retours à la ligne) réduits, vide = pas de sujet
+-- Sujet nettoyé : espaces (et retours à la ligne) réduits, vide = pas de sujet.
+-- Mêmes espaces que \s côté appli (dont l'espace insécable), quelle que soit la locale.
 create or replace function private.clean_subject(p_subject text)
 returns text
 language plpgsql immutable
 set search_path = public
 as $$
 declare
-  v text := nullif(btrim(regexp_replace(coalesce(p_subject, ''), '[[:space:][:cntrl:]]+', ' ', 'g')), '');
+  v text := nullif(btrim(regexp_replace(coalesce(p_subject, ''),
+    '[[:space:][:cntrl:]\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', ' ', 'g')), '');
 begin
   if v is not null and char_length(v) > 120 then
     raise exception 'Le sujet du jour est trop long (120 caractères au plus).' using errcode = 'P0001';
@@ -140,17 +142,17 @@ begin
     raise exception 'Seul le prof de la salle peut reclasser une question.' using errcode = 'P0001';
   end if;
 
-  -- Bloc « Hors sujet » (et ancien thème intitulé « Hors sujet ») de la séance
+  -- Bloc « Hors sujet » (et ancien thème intitulé « Hors sujet », comme le lit l'appli) de la séance
   update public.themes
   set question_ids = array_remove(question_ids, p_question_id)
   where session_id = v_session
     and p_question_id = any(question_ids)
-    and (kind = 'hors_sujet' or (kind = 'sujet' and titre ~* '^hors[[:space:]-]*sujet$'));
+    and (kind = 'hors_sujet' or (kind = 'sujet' and btrim(titre) ~* '^hors[[:space:]-]*sujet$'));
 
   delete from public.themes
   where session_id = v_session
     and cardinality(question_ids) = 0
-    and (kind = 'hors_sujet' or (kind = 'sujet' and titre ~* '^hors[[:space:]-]*sujet$'));
+    and (kind = 'hors_sujet' or (kind = 'sujet' and btrim(titre) ~* '^hors[[:space:]-]*sujet$'));
 end;
 $$;
 
