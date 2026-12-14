@@ -2386,12 +2386,13 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
 .ld-hero3 {
   position: relative;
   overflow: hidden;
-  min-height: calc(100svh - 64px);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: var(--s-5);
-  padding: var(--s-7) var(--s-5) var(--s-7);
+  padding: calc(var(--s-7) * 2) var(--s-5) var(--s-7);
   text-align: center;
 }
+/* La section suivante colle au bloc : 48 px d'écart en tout, pas 148 */
+.ld-hero3 + .ld-section { padding-top: 0; }
 .ld-hero3-glow {
   position: absolute; left: 50%; top: -300px; width: 900px; height: 700px; margin-left: -450px;
   border-radius: 50%; pointer-events: none;
@@ -2437,7 +2438,7 @@ body.prof .start-button { padding: clamp(10px, 2.2vh, 18px) clamp(18px, 2.4vw, 3
 @media (max-width: 560px) {
   .ld-wrap.ld-nav-inner { padding-left: var(--s-4); padding-right: var(--s-4); }
   .ld-nav-actions { gap: var(--s-3); }
-  .ld-hero3 { min-height: 0; justify-content: flex-start; gap: var(--s-4); padding: var(--s-6) var(--s-4) var(--s-7); }
+  .ld-hero3 { justify-content: flex-start; gap: var(--s-4); padding: var(--s-6) var(--s-4) var(--s-7); }
   .ld-hero3-lead { font-size: var(--t-md); }
   .ld-create-row { flex-direction: column; }
   .ld-create-row input { font-size: var(--t-lg); text-align: center; }
