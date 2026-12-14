@@ -20,6 +20,8 @@ import { useProf } from './auth.jsx'
 import { saveWithGoogle } from './googleAuth.js'
 import { authErrorMessage } from './authErrors.js'
 import useAnalysisStatus, { formatLeft } from './useAnalysisStatus.js'
+import { ReactionEditor, ReactionQuickPanel } from './ReactionSettings.jsx'
+import { DEFAULT_SETTINGS, STYLES, styleOf } from './reactions.js'
 
 const REFRESH_MS = 15000
 const QUESTIONS_POLL_MS = 3000
@@ -31,7 +33,14 @@ const CLEAR_REFUSALS = new Set(['busy', 'prof_daily', 'global_daily', 'trial_lim
 // Refus qui proposent l'enregistrement avec Google (prof en essai)
 const GOOGLE_REFUSALS = new Set(['trial_limit', 'trial_daily', 'trial_expired'])
 
-export default function ProfRoom({ room, session, sessionNumber, onEndSession, nudge }) {
+export default function ProfRoom({ room, session, sessionNumber, onEndSession, nudge, reactionSettings = DEFAULT_SETTINGS, onSaveReactions }) {
+  // Réactions sur l'écran projeté : 'animees' (flottants), 'discretes' (compteurs), 'masquees'
+  const screen = reactionSettings.screen
+  const screenRef = useRef(screen)
+  screenRef.current = screen
+  const [rxOpen, setRxOpen] = useState(false)     // panneau rapide « Réactions »
+  const [rxEditor, setRxEditor] = useState(false) // éditeur complet, par-dessus l'écran
+  const rxRef = useRef(null)
   const phaseKey = `clario_phase_${session.id}`
   const [phase, setPhase] = useState(() => localStorage.getItem(phaseKey) || 'accueil')
   const [members, setMembers] = useState(0)
@@ -178,7 +187,7 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         { event: 'INSERT', schema: 'public', table: 'signals', filter: `room_id=eq.${room.id}` },
         () => {
           loadLost()
-          if (phaseRef.current === 'cours') spawnRef.current(['😵'])
+          if (phaseRef.current === 'cours' && screenRef.current === 'animees') spawnRef.current(['😵'])
         })
       .subscribe(logStatus('écran prof : membres + signaux', (status) => setLive(status === 'SUBSCRIBED')))
 
@@ -196,8 +205,30 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
     prevReactions.current = reactions
     if (!prev || phaseRef.current !== 'cours') return
     const fresh = newReactionEmojis(prev, reactions, MAX_FLOATS_PER_UPDATE)
-    if (fresh.length) spawn(fresh, (emoji) => sound.play(emoji))
+    if (!fresh.length) return
+    // Le son ne dépend que de la cloche ; les emojis ne flottent qu'en « Animées »
+    if (screenRef.current === 'animees') spawn(fresh, (emoji) => sound.play(emoji))
+    else sound.play(fresh[0])
   }, [reactions, loaded, spawn])
+
+  // Panneau « Réactions » : se ferme au clic à l'extérieur ou avec Échap
+  useEffect(() => {
+    if (!rxOpen) return undefined
+    const onDown = (e) => { if (!rxRef.current?.contains(e.target)) setRxOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setRxOpen(false) }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [rxOpen])
+  useEffect(() => {
+    if (!rxEditor) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') setRxEditor(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [rxEditor])
 
   const loadThemes = useCallback(async () => {
     const query = (columns) => supabase
@@ -560,6 +591,30 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
         <div className="bar-actions">
           {trialPill}
           {backLink}
+          {onSaveReactions && (
+            <div className="rx-anchor" ref={rxRef}>
+              <button
+                type="button"
+                className={`pf-btn-ghost rx-button${rxOpen ? ' is-open' : ''}`}
+                onClick={() => setRxOpen((o) => !o)}
+                aria-expanded={rxOpen}
+                aria-controls="rx-quick-panel"
+                title="Réactions des étudiants et écran projeté"
+              >
+                Réactions · {STYLES.find((st) => st.key === styleOf(reactionSettings))?.label ?? 'Personnalisé'}
+              </button>
+              {rxOpen && (
+                <div id="rx-quick-panel" className="rx-popover" role="dialog" aria-label="Réactions">
+                  <ReactionQuickPanel
+                    settings={reactionSettings}
+                    onSave={onSaveReactions}
+                    onError={(problem) => setAiMessage({ type: 'error', text: `Réactions non modifiées : ${problem}` })}
+                    onCustomize={() => { setRxOpen(false); setRxEditor(true) }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
           <button
             className="pf-btn-ghost sound-toggle"
             onClick={toggleSound}
@@ -631,6 +686,8 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
           filterLabel={filterLabel}
           onClearFilter={() => setFilter(null)}
           onRestore={restoreQuestion}
+          screen={screen}
+          labels={reactionSettings.labels}
           action={
             <div className="wall-actions">
               {moderated > 0 && (
@@ -669,6 +726,8 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
             onFilter={chooseFilter}
             onToggleAnswered={toggleAnswered}
             onRestore={restoreQuestion}
+            screen={screen}
+            labels={reactionSettings.labels}
           />
         )}
       </main>
@@ -698,6 +757,18 @@ export default function ProfRoom({ room, session, sessionNumber, onEndSession, n
                 </li>
               ))}
             </ul>
+          </div>
+        </div>
+      )}
+
+      {rxEditor && (
+        <div className="hidden-overlay rx-overlay" onClick={() => setRxEditor(false)}>
+          <div className="hidden-panel rx-panel" role="dialog" aria-label="Personnaliser les réactions" onClick={(e) => e.stopPropagation()}>
+            <div className="hidden-head">
+              <h3>Réactions</h3>
+              <button className="pf-btn-ghost" onClick={() => setRxEditor(false)}>Fermer</button>
+            </div>
+            <ReactionEditor settings={reactionSettings} onSave={onSaveReactions} compact />
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
-import { EMOJIS } from './useRoomQuestions.js'
+import { presentIds, reactionText, scoreOf } from './reactions.js'
 import { MAX_REVEAL_STAGGER } from './analysisTiming.js'
 
 const STEP_MS = 250          // une marche (échange avec la question juste au-dessus)
@@ -17,13 +17,6 @@ const PARTICLES = Array.from({ length: 12 }, (_, i) => ({
 }))
 
 const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i])
-
-// Score de priorité : 🤯 = 2 points, les autres emojis = 1 point
-function scoreOf(counts) {
-  let score = 0
-  for (const [emoji, v] of Object.entries(counts ?? {})) score += v.total * (emoji === '🤯' ? 2 : 1)
-  return score
-}
 
 /**
  * De l'ordre affiché vers l'ordre réel : les questions retirées disparaissent, les nouvelles
@@ -56,10 +49,15 @@ const groupOf = (q, offTopicIds) => (q.answered_at ? 2 : offTopicIds?.has(q.id) 
  * offTopicIds : questions classées « Hors sujet » (grisées, sous les vraies questions, jamais
  * premières) ; filterIds : seules ces questions sont affichées (filtre du bloc Thèmes),
  * avec la pastille « Filtre : filterLabel × » (onClearFilter).
+ * screen (réglage de la salle) : 'animees' (compteurs qui sautent, couronne et gerbe de la
+ * 1re question), 'discretes' (compteurs fixes, « 1 » et « Priorité »), 'masquees' (aucune
+ * réaction ni marque de la 1re question). labels : réactions en 'emoji' ou en 'mot'.
+ * Le classement (score des réactions) est le même dans tous les cas.
  */
 export default function QuestionWall({
   questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide,
   offTopicIds = null, filterIds = null, filterLabel = '', onClearFilter, onRestore,
+  screen = 'animees', labels = 'emoji',
 }) {
   const reduce = useReducedMotion()
 
@@ -221,6 +219,8 @@ export default function QuestionWall({
                 onToggleAnswered={onToggleAnswered}
                 onHide={onHide}
                 onRestore={onRestore}
+                screen={screen}
+                labels={labels}
               />
             ))}
           </AnimatePresence>
@@ -237,13 +237,20 @@ export default function QuestionWall({
 }
 
 // ---------- Une carte du mur (motion : glisse vers sa place, jamais de saut) ----------
-function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, burst, onToggleAnswered, onHide, onRestore, ref }) {
+function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStamp: passedIn, rise: riseIn, burst, onToggleAnswered, onHide, onRestore, screen, labels, ref }) {
+  // Masquées : la carte change de place sans signal (ni « Monte au rang », ni ↓, ni éclair)
+  const calm = screen === 'masquees'
+  const rise = calm ? null : riseIn
+  const passedStamp = calm ? null : passedIn
+  const flashing = calm ? false : flashIn
   const scale = useMotionValue(1)
   const answered = !!q.answered_at
   const offTopic = q.offTopic || tag?.kind === 'hors_sujet'
   // Une question hors sujet n'est jamais première (ni couronne ni « Priorité »)
   const lead = index === 0 && !answered && !offTopic
-  const bursting = lead && !!burst
+  const animated = screen === 'animees'
+  const marked = lead && screen !== 'masquees' // « Priorité » (et couronne si animées)
+  const bursting = lead && animated && !!burst
 
   // Soulevée pendant toute la montée
   useEffect(() => {
@@ -261,7 +268,7 @@ function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, 
 
   const className = [
     'wall-item',
-    lead && 'first',
+    marked && 'first',
     rise && 'rising',
     offTopic && 'off-topic',
     answered && 'answered',
@@ -282,7 +289,7 @@ function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, 
       className={className}
     >
       <div className="wall-rank">
-        {answered ? '✓' : lead ? (
+        {answered ? '✓' : lead && animated ? (
           <span key={bursting ? burst.stamp : 'crown'} className={`crown${bursting ? ' crown-drop' : ''}`}>👑</span>
         ) : (
           <span className="rank-clip"><span key={index + 1} className="rank-roll">{index + 1}</span></span>
@@ -301,16 +308,19 @@ function WallCard({ q, index, reduce, tag, lifted, flashing, passedStamp, rise, 
       )}
       <div className="wall-body">
         <div className="wall-badges">
-          {lead && <span className="badge prio">Priorité</span>}
+          {marked && <span className="badge prio">Priorité</span>}
           {answered && <span className="badge done">✓ Traitée</span>}
           {rise && <span key={rise.stamp} className="badge up">↑ Monte au rang {rise.rank}</span>}
         </div>
         <p className="wall-text">{q.texte}</p>
         <div className="wall-foot">
-          <div className="chips">
-            {EMOJIS.filter((e) => q.counts[e]?.total > 0).map((e) => (
+          <div className={`chips${labels === 'mot' ? ' is-words' : ''}`}>
+            {screen !== 'masquees' && presentIds(q.counts).map((e) => (
               <span key={e} className="chip">
-                {e} <span key={q.counts[e].total} className="pop">{q.counts[e].total}</span>
+                {reactionText(e, labels)}{' '}
+                {animated
+                  ? <span key={q.counts[e].total} className="pop">{q.counts[e].total}</span>
+                  : <span className="count">{q.counts[e].total}</span>}
               </span>
             ))}
           </div>

@@ -197,7 +197,7 @@ function note(c, { freq, to, type = 'sine', start = 0, dur = 0.16, gain = 0.2, a
   osc.stop(t + dur + 0.05)
 }
 
-const REACT_PITCH = { '👍': N.C5, '🤯': N.A4, '🔥': N.E5, '💡': N.A5 }
+const REACT_PITCH = { '👍': N.C5, '🤯': N.A4, '🔥': N.E5, '💡': N.A5, '🙋': N.D5, '🔁': N.G4 }
 
 const SOUNDS = {
   // « c'est noté » : deux notes douces et graves qui descendent

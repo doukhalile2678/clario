@@ -151,6 +151,15 @@ const SOUNDS = {
     note(c, { freq: N.A5, dur: 0.28, gain: 0.08, attack: 0.01, cutoff: 3200 })
     note(c, { freq: N.E6, dur: 0.18, gain: 0.02, start: 0.01, cutoff: 3200 })
   },
+  // 🙋 et 🔁 : doux, proches de 👍
+  '🙋': (c) => {
+    note(c, { freq: N.C4, dur: 0.18, gain: 0.16, cutoff: 1400 })
+    note(c, { freq: N.C5, dur: 0.12, gain: 0.04, cutoff: 1800 })
+  },
+  '🔁': (c) => {
+    note(c, { freq: N.A3, dur: 0.18, gain: 0.16, cutoff: 1300 })
+    note(c, { freq: N.E4, dur: 0.12, gain: 0.05, start: 0.06, cutoff: 1600 })
+  },
   // une question monte : deux notes montantes discrètes
   rise: (c) => {
     note(c, { freq: N.E4, dur: 0.12, gain: 0.08, cutoff: 1800 })

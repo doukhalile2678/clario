@@ -11,6 +11,7 @@ import { signOutProf, useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { profRoomPath, sessionPath } from './profRooms.js'
 import { trialExpired } from './useAnalysisStatus.js'
+import { DEFAULT_STYLE, STYLES, settingsOfStyle, toColumns } from './reactions.js'
 
 // ---------- /prof/connexion : Google, ou essai sans compte ----------
 export function ProfLoginPage() {
@@ -81,6 +82,7 @@ export function DashboardPage() {
   const [statsByRoom, setStatsByRoom] = useState({}) // { [roomId]: { questions, done } }
   const [creating, setCreating] = useState(false)
   const [titre, setTitre] = useState('')
+  const [style, setStyle] = useState(DEFAULT_STYLE) // style de l'écran (réactions), modifiable ensuite
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -133,11 +135,16 @@ export function DashboardPage() {
     e.preventDefault()
     setError('')
     setBusy(true)
-    const { error } = await supabase.from('rooms').insert({ titre: titre.trim() }).select('id').single()
+    const { error } = await supabase
+      .from('rooms')
+      .insert({ titre: titre.trim(), ...toColumns(settingsOfStyle(style)) })
+      .select('id')
+      .single()
     setBusy(false)
     // P0001 : message rédigé par la base (ex. 1 salle à la fois en mode essai)
     if (error) return setError(error.code === 'P0001' ? error.message : `Création impossible : ${error.message}`)
     setTitre('')
+    setStyle(DEFAULT_STYLE)
     setCreating(false)
     load()
   }
@@ -182,6 +189,25 @@ export function DashboardPage() {
                 onChange={(e) => setTitre(e.target.value)}
               />
             </label>
+            <fieldset className="pf-style-field">
+              <legend>Style de l’écran</legend>
+              <div className="pf-style-options" role="radiogroup" aria-label="Style de l’écran">
+                {STYLES.map((st) => (
+                  <button
+                    key={st.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={style === st.key}
+                    className={`rx-opt${style === st.key ? ' is-on' : ''}`}
+                    onClick={() => setStyle(st.key)}
+                  >
+                    <span className="rx-opt-label">{st.label}</span>
+                    <span className="rx-opt-hint">{st.hint}</span>
+                  </button>
+                ))}
+              </div>
+              <span className="pf-muted pf-tiny">Modifiable ensuite dans la salle, et pendant la séance.</span>
+            </fieldset>
             <button type="submit" className="pf-btn-primary" disabled={busy || !titre.trim()}>
               {busy ? 'Création…' : 'Créer la salle'}
             </button>

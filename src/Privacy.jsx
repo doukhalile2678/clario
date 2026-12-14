@@ -45,7 +45,7 @@ export default function PrivacyPage() {
           <ul>
             <li>Les salles que vous avez rejointes, avec la date.</li>
             <li>Vos <strong>questions</strong> (texte et heure d’envoi).</li>
-            <li>Vos <strong>réactions</strong> aux questions (👍 🤯 🔥 💡).</li>
+            <li>Vos <strong>réactions</strong> aux questions (par exemple 👍 « Moi aussi » ou 🤯 « Pas compris »).</li>
             <li>
               Vos signaux <strong>« Je suis perdu »</strong>, avec l’heure. Ils ne comptent dans la jauge que pendant
               2 minutes, mais restent enregistrés avec la séance.

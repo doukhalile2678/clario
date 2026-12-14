@@ -3,7 +3,7 @@
 //  (animations ET sons), avec le modèle actuel : salles, séances,
 //  présence Realtime, anti-spam.
 //
-//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade | --moderation | --limites | --categories | --charge N]
+//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade | --moderation | --limites | --categories | --charge N | --reactions]
 //           (15 étudiants par défaut, 30 au maximum)
 //
 //  --cascade : test court de la montée en cascade sur le mur. 6 questions,
@@ -27,6 +27,13 @@
 //  --charge N : N questions (60 ou 150, 150 au plus) envoyées par les étudiants
 //              simulés (30 conseillés), pour mesurer les tokens réels d'une analyse.
 //              Exemple : node --env-file=.env scripts/simulate-cours.js CODE 30 --charge 150
+//
+//  --reactions : réactions choisies par le prof (point 8). 6 étudiants réagissent
+//              sur 3 questions, en 4 tours : Classique, Sobre, Animées, puis
+//              Personnalisé (🙋 et 🔁 seulement). Le prof change le style entre
+//              deux tours ; le script lit les réglages de la salle, n'envoie que
+//              les réactions proposées, vérifie qu'une réaction hors liste est
+//              refusée et qu'on peut toujours retirer la sienne.
 //
 //  Le script ne modifie rien dans l'appli : il se comporte exactement comme
 //  des téléphones d'étudiants (connexion anonyme, join_room, signals,
@@ -227,6 +234,8 @@ const QUESTIONS = [
 ]
 const OFF_TOPIC = 8
 const EMOJIS = ['👍', '🤯', '🔥', '💡']
+// Les 6 réactions possibles (= private.reaction_catalog() et src/reactions.js)
+const CATALOG = ['👍', '🤯', '🔥', '💡', '🙋', '🔁']
 
 // ---------- Programme principal ----------
 async function main() {
@@ -235,6 +244,7 @@ async function main() {
   const moderation = args.includes('--moderation')
   const limites = args.includes('--limites')
   const categories = args.includes('--categories')
+  const reactions = args.includes('--reactions')
   // --charge N ou --charge=N
   const chargeAt = args.findIndex((a) => a === '--charge' || a.startsWith('--charge='))
   const chargeValueAt = chargeAt >= 0 && !args[chargeAt].includes('=') ? chargeAt + 1 : -1
@@ -246,12 +256,12 @@ async function main() {
 
   if (!URL || !KEY) {
     console.log(c.red('\n  Variables manquantes. Lance le script avec :'))
-    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites | --categories | --charge N]\n')
+    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites | --categories | --charge N | --reactions]\n')
     process.exit(1)
   }
   if (!/^[A-Z0-9]{6}$/.test(code)) {
     console.log(c.red('\n  Code de salle manquant ou invalide (6 caractères).'))
-    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites | --categories | --charge N]\n')
+    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites | --categories | --charge N | --reactions]\n')
     process.exit(1)
   }
   if (!Number.isFinite(wanted) || wanted < 1) {
@@ -320,6 +330,7 @@ async function main() {
   if (moderation) return runModeration({ code, room, session, first })
   if (limites) return runLimites({ code, room, session, first })
   if (categories) return runCategories({ code, room, session, first })
+  if (reactions) return runReactions({ code, room, session, first })
   if (chargeAt >= 0) return runCharge({ code, room, session, first, count, total: charge })
 
   box('AVANT DE COMMENCER', [
@@ -1158,6 +1169,141 @@ async function runCharge({ code, room, session, first, count, total }) {
   ], c.cyan)
   await waitEnter('Fait ? Appuie sur Entrée pour continuer…')
   box('TOKENS RÉELS (Supabase → SQL Editor) · à noter dans docs/plan-clario.md', TOKENS_SQL, c.yellow)
+  return endSummary()
+}
+
+// ---------- --reactions ----------
+const REACTION_QUESTIONS = [
+  'Pourquoi faut-il un cas de base dans une fonction récursive ?',
+  'Comment factorielle(3) se déroule étape par étape ?',
+  'C’est quoi exactement un stack overflow ?',
+]
+const REACTION_ROUNDS = [
+  { title: 'CLASSIQUE (style par défaut)', todo: ['Rien à changer : une nouvelle salle est en Classique.',
+    'Attendu : emojis + compteurs, pas d’emojis qui flottent ;',
+    'la 1re question porte « 1 » + « Priorité », sans couronne ni gerbe.'] },
+  { title: 'SOBRE', todo: ['Bouton « Réactions » → Style : Sobre (un seul clic).',
+    'Attendu : les mêmes 4 réactions en MOTS (Moi aussi, Pas compris…),',
+    'compteurs discrets ; les téléphones passent en mots tout seuls.'] },
+  { title: 'ANIMÉES', todo: ['Bouton « Réactions » → Style : Animées (un seul clic).',
+    'Attendu : emojis qui flottent, couronne 👑 et gerbe sur la 1re question.',
+    'Essaie aussi « Écran projeté : Masquées » : plus aucun compteur ni « Priorité ».'] },
+  { title: 'PERSONNALISÉ', todo: ['« Personnaliser les réactions… » : garde SEULEMENT 🙋 et 🔁, Emojis,',
+    'écran Discrètes. Attendu côté étudiant : 2 boutons ; les anciennes',
+    'réactions restent comptées sur le mur (même ordre des questions).'] },
+]
+
+async function runReactions({ code, room, session, first }) {
+  box('MODE --reactions · AVANT DE COMMENCER', [
+    'Dans une salle de TEST NEUVE (style Classique), séance démarrée,',
+    'écran prof ouvert en plein écran (vidéoprojecteur) et un téléphone étudiant',
+    `sur le code ${code} pour voir la barre de réactions changer en direct.`,
+  ])
+  await waitEnter('Prêt ? Appuie sur Entrée…')
+
+  const crew = [first]
+  for (let i = 1; i < 6; i++) {
+    const st = new Student(i)
+    students.push(st)
+    try {
+      await st.signIn()
+      await st.join(code)
+      await st.track(room.id)
+      crew.push(st)
+    } catch (e) {
+      if (isRateLimit(e)) explainRateLimit()
+      fail('Connexion', `${st.name} : ${e.message}`)
+      return shutdown(1)
+    }
+  }
+  try { await first.track(room.id) } catch (e) { warn(`Présence : ${e.message}`) }
+  ok(`${crew.length} étudiants connectés`)
+
+  // 3 questions, envoyées par 3 étudiants différents (pas d'attente anti-spam)
+  const ids = []
+  for (let i = 0; i < REACTION_QUESTIONS.length; i++) {
+    try {
+      const status = await crew[i].post(room.id, REACTION_QUESTIONS[i])
+      if (status !== 'sent') { fail('Envoi', `${short(REACTION_QUESTIONS[i])} : ${status}`); continue }
+      const { data, error } = await first.client.from('questions').select('id')
+        .eq('session_id', session.id).eq('texte', REACTION_QUESTIONS[i])
+        .order('created_at', { ascending: false }).limit(1)
+      if (error) throw error
+      ids.push(data[0].id)
+      ok(`Question ${i + 1} : « ${short(REACTION_QUESTIONS[i], 60)} »`)
+    } catch (e) { fail('Envoi', e.message) }
+  }
+  if (ids.length < 3) return endSummary()
+
+  const readSettings = async () => {
+    const { data, error } = await first.client.from('rooms')
+      .select('reaction_choices, reaction_labels, reaction_screen').eq('id', room.id).maybeSingle()
+    if (error) throw error
+    return data
+  }
+  const myReaction = new Map() // `${index}:${questionId}` → emoji
+
+  for (let round = 0; round < REACTION_ROUNDS.length; round++) {
+    const r = REACTION_ROUNDS[round]
+    box(`TOUR ${round + 1} / ${REACTION_ROUNDS.length} · ${r.title}`, r.todo, c.cyan)
+    await waitEnter(round === 0 ? 'Appuie sur Entrée pour envoyer les réactions…' : 'Style changé ? Appuie sur Entrée…')
+
+    let settings
+    try { settings = await readSettings() } catch (e) {
+      fail('Réglages', `${e.message} (migration-reactions.sql collée ?)`)
+      return endSummary()
+    }
+    const choices = settings?.reaction_choices ?? []
+    log(`Réglages lus par un étudiant : ${choices.join(' ')} · ${settings?.reaction_labels} · écran ${settings?.reaction_screen}`)
+
+    // Question 1 : tout le monde ; question 2 : 3 étudiants ; question 3 : 1 étudiant
+    const plan = [[ids[0], crew.length], [ids[1], 3], [ids[2], 1]]
+    for (const [qid, n] of plan) {
+      for (let k = 0; k < n; k++) {
+        const st = crew[k]
+        const emoji = choices[(k + round) % choices.length]
+        if (myReaction.get(`${k}:${qid}`) === emoji) continue // déjà la même : on ne la retire pas
+        try {
+          await st.react(qid, emoji)
+          myReaction.set(`${k}:${qid}`, emoji)
+        } catch (e) { fail(`Réaction ${emoji}`, `${st.name} : ${e.message}`) }
+        await jitter(150, 400)
+      }
+    }
+    ok(`Réactions envoyées avec : ${choices.join(' ')}`)
+
+    // Une réaction hors liste doit être refusée par le serveur
+    const outside = CATALOG.find((e) => !choices.includes(e))
+    if (outside) {
+      const probe = crew[crew.length - 1]
+      try {
+        await probe.react(ids[2], outside)
+        fail('Hors liste', `${outside} accepté alors que la salle propose ${choices.join(' ')}`)
+        myReaction.set(`${crew.length - 1}:${ids[2]}`, outside)
+      } catch (e) {
+        if (/pas proposée/.test(e.message)) ok(`${outside} hors liste : refusé par le serveur`)
+        else fail('Hors liste', e.message)
+      }
+    }
+
+    // Retirer sa propre réaction, même si elle n'est plus proposée
+    const stale = [...myReaction.entries()].find(([, emoji]) => !choices.includes(emoji))
+    if (stale) {
+      const [key, emoji] = stale
+      const [k, qid] = key.split(':')
+      try {
+        const res = await crew[Number(k)].react(qid, emoji)
+        if (res === 'removed') { ok(`${crew[Number(k)].name} retire son ${emoji} (plus proposé) : accepté`); myReaction.delete(key) }
+        else fail('Retrait', `réponse inattendue : ${res}`)
+      } catch (e) { fail('Retrait', e.message) }
+    }
+  }
+
+  box('FIN DU TEST', [
+    'Vérifie sur l’écran prof : l’ordre des questions n’a pas changé d’un style',
+    'à l’autre (question 1 en tête). Remets le style voulu pour la vraie salle.',
+  ], c.cyan)
+  await waitEnter('Appuie sur Entrée pour déconnecter les étudiants et quitter…')
   return endSummary()
 }
 

@@ -1,4 +1,4 @@
-import { EMOJIS } from './useRoomQuestions.js'
+import { REACTION_IDS, reactionText } from './reactions.js'
 import { ORG_COLOR, OTHER_COLOR } from './themeUtils.js'
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
@@ -10,10 +10,11 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
  * - offQuestions : questions « Hors sujet », repliées tout en bas, avec « Remettre dans les questions ».
  * Un clic sur un thème ou un bloc filtre le mur (filter : { type: 'theme', id } | { type: 'organisation' }
  * | { type: 'hors_sujet' } | null) ; un second clic retire le filtre.
+ * screen / labels : réglages de la salle (réactions masquées sur l'écran projeté, ou en mots).
  */
 export default function ThemesPanel({
   ranked, orgQuestions = [], offQuestions = [], analysing, waitSeconds = 0, blocked = false, onAnalyse,
-  filter = null, onFilter, onToggleAnswered, onRestore,
+  filter = null, onFilter, onToggleAnswered, onRestore, screen = 'animees', labels = 'emoji',
 }) {
   const isActive = (f) => !!filter && filter.type === f.type && (f.type !== 'theme' || filter.id === f.id)
   const toggle = (f) => onFilter?.(isActive(f) ? null : f)
@@ -46,7 +47,7 @@ export default function ThemesPanel({
         {ranked.map((t, i) => {
           const detail = [
             plural(t.count, 'question'),
-            ...EMOJIS.filter((e) => t.totals[e]).map((e) => `${t.totals[e]} ${e}`),
+            ...(screen === 'masquees' ? [] : REACTION_IDS.filter((e) => t.totals[e]).map((e) => `${t.totals[e]} ${reactionText(e, labels)}`)),
           ].join(' · ')
           const f = { type: 'theme', id: t.id }
           return (

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { EMOJIS } from './useRoomQuestions.js'
+import { presentIds, reactionText } from './reactions.js'
 import { rankThemes, splitThemes } from './themeUtils.js'
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
@@ -21,7 +21,7 @@ export const pctOf = (part, total) => (total > 0 ? Math.round((part / total) * 1
  * Avec onToggle, la séance dépliée vient de l'extérieur (adresse ?seance=ID) :
  * openId absent = la plus récente, null = tout replié.
  */
-export default function ProfSessionHistory({ sessions, questions, reactions, themes, openId: openProp, onToggle }) {
+export default function ProfSessionHistory({ sessions, questions, reactions, themes, openId: openProp, onToggle, labels = 'emoji' }) {
   const ordered = [...sessions].sort((a, b) => new Date(a.started_at) - new Date(b.started_at))
   const numbers = new Map(ordered.map((s, i) => [s.id, i + 1]))
   const past = sessions.filter((s) => s.ended_at) // déjà triées : la plus récente d'abord
@@ -100,7 +100,7 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
                   <ul className="pf-q-list">
                     {qs.map((q) => {
                       const counts = reactions[q.id] ?? {}
-                      const summary = EMOJIS.filter((e) => counts[e]?.total > 0).map((e) => `${e} ${counts[e].total}`).join(' · ')
+                      const summary = presentIds(counts).map((e) => `${reactionText(e, labels)} ${counts[e].total}`).join(' · ')
                       return (
                         <li key={q.id}>
                           {q.hidden_at

@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase.js'
 import { logStatus } from './realtime.js'
 
-export const EMOJIS = ['👍', '🤯', '🔥', '💡']
-
 // [{question_id, emoji, total, is_mine}] -> { [question_id]: { [emoji]: { total, mine } } }
 function toReactionMap(rows) {
   const map = {}

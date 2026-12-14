@@ -1,14 +1,30 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from './supabase.js'
 import ProfRoom from './ProfRoom.jsx'
 import RoomOffline from './RoomOffline.jsx'
 import useRoomSessions from './useRoomSessions.js'
+import useReactionSettings from './useReactionSettings.js'
 import { useRoomNudges } from './realtime.js'
 import { signOutProf, useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { deleteRoom, profRoomPath, renameRoom, sessionPath } from './profRooms.js'
 import Logo from './Logo.jsx'
+
+/**
+ * Réactions de la salle (réglages du prof) : enregistrées par le serveur, puis les
+ * téléphones et les autres écrans de la salle sont prévenus (signal « room »).
+ */
+function useProfReactions(roomId, nudgeRef) {
+  const reactions = useReactionSettings(roomId)
+  const { save: saveSettings } = reactions
+  const save = useCallback(async (next) => {
+    const problem = await saveSettings(next)
+    if (!problem) nudgeRef.current?.('room')
+    return problem
+  }, [saveSettings, nudgeRef])
+  return { ...reactions, save }
+}
 
 /**
  * Salle lue d'après l'adresse /prof/salles/:id : seulement si elle appartient au prof connecté.
@@ -71,8 +87,14 @@ function RoomView({ room, onRoomChange }) {
   const { displayName, trial } = useProf()
   const navigate = useNavigate()
   const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
+  const nudgeRef = useRef(null)
+  const reactions = useProfReactions(room.id, nudgeRef)
   // Prévient les téléphones de la salle juste après une action du prof
-  const nudge = useRoomNudges(room.id, () => reload())
+  const nudge = useRoomNudges(room.id, (what) => {
+    if (what === 'room' || what === 'all') reactions.reload()
+    if (what !== 'room') reload()
+  })
+  nudgeRef.current = nudge
   const [starting, setStarting] = useState(false)
   const [actionError, setActionError] = useState('')
 
@@ -129,6 +151,8 @@ function RoomView({ room, onRoomChange }) {
       onDelete={remove}
       openSessionId={openSessionId}
       onToggleSession={toggleSession}
+      reactionSettings={reactions.settings}
+      onSaveReactions={reactions.save}
     />
   )
 }
@@ -144,7 +168,13 @@ export function ProfSessionPage() {
 function SessionView({ room }) {
   const navigate = useNavigate()
   const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
-  const nudge = useRoomNudges(room.id, () => reload())
+  const nudgeRef = useRef(null)
+  const reactions = useProfReactions(room.id, nudgeRef)
+  const nudge = useRoomNudges(room.id, (what) => {
+    if (what === 'room' || what === 'all') reactions.reload()
+    if (what !== 'room') reload()
+  })
+  nudgeRef.current = nudge
 
   // Seul « Terminer la séance » la termine. Renvoie un message d'erreur, ou null.
   async function endSession() {
@@ -167,5 +197,16 @@ function SessionView({ room }) {
 
   // Numéro de la séance dans la matière (1 = la première)
   const number = sessions.filter((s) => new Date(s.started_at) <= new Date(current.started_at)).length
-  return <ProfRoom key={current.id} room={room} session={current} sessionNumber={number} onEndSession={endSession} nudge={nudge} />
+  return (
+    <ProfRoom
+      key={current.id}
+      room={room}
+      session={current}
+      sessionNumber={number}
+      onEndSession={endSession}
+      nudge={nudge}
+      reactionSettings={reactions.settings}
+      onSaveReactions={reactions.save}
+    />
+  )
 }

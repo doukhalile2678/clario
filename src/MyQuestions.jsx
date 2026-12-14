@@ -1,4 +1,4 @@
-import { EMOJIS } from './useRoomQuestions.js'
+import { REACTION_IDS, reactionText } from './reactions.js'
 import { formatSessionDate } from './useRoomSessions.js'
 
 /**
@@ -6,7 +6,7 @@ import { formatSessionDate } from './useRoomSessions.js'
  * roomReactions (get_room_reactions) sert à surligner MA réaction et à avoir des totaux frais ;
  * sinon on prend les totaux renvoyés par get_my_questions.
  */
-export default function MyQuestions({ data, roomReactions }) {
+export default function MyQuestions({ data, roomReactions, labels = 'emoji' }) {
   const { mine, loaded, error } = data
   if (error) return <p className="error-banner">{error}</p>
   if (!loaded) return <p className="info">Chargement…</p>
@@ -25,7 +25,7 @@ export default function MyQuestions({ data, roomReactions }) {
         {mine.map((q) => {
           const live = roomReactions[q.id]
           const counts = {}
-          for (const e of EMOJIS) {
+          for (const e of REACTION_IDS) {
             const total = live ? live[e]?.total ?? 0 : q.reactions?.[e] ?? 0
             if (total > 0) counts[e] = { total, mine: !!live?.[e]?.mine }
           }
@@ -36,7 +36,7 @@ export default function MyQuestions({ data, roomReactions }) {
               <div className="history-foot">
                 <div className="chips">
                   {Object.entries(counts).map(([e, c]) => (
-                    <span key={e} className={`chip${c.mine ? ' mine' : ''}`}>{e} {c.total}</span>
+                    <span key={e} className={`chip${c.mine ? ' mine' : ''}`}>{reactionText(e, labels)} {c.total}</span>
                   ))}
                 </div>
                 {q.answered_at && <span className="badge done">✓ Traitée</span>}

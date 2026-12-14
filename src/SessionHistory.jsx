@@ -1,4 +1,4 @@
-import { EMOJIS } from './useRoomQuestions.js'
+import { presentIds, reactionText } from './reactions.js'
 import { rankThemes } from './themeUtils.js'
 import { formatSessionDate } from './useRoomSessions.js'
 
@@ -8,7 +8,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
  * Séances terminées, chacune dépliable : ses questions (avec « ✓ Traitée ») et, si fournis, ses thèmes.
  * openAll : toutes les séances dépliées (vue étudiant).
  */
-export default function SessionHistory({ sessions, questions, reactions, themes = null, openAll = false, emptyText }) {
+export default function SessionHistory({ sessions, questions, reactions, themes = null, openAll = false, emptyText, labels = 'emoji' }) {
   const past = sessions.filter((s) => s.ended_at)
   if (past.length === 0) return <p className="discreet">{emptyText}</p>
 
@@ -61,8 +61,8 @@ export default function SessionHistory({ sessions, questions, reactions, themes 
                         <p>{q.texte}</p>
                         <div className="history-foot">
                           <div className="chips">
-                            {EMOJIS.filter((e) => counts[e]?.total > 0).map((e) => (
-                              <span key={e} className={`chip${counts[e].mine ? ' mine' : ''}`}>{e} {counts[e].total}</span>
+                            {presentIds(counts).map((e) => (
+                              <span key={e} className={`chip${counts[e].mine ? ' mine' : ''}`}>{reactionText(e, labels)} {counts[e].total}</span>
                             ))}
                           </div>
                           {q.hidden_at && <span className="badge masked">Masquée</span>}

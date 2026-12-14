@@ -1,4 +1,6 @@
 // Couleurs et priorités des thèmes, partagées par le mur et le bloc Thèmes
+import { pointsOf } from './reactions.js'
+
 export const THEME_COLORS = [
   { bg: '#C6F432', fg: '#1A2000' },
   { bg: '#FBBF24', fg: '#3A2600' },
@@ -13,8 +15,6 @@ export const ORG_COLOR = { bg: '#DCE3F5', fg: '#1F2A4A' }
 export const KIND_SUBJECT = 'sujet'
 export const KIND_ORG = 'organisation'
 export const KIND_OFF = 'hors_sujet'
-
-const points = (emoji) => (emoji === '🤯' ? 2 : 1)
 
 export function isOffTopic(theme) {
   return kindOf(theme) === KIND_OFF
@@ -45,7 +45,8 @@ export function splitThemes(themes) {
 
 /**
  * Thèmes du cours seulement (« Organisation » et « Hors sujet » ne comptent pas dans les
- * priorités) : priorité = nombre de questions + points des réactions (🤯 = 2). Ajoute la couleur.
+ * priorités) : priorité = nombre de questions + points des réactions (🤯 = 2, voir reactions.js,
+ * les mêmes quel que soit le style de la salle). Ajoute la couleur.
  */
 export function rankThemes(themes, reactions) {
   const sorted = splitThemes(themes).subject
@@ -55,7 +56,7 @@ export function rankThemes(themes, reactions) {
       for (const qid of t.question_ids ?? []) {
         for (const [emoji, v] of Object.entries(reactions[qid] ?? {})) {
           totals[emoji] = (totals[emoji] ?? 0) + v.total
-          reactionPoints += v.total * points(emoji)
+          reactionPoints += v.total * pointsOf(emoji)
         }
       }
       const count = t.question_ids?.length ?? 0

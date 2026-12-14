@@ -20,7 +20,8 @@ export function logStatus(label, onStatus) {
 
 /**
  * Signal « relis les données » diffusé à toute la salle (Realtime Broadcast).
- * Le prof l'envoie juste après une action (masquer, ✓, démarrer/terminer la séance) :
+ * Le prof l'envoie juste après une action (masquer, ✓, démarrer/terminer la séance,
+ * réactions de la salle) :
  * les étudiants relisent tout de suite, même quand la ligne modifiée ne leur est plus
  * visible (question masquée) et donc qu'aucun événement de la base ne leur parvient.
  * Le message ne contient aucune donnée : seulement ce qu'il faut relire.
@@ -42,7 +43,7 @@ export function useRoomNudges(roomId, onNudge) {
     }
   }, [roomId])
 
-  // what : 'questions' | 'sessions' | 'all'
+  // what : 'questions' | 'sessions' | 'room' (réglages des réactions) | 'all'
   return useCallback((what = 'all') => {
     channelRef.current?.send({ type: 'broadcast', event: 'refresh', payload: { what } })
   }, [])

@@ -1,16 +1,16 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { supabase } from './supabase.js'
-import { EMOJIS } from './useRoomQuestions.js'
+import { DEFAULT_SETTINGS, presentIds, reactionText, wordOf } from './reactions.js'
 import { haptic, playSound } from './studentFeedback.js'
 
 const LONG_PRESS_MS = 400
 const MOVE_TOLERANCE = 10      // px : au-delà, ce n'est plus un appui long
 const CLOSE_MS = 200           // fermeture douce de la barre et du voile
 const FLY_MS = 560             // saut + vol de l'emoji jusqu'au compteur
-const BAR_W = 280              // largeur de la barre d'emojis
-const BAR_H = 92               // hauteur approximative (pour choisir au-dessus / en dessous)
-const LABELS = { '👍': 'Moi aussi', '🤯': 'Perdu', '🔥': 'Exam', '💡': 'Presque' }
+const OPT_W = 64               // largeur d'une réaction (emoji + mot) dans la barre
+const BAR_H = 92               // hauteur de la barre d'emojis (pour choisir au-dessus / en dessous)
+const WORD_ROW_H = 54          // une ligne de la barre en mots (2 mots par ligne)
 const REJECTED_NOTICE = 'Ta question n’a pas été publiée : reformule-la sans propos blessants.'
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -18,8 +18,20 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
 const LITE = typeof navigator !== 'undefined'
   && ((navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2))
 
-// data = résultat de useRoomQuestions(roomId), partagé avec l'onglet Historique
-export default function StudentQuestions({ roomId, sessionId, data }) {
+/** Taille de la barre : n réactions en emojis (une ligne) ou en mots (2 par ligne). */
+function barSize(n, words, vw) {
+  if (words) {
+    const cols = n > 2 ? 2 : n
+    return { width: Math.min(vw - 16, cols === 1 ? 180 : 300), height: Math.ceil(n / cols) * WORD_ROW_H + 18, cols }
+  }
+  return { width: Math.min(vw - 16, n * OPT_W + 16), height: BAR_H, cols: n }
+}
+
+// data = résultat de useRoomQuestions(roomId), partagé avec l'onglet Historique.
+// settings = réglages de la salle (réactions proposées, emojis ou mots) ; onRefused : le
+// serveur a refusé une réaction plus proposée (les réglages sont alors relus).
+export default function StudentQuestions({ roomId, sessionId, data, settings = DEFAULT_SETTINGS, onRefused }) {
+  const words = settings.labels === 'mot'
   const { questions: roomQuestions, reactions, setReactions, error, reload, pending } = data
   // Onglet « Aujourd'hui » : uniquement les questions de la séance en cours
   const questions = useMemo(
@@ -85,7 +97,13 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
     pending.current -= 1
     if (error) {
       setReactions((m) => ({ ...m, [questionId]: before }))
-      setNotice(`Réaction refusée : ${error.message}`)
+      if (/pas proposée/.test(error.message)) {
+        // Le prof vient de changer la liste : on relit les réactions proposées
+        setNotice('Le prof vient de changer les réactions : choisis-en une autre.')
+        onRefused?.()
+      } else {
+        setNotice(`Réaction refusée : ${error.message}`)
+      }
     }
     reload()
   }
@@ -174,7 +192,8 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
     const item = itemRefs.current.get(questionId)
     const target = item?.querySelector(`[data-chip="${emoji}"]`) ?? item?.querySelector('.chips')
     const to = target?.getBoundingClientRect()
-    if (!from || !to || reducedMotion()) {
+    // En mots : pas de vol (le compteur change directement)
+    if (!from || !to || reducedMotion() || words) {
       react(questionId, emoji)
       return
     }
@@ -254,6 +273,8 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
               onLongPress={(x, y, dragging, instant) => openMenu(q.id, x, y, dragging, instant)}
               onToggle={(x, y) => (menu?.id === q.id ? closeMenu() : openMenu(q.id, x, y, false))}
               onChip={(emoji) => { reactFeedback(q.id, emoji); react(q.id, emoji) }}
+              choices={settings.choices}
+              labels={settings.labels}
             />
           ))}
         </ul>
@@ -269,6 +290,8 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
           closing={closing}
           hover={hover}
           counts={place ? reactions[place.id] : undefined}
+          choices={settings.choices}
+          words={words}
           onHover={setHover}
           onPick={pick}
           onClose={closeMenu}
@@ -283,18 +306,19 @@ export default function StudentQuestions({ roomId, sessionId, data }) {
 // ---------- Voile + barre d'emojis (au-dessus de tout, sauf la bulle soulevée) ----------
 // Toujours montés (cachés : opacity 0 + pointer-events none). data-state :
 // idle → ready (appui en cours, calque préparé) → open → closing
-function ReactionLayer({ menu, place, armed, layerRef, closing, hover, counts, onHover, onPick, onClose }) {
+function ReactionLayer({ menu, place, armed, layerRef, closing, hover, counts, choices, words, onHover, onPick, onClose }) {
   const vw = window.innerWidth
   const vh = window.innerHeight
-  let style = { top: 0, left: 0, width: BAR_W }
+  const { width, height, cols } = barSize(choices.length, words, vw)
+  let style = { top: 0, left: 0, width, '--cols': cols }
   let above = true
   if (place) {
     const { rect, x } = place
-    above = rect.top - BAR_H - 12 >= 8
-    const top = above ? rect.top - BAR_H - 10 : Math.min(rect.bottom + 10, vh - BAR_H - 8)
-    const left = Math.min(Math.max(x - BAR_W / 2, 8), Math.max(8, vw - BAR_W - 8))
-    const originX = Math.min(Math.max(x - left, 24), BAR_W - 24)
-    style = { top, left, width: BAR_W, transformOrigin: `${originX}px ${above ? '100%' : '0%'}` }
+    above = rect.top - height - 12 >= 8
+    const top = above ? rect.top - height - 10 : Math.min(rect.bottom + 10, vh - height - 8)
+    const left = Math.min(Math.max(x - width / 2, 8), Math.max(8, vw - width - 8))
+    const originX = Math.min(Math.max(x - left, 24), width - 24)
+    style = { top, left, width, '--cols': cols, transformOrigin: `${originX}px ${above ? '100%' : '0%'}` }
   }
   const state = menu ? (closing ? 'closing' : 'open') : armed ? 'ready' : 'idle'
   const shown = state === 'open'
@@ -310,7 +334,7 @@ function ReactionLayer({ menu, place, armed, layerRef, closing, hover, counts, o
       />
       <div
         ref={(el) => { layerRef.current.bar = el }}
-        className={`react-bar${above ? ' above' : ' below'}`}
+        className={`react-bar${above ? ' above' : ' below'}${words ? ' is-words' : ''}`}
         data-state={state}
         role="menu"
         aria-label="Réagir à la question"
@@ -319,19 +343,20 @@ function ReactionLayer({ menu, place, armed, layerRef, closing, hover, counts, o
         style={style}
         onPointerLeave={() => menu && !menu.dragging && onHover(null)}
       >
-        {EMOJIS.map((e) => (
+        {choices.map((e) => (
           <button
             key={e}
             type="button"
             role="menuitem"
             data-emoji={e}
             draggable={false}
+            aria-label={wordOf(e)}
             className={`react-opt${counts?.[e]?.mine ? ' mine' : ''}${hover === e ? ' hover' : ''}`}
             onPointerEnter={() => onHover(e)}
             onClick={(ev) => onPick(e, ev.currentTarget)}
           >
-            <span className="react-glyph">{e}</span>
-            <span className="react-label">{LABELS[e]}</span>
+            {!words && <span className="react-glyph" aria-hidden="true">{e}</span>}
+            <span className="react-label">{wordOf(e)}</span>
           </button>
         ))}
       </div>
@@ -378,7 +403,7 @@ function FlyingEmoji({ fly }) {
 }
 
 // ---------- Une bulle de question ----------
-function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, onUnprepare, onLongPress, onToggle, onChip }) {
+function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, onUnprepare, onLongPress, onToggle, onChip, choices, labels }) {
   const timer = useRef(null)
   const start = useRef(null)
   const elRef = useRef(null)
@@ -424,7 +449,9 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  const chips = EMOJIS.filter((e) => counts?.[e]?.total > 0)
+  // Toutes les réactions reçues restent affichées (elles comptent) ; une réaction que le prof
+  // ne propose plus ne peut pas être ajoutée, seulement retirée par son auteur
+  const chips = presentIds(counts)
 
   return (
     <li
@@ -440,7 +467,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
       {question.answered_at && <span className="badge done">✓ Traitée</span>}
       <p className="q-text">{question.texte}</p>
       <div className="q-footer">
-        <div className="chips">
+        <div className={`chips${labels === 'mot' ? ' is-words' : ''}`}>
           {chips.map((e) => (
             <button
               key={e}
@@ -448,10 +475,11 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
               draggable={false}
               data-chip={e}
               className={`chip${counts[e].mine ? ' mine' : ''}`}
-              aria-label={`${e} ${counts[e].total} : ${counts[e].mine ? 'retirer ma réaction' : 'réagir aussi'}`}
+              aria-label={`${wordOf(e)} ${counts[e].total} : ${counts[e].mine ? 'retirer ma réaction' : choices.includes(e) ? 'réagir aussi' : 'réaction plus proposée'}`}
+              disabled={!counts[e].mine && !choices.includes(e)}
               onClick={() => onChip(e)}
             >
-              {e} <span key={counts[e].total} className="pop">{counts[e].total}</span>
+              {reactionText(e, labels)} <span key={counts[e].total} className="pop">{counts[e].total}</span>
             </button>
           ))}
         </div>
@@ -465,7 +493,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
           }}
           aria-label="Réagir"
         >
-          😊+
+          {labels === 'mot' ? 'Réagir' : '😊+'}
         </button>
       </div>
     </li>

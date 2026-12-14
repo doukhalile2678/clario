@@ -2065,8 +2065,8 @@ html:has(body.student-app), body.student-app { overscroll-behavior: none; }
 }
 .lost-status.is-error { color: var(--error-text); font-weight: 600; }
 body.student-dark .lost-status.is-error { color: #FF8A7A; }
-/* Une seule ligne de puces : réagir ne change pas la hauteur de la bulle */
-.q-item .chips { flex-wrap: nowrap; min-width: 0; }
+/* Puces sur une ligne tant qu’elles tiennent ; jusqu’à 6 sortes de réactions (ou des mots) : à la ligne plutôt que de dépasser */
+.q-item .chips { flex-wrap: wrap; min-width: 0; }
 /* Messages (question envoyée / refusée, erreurs) : toasts en position fixe */
 .st-toasts {
   position: fixed;
@@ -2841,3 +2841,97 @@ body.prof .off-block .theme-swatch, body.prof .org-block .theme-swatch { display
 .room-subject { font-weight: 600; color: var(--muted); font-size: .95em; }
 .history-date { min-width: 0; overflow-wrap: anywhere; }
 .history-subject { display: block; margin-top: 2px; font-weight: 600; font-size: .875rem; color: var(--muted); }
+
+/* =====================================================================
+   Réactions choisies par le prof (point 8) : barre étudiant, réglages, panneau rapide
+   ===================================================================== */
+/* Barre étudiant : n réactions (--cols) ; en mots, 2 par ligne */
+.react-bar { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+.react-opt { min-width: 0; }
+.react-label { white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+.react-bar.is-words { gap: 6px; padding: 8px; border-radius: 22px; }
+.react-bar.is-words .react-opt {
+  min-height: 46px; justify-content: center; padding: 6px 8px;
+  background: var(--chip); border-radius: 14px;
+}
+.react-bar.is-words .react-label { font-size: .95rem; font-weight: 700; color: var(--text); }
+.react-bar.is-words .react-opt.hover, .react-bar.is-words .react-opt:hover { background: var(--border); }
+.react-bar.is-words .react-opt.mine { background: var(--mine); }
+.react-bar.is-words .react-opt.mine .react-label { color: var(--mine-text); }
+button.chip:disabled { cursor: default; opacity: .75; }
+.chips.is-words .chip, .q-footer .chip { white-space: nowrap; }
+.q-footer { flex-wrap: wrap; }
+
+/* Réglages (prof) */
+.rx-editor { display: flex; flex-direction: column; gap: 16px; padding-top: 14px; }
+.rx-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rx-group-label { font-size: .8125rem; font-weight: 600; color: #C9CBD0; }
+.rx-count { color: #9CA0A7; font-weight: 500; margin-left: 4px; }
+.rx-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; }
+.rx-seg-described { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.rx-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0;
+  padding: 9px 12px; border-radius: 12px; text-align: left;
+  border: 1px solid #3A3B40; background: var(--surface); color: var(--text);
+  font-size: .875rem; font-weight: 600; transition: background-color .15s, border-color .15s;
+}
+.rx-opt:hover:not(:disabled) { background: #25262B; }
+.rx-opt.is-on { border-color: #C6F432; background: rgba(198, 244, 50, .12); color: #F4F4F1; }
+.rx-opt-label { overflow-wrap: anywhere; }
+.rx-opt-hint { font-size: .75rem; font-weight: 500; color: #9CA0A7; overflow-wrap: anywhere; }
+.rx-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.rx-choice {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 8px 10px; border-radius: 12px; text-align: left;
+  border: 1px solid #3A3B40; background: var(--surface); color: var(--text); font-size: .875rem; font-weight: 600;
+}
+.rx-choice.is-on { border-color: #C6F432; background: rgba(198, 244, 50, .12); }
+.rx-choice:disabled { opacity: .45; cursor: not-allowed; }
+.rx-choice.is-on:disabled { opacity: 1; cursor: default; }
+.rx-choice-emoji { font-size: 1.25rem; line-height: 1; flex: none; }
+.rx-choice-word { min-width: 0; overflow-wrap: anywhere; }
+.rx-custom-note { margin: -8px 0 0; font-size: .75rem; color: #C6F432; font-weight: 600; }
+.rx-preview { display: flex; flex-wrap: wrap; gap: 6px; }
+.rx-preview-item {
+  padding: 4px 10px; border-radius: 999px; background: #25262B; color: #F4F4F1;
+  font-size: 1.05rem; line-height: 1.3;
+}
+.rx-preview.is-words .rx-preview-item { font-size: .8125rem; font-weight: 600; }
+.rx-status { margin: 0; min-height: 1.2em; font-size: .75rem; color: #9CA0A7; }
+
+/* Page de la salle : bloc dépliable */
+.rx-details { border-top: 1px solid var(--border); padding-top: 14px; }
+.rx-details > summary {
+  cursor: pointer; list-style: none; display: flex; flex-direction: column; gap: 8px;
+  font-size: .875rem; font-weight: 600;
+}
+.rx-details > summary::-webkit-details-marker { display: none; }
+.rx-summary-title::before { content: '▸ '; color: #9CA0A7; }
+.rx-details[open] .rx-summary-title::before { content: '▾ '; }
+.rx-details[open] > summary .rx-preview { display: none; }
+
+/* Création de salle : style de l'écran */
+.pf-style-field { flex: 1 1 100%; border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pf-style-field legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: .875rem; }
+.pf-style-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+
+/* Séance : bouton « Réactions » et panneau rapide (un clic, sans confirmation) */
+body.prof .course-bar { position: relative; z-index: 5; } /* le panneau passe au-dessus du mur, à toutes les largeurs */
+.rx-anchor { position: relative; }
+.rx-button { white-space: nowrap; }
+.rx-button.is-open { border-color: #C6F432; }
+.rx-popover {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 31;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px; background: var(--surface); border: 1px solid #3A3B40; border-radius: 16px;
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .7);
+}
+.rx-quick { display: flex; flex-direction: column; gap: 14px; }
+.rx-quick .rx-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rx-quick .rx-opt { align-items: center; text-align: center; padding: 10px 6px; }
+.rx-customize {
+  align-self: flex-start; background: none; border: none; padding: 0;
+  color: #C6F432; font-size: .8125rem; font-weight: 600; text-decoration: underline; cursor: pointer;
+}
+.rx-panel { width: min(620px, 100%); }
+.wall .chip .count { font-variant-numeric: tabular-nums; }

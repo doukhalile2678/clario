@@ -9,10 +9,13 @@ import useRoomQuestions from './useRoomQuestions.js'
 import { openPrintQr } from './PrintQr.jsx'
 import { sessionPath } from './profRooms.js'
 import { formatLeft, trialExpired, useNow } from './useAnalysisStatus.js'
+import { ReactionEditor, ReactionPreview } from './ReactionSettings.jsx'
+import { DEFAULT_SETTINGS, STYLES, styleOf } from './reactions.js'
 
 // Salle du prof : code et QR permanents, démarrage (ou retour à la séance en cours), historique
 export default function RoomOffline({
   room, sessions, current, displayName, trial, onLogout, onStart, starting, error, onRename, onDelete, openSessionId, onToggleSession,
+  reactionSettings = DEFAULT_SETTINGS, onSaveReactions,
 }) {
   const { questions, reactions } = useRoomQuestions(room.id, 0)
   // Salle d'essai : active 3 h à partir de sa première séance, puis lecture seule
@@ -115,6 +118,18 @@ export default function RoomOffline({
             <button type="button" className="pf-btn-ghost" onClick={() => onRename(room)}>Renommer</button>
             <button type="button" className="pf-btn-ghost" onClick={() => openPrintQr(room)}>Imprimer le QR</button>
           </div>
+          {onSaveReactions && (
+            <details className="rx-details">
+              <summary>
+                <span className="rx-summary-title">
+                  Réactions et écran projeté · {STYLES.find((st) => st.key === styleOf(reactionSettings))?.label ?? 'Personnalisé'}
+                </span>
+                <ReactionPreview settings={reactionSettings} />
+              </summary>
+              <ReactionEditor settings={reactionSettings} onSave={onSaveReactions} disabled={expired} />
+              {expired && <p className="pf-muted pf-tiny">Essai terminé : salle en lecture seule.</p>}
+            </details>
+          )}
           <button type="button" className="pf-link-danger" onClick={() => onDelete(room)}>Supprimer la salle</button>
         </section>
 
@@ -125,6 +140,7 @@ export default function RoomOffline({
           themes={themes}
           openId={openSessionId}
           onToggle={onToggleSession}
+          labels={reactionSettings.labels}
         />
       </main>
     </div>

@@ -11,6 +11,7 @@ import { useStudentPresence } from './presence.js'
 import { logStatus, useRoomNudges } from './realtime.js'
 import MyQuestions from './MyQuestions.jsx'
 import useMyQuestions from './useMyQuestions.js'
+import useReactionSettings from './useReactionSettings.js'
 import useStudentTheme, { ThemeToggle } from './studentTheme.jsx'
 import useAppLike from './appLike.js'
 import { canIosHaptic, canVibrate, haptic, playSound, useFirstSoundNotice, useStudentSound } from './studentFeedback.js'
@@ -19,6 +20,7 @@ import usePageTitle from './pageTitle.js'
 import { findByCode, joinRoom, loadRooms, normalizeCode, roomPath, useStudentRooms } from './studentRooms.js'
 
 const FALLBACK_MS = 5000
+const SETTINGS_FALLBACK_MS = 30000 // réactions choisies par le prof : signal « room », sinon toutes les 30 s
 
 // Onglet de la salle dans l'adresse : /s/ABC234?onglet=historique
 const TAB_TO_PARAM = { today: null, history: 'historique', mine: 'mes-questions' }
@@ -261,7 +263,12 @@ function Room({ room, theme, sound, several }) {
   const { sessions, current, loaded, reload: reloadSessions } = useRoomSessions(room.id, FALLBACK_MS)
   const data = useRoomQuestions(room.id, FALLBACK_MS)
   const reloadQuestions = data.reload
+  // Réactions proposées par le prof (emojis ou mots), mises à jour en direct
+  const reactionSettings = useReactionSettings(room.id, { pollMs: SETTINGS_FALLBACK_MS })
+  const reloadSettings = reactionSettings.reload
   useRoomNudges(room.id, (what) => {
+    if (what === 'room') return reloadSettings()
+    if (what === 'all') reloadSettings()
     if (what !== 'sessions') reloadQuestions()
     if (what !== 'questions') reloadSessions()
   })
@@ -426,7 +433,13 @@ function Room({ room, theme, sound, several }) {
           <p className={`lost-status${status.startsWith('Erreur') ? ' is-error' : ''}`} role="status" aria-live="polite">
             {status}
           </p>
-          <StudentQuestions roomId={room.id} sessionId={current.id} data={data} />
+          <StudentQuestions
+            roomId={room.id}
+            sessionId={current.id}
+            data={data}
+            settings={reactionSettings.settings}
+            onRefused={reloadSettings}
+          />
         </>
       )}
 
@@ -437,10 +450,11 @@ function Room({ room, theme, sound, several }) {
           reactions={data.reactions}
           openAll
           emptyText="Aucune séance passée pour l'instant."
+          labels={reactionSettings.settings.labels}
         />
       )}
 
-      {loaded && tab === 'mine' && <MyQuestions data={my} roomReactions={data.reactions} />}
+      {loaded && tab === 'mine' && <MyQuestions data={my} roomReactions={data.reactions} labels={reactionSettings.settings.labels} />}
 
       {soundNotice && (
         <div className="st-toasts st-toasts-notice" role="status" aria-live="polite">
