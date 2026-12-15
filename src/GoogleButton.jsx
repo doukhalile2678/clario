@@ -1,5 +1,5 @@
-/** Logo « G » de Google (charte officielle des boutons de connexion). */
-export function GoogleMark({ size = 18 }) {
+/** Logo « G » officiel de Google (4 couleurs, jamais modifié). */
+export function GoogleMark({ size = 20 }) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 48 48">
       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
@@ -10,12 +10,25 @@ export function GoogleMark({ size = 18 }) {
   )
 }
 
-/** Bouton blanc « Continuer avec Google » (variante claire de la charte Google). */
-export default function GoogleButton({ onClick, busy = false, disabled = false, label = 'Continuer avec Google', className = '' }) {
+/**
+ * Bouton « Continuer avec Google », selon la charte « Sign in with Google » :
+ * thème clair (fond #FFFFFF, contour #747775, texte #1F1F1F) ou sombre (fond #131314,
+ * contour #8E918F, texte #E3E3E3) selon l'apparence, Roboto Medium, logo G officiel.
+ * Le texte ne change jamais : pendant l'envoi, le bouton est désactivé et l'appelant
+ * affiche « Redirection vers Google… » à côté.
+ * wide : toute la largeur, logo à gauche et texte centré (comme le bouton de Google).
+ */
+export default function GoogleButton({ onClick, busy = false, disabled = false, wide = false }) {
   return (
-    <button type="button" className={`google-btn ${className}`} onClick={onClick} disabled={disabled || busy} aria-busy={busy}>
+    <button
+      type="button"
+      className={`google-btn${wide ? ' is-wide' : ''}`}
+      onClick={onClick}
+      disabled={disabled || busy}
+      aria-busy={busy}
+    >
       <GoogleMark />
-      <span>{busy ? 'Redirection vers Google…' : label}</span>
+      <span>Continuer avec Google</span>
     </button>
   )
 }

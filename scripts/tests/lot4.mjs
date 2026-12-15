@@ -8,6 +8,20 @@ import { sleep } from './chrome.mjs'
 import { createAudit, WIDTHS as ALL } from './audit.mjs'
 import { R1, STUDENT, defaultState } from './fake-supabase.mjs'
 
+// Bouton Google : charte « Sign in with Google » (clair / sombre), Roboto Medium, logo officiel
+const GOOGLE = `(() => { const b = document.querySelector('.google-btn'); if (!b) return null; const s = getComputedStyle(b)
+  return { text: b.textContent.trim(), bg: s.backgroundColor, border: s.borderTopColor, color: s.color, font: s.fontFamily.split(',')[0].replace(/["']/g, ''), weight: s.fontWeight,
+    roboto: document.fonts.check('500 15px Roboto') && [...document.fonts].some((f) => f.family.replace(/["']/g, '') === 'Roboto' && f.status === 'loaded'),
+    h: Math.round(b.getBoundingClientRect().height), paths: [...b.querySelectorAll('svg path')].map((p) => p.getAttribute('fill')).join(' ') } })()`
+const CHARTE = { light: ['rgb(255, 255, 255)', 'rgb(116, 119, 117)', 'rgb(31, 31, 31)'], dark: ['rgb(19, 19, 20)', 'rgb(142, 145, 143)', 'rgb(227, 227, 227)'] }
+function checkGoogle(g, theme, where) {
+  const [bg, border, color] = CHARTE[theme]
+  check(!!g && g.text === 'Continuer avec Google' && g.bg === bg && g.border === border && g.color === color && g.font === 'Roboto' && g.weight === '500' && g.roboto && g.h >= 44 && g.paths === '#EA4335 #4285F4 #FBBC05 #34A853',
+    `${where} : bouton Google officiel ${theme === 'dark' ? 'sombre' : 'clair'} (« ${g?.text} », fond ${g?.bg}, contour ${g?.border}, texte ${g?.color}, ${g?.font} ${g?.weight}${g?.roboto ? ' chargée' : ' NON chargée'}, ${g?.h} px, G 4 couleurs)`)
+}
+const TRIAL = { ...STUDENT, id: 'eeeeeeee-0000-4000-8000-000000000003', user_metadata: { clario_prof: true } }
+const trialState = () => { const st = defaultState(); st.rooms = st.rooms.slice(0, 1).map((r) => ({ ...r, prof_id: TRIAL.id, is_trial: true, trial_expires_at: new Date(Date.now() + 2 * 3600e3).toISOString() })); return st }
+
 const BASE = process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:5173'
 const WIDTHS = process.argv.includes('--quick') ? [1280, 390] : ALL
 const OUT = 'docs/audit-ux/v3/lot4'
@@ -66,8 +80,8 @@ for (const [scene, query, re] of RETURNS) {
   for (const [label, href] of [['← Accueil', '/'], ['Créer un cours sans compte', '/'], ['Je suis étudiant', '/cours'], ['Confidentialité', '/confidentialite']]) {
     check(links[label] === href, `Connexion : « ${label} » → ${links[label]}`)
   }
-  const g = await p.eval(`(() => { const b = document.querySelector('.google-btn'); const s = getComputedStyle(b); return { text: b.textContent.trim(), bg: s.backgroundColor, h: Math.round(b.getBoundingClientRect().height), logo: !!b.querySelector('svg') } })()`)
-  check(g.text === 'Continuer avec Google' && g.bg === 'rgb(201, 243, 106)' && g.h >= 56 && g.logo, `Bouton « ${g.text} » vert citron (${g.bg}), ${g.h} px, logo Google gardé`)
+  await sleep(300)
+  checkGoogle(await p.eval(GOOGLE), 'light', 'Connexion')
   // « Je suis étudiant » mène à la saisie du code
   await p.eval(`[...document.querySelectorAll('.pg-end a')].find((x) => /étudiant/.test(x.textContent)).click()`)
   await sleep(800); await p.settle()
@@ -81,10 +95,35 @@ for (const [scene, query, re] of RETURNS) {
   check(where.path === '/prof/connexion' && where.login, `Étudiant anonyme sur /prof/connexion → ${where.path} (connexion affichée)`)
   await p.close()
 
+  // Bandeau d'essai : même bouton officiel, version sombre en thème sombre
+  for (const theme of ['light', 'dark']) {
+    for (const width of [1280, 390]) {
+      const name = `bandeau-essai-${theme === 'dark' ? 'sombre' : 'clair'}-${width}`
+      p = await open('/prof', { width, user: TRIAL, state: trialState(), storage: { 'clario-theme-prof': theme } })
+      for (let i = 0; i < 40 && !(await p.eval(`!!document.querySelector('.pf-trial .google-btn')`)); i++) await sleep(200)
+      await sleep(300)
+      checkGoogle(await p.eval(GOOGLE), theme, name)
+      await audit(p, name, width)
+      await shoot(p, name, { width, full: false })
+      await p.close()
+    }
+  }
+
   // Lien retour de la confidentialité
   p = await open('/confidentialite', { width: 390, user: null })
   const back = await p.eval(`document.querySelector('.pg-back')?.getAttribute('href')`)
   check(back === '/', `Confidentialité : « ← Accueil » → ${back}`)
+  const txt = (await p.eval(`document.querySelector('.legal-body').innerText`)).replace(/ /g, ' ')
+  for (const [label, ok] of [
+    ['pause (séance, salles, essai)', /Pendant une pause, aucune question/.test(txt) && /dernière reprise/.test(txt) && /Une pause ne prolonge pas ces 3 heures/.test(txt)],
+    ['nom affiché', /Nom affiché : dans « Mon compte »/.test(txt)],
+    ['suppression du compte, journal des analyses excepté', /« Supprimer mon compte » efface aussitôt/.test(txt) && /sauf le journal des analyses de l’IA, gardé sans nom ni e-mail/.test(txt)],
+    ['journal effacé après 90 jours (analyse + durée de conservation)', (txt.match(/90 jours/g) ?? []).length >= 2],
+    ['plus de « son, volume » côté étudiant', !/préférences \(son, volume\)/.test(txt) && /choix d’apparence \(clair, sombre ou auto\)/.test(txt)],
+    ['plus de Google Fonts', !/Google Fonts/.test(txt)],
+    ['« Analyser avec l’IA »', /« Analyser avec l’IA »/.test(txt)],
+    ['date du 15 décembre 2026', /Dernière mise à jour : 15 décembre 2026/.test(txt)],
+  ]) check(ok, `Confidentialité : ${label}`)
   await p.close()
 
   // Animations réduites

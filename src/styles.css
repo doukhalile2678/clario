@@ -17,6 +17,10 @@
 @font-face { font-family: 'DM Sans'; font-style: normal; font-display: swap; font-weight: 650 1000;
   src: url('/fonts/dm-sans-700.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Roboto Medium : texte du bouton Google seulement (charte « Sign in with Google »), chargé quand il s'affiche */
+@font-face { font-family: 'Roboto'; font-style: normal; font-display: swap; font-weight: 500;
+  src: url('/fonts/roboto-500.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'Manrope'; font-style: normal; font-display: swap; font-weight: 1 1000;
   src: url('/fonts/manrope-800.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -2008,28 +2012,28 @@ a.pf-btn-go, a.pf-btn-ghost { text-decoration: none; }
 /* =====================================================================
    Compte prof : Google, essai sans compte
    ===================================================================== */
-/* Bouton Google (variante claire de la charte : fond blanc, texte #1F1F1F, contour #747775) */
+/* Bouton « Continuer avec Google » : charte « Sign in with Google » (rien d'autre à changer ici).
+   Clair : fond #FFFFFF, contour #747775, texte #1F1F1F. Sombre : fond #131314, contour #8E918F,
+   texte #E3E3E3. Roboto Medium, logo G officiel 20 px, forme pilule ; 44 px de haut (cible tactile). */
 .google-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 0 22px;
-  border: 1px solid #747775;
-  border-radius: 999px;
-  background: var(--panel);
-  color: #1F1F1F;
-  font-family: 'Roboto', var(--font-text);
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color .2s ease, box-shadow .2s ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 44px; padding: 0 16px 0 12px; box-sizing: border-box;
+  border: 1px solid #747775; border-radius: 999px; background: #FFFFFF; color: #1F1F1F;
+  font-family: 'Roboto', arial, sans-serif; font-size: 15px; font-weight: 500; line-height: 20px; letter-spacing: .25px;
+  white-space: nowrap; cursor: pointer; transition: background-color .2s ease, box-shadow .2s ease;
 }
-.google-btn:hover:not(:disabled) { background: var(--hover); box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 25%, transparent); }
-.google-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.google-btn:disabled { opacity: .6; cursor: default; }
+.google-btn:hover:not(:disabled) { background: #F8FAFF; box-shadow: 0 1px 2px rgba(60, 64, 67, .3), 0 1px 3px 1px rgba(60, 64, 67, .15); }
+.google-btn:focus-visible { outline: 2px solid var(--edge); outline-offset: 3px; }
+.google-btn:disabled { cursor: default; opacity: .7; }
 .google-btn svg { flex: none; }
+/* Plus fort que « body.prof button » (police de l'appli) : le texte du bouton reste en Roboto Medium */
+button.google-btn.google-btn { font-family: 'Roboto', arial, sans-serif; font-weight: 500; }
+:root[data-theme="dark"] .google-btn { border-color: #8E918F; background: #131314; color: #E3E3E3; }
+:root[data-theme="dark"] .google-btn:hover:not(:disabled) { background: #1F1F22; }
+/* Toute la largeur : logo à gauche, texte centré (comme le bouton rendu par Google) */
+.google-btn.is-wide { position: relative; width: 100%; min-height: 48px; padding: 0 44px; }
+.google-btn.is-wide svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); }
+@media (prefers-reduced-motion: reduce) { .google-btn { transition: none; } }
 
 /* Bandeau « Mode essai » (Mes salles, page d'une salle) */
 .pf-trial, .pf-notice { flex: 1 1 100%; box-sizing: border-box; }
@@ -2143,15 +2147,6 @@ a.pf-btn-go, a.pf-btn-ghost { text-decoration: none; }
 .pg-end { margin: 26px 0 0; display: flex; justify-content: center; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 15px; color: var(--muted); }
 .pg-end a { display: inline-flex; align-items: center; min-height: var(--touch); color: inherit; text-underline-offset: 3px; }
 .pg-end a:hover { color: var(--accent); }
-/* « Continuer avec Google » en vert citron ; le « G » garde ses couleurs sur un disque blanc */
-.google-btn.is-main {
-  width: 100%; min-height: 56px; padding: 0 20px; gap: 12px;
-  border-color: var(--lime); background: var(--lime); color: var(--ink);
-  font-family: var(--font-text); font-size: 17px; font-weight: 700;
-}
-.google-btn.is-main:hover:not(:disabled) { background: var(--lime-h); border-color: var(--lime-h); box-shadow: none; }
-.google-btn.is-main svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: #fff; }
-.google-btn.is-main:disabled { opacity: 1; background: var(--hover); border-color: var(--line2); color: var(--muted); }
 
 /* Confidentialité */
 .legal { max-width: 760px; margin: 0 auto; padding: 30px 24px 90px; box-sizing: border-box; color: var(--text2); }
@@ -2177,11 +2172,7 @@ a.pf-btn-go, a.pf-btn-ghost { text-decoration: none; }
   .legal-body h2 { margin-top: 36px; font-size: 21px; }
   .legal-body p, .legal-body li { font-size: 16px; }
 }
-@media (max-width: 360px) {
-  .google-btn.is-main { padding: 0 12px; gap: 10px; font-size: 16px; }
-  .google-btn.is-main svg { padding: 5px; }
-}
-@media (prefers-reduced-motion: reduce) { .google-btn.is-main, .pg-card .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pg-card .btn { transition: none; } }
 
 /* =====================================================================
    Limites des analyses IA : analyses restantes, compte à rebours, essai

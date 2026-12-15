@@ -49,10 +49,10 @@ export function ProfLoginPage() {
         <h1>Mes salles</h1>
         <p className="pg-lead">Retrouvez vos cours, vos séances et vos questions.</p>
         <div className="pg-card">
-          <GoogleButton className="is-main" onClick={google} busy={busy} />
+          <GoogleButton wide onClick={google} busy={busy} />
           {error
             ? <p className="pg-msg is-error" role="alert">{error}</p>
-            : <p className="pg-msg">Pas de mot de passe : Clario utilise votre compte Google.</p>}
+            : <p className="pg-msg" role="status">{busy ? 'Redirection vers Google…' : 'Pas de mot de passe : Clario utilise votre compte Google.'}</p>}
           <p className="pg-or">Pas encore de salle ?</p>
           <Link className="btn wide pg-trial" to="/">Créer un cours sans compte</Link>
           <p className="pg-note">Une salle active 3 h à partir de la première séance. Vous pourrez la garder ensuite avec Google.</p>
