@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Clario v2 – Créer un cours</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+a{color:#9CA0A7}a:hover{color:#F4F4F1}
+.go{transition:transform .2s,box-shadow .2s}.go:hover{transform:translateY(-2px);box-shadow:0 14px 28px -12px rgba(101,163,13,.55)}
+input::placeholder{color:#6B6F76}
+</style>
+</helmet>
+<div style="position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; color: #F4F4F1; background: #0B0B0C; width: 100%; height: 810px; display: flex; flex-direction: column">
+<div aria-hidden="true" style="position: absolute; left: 50%; top: -300px; width: 900px; height: 700px; margin-left: -450px; border-radius: 50%; background: radial-gradient(circle, rgba(198,244,50,.16), rgba(198,244,50,0) 65%); pointer-events: none"></div>
+
+<header style="position: relative; display: flex; align-items: center; gap: 24px; padding: 22px 48px">
+<span style="display: flex; align-items: center; gap: 6px; font-family: Outfit, sans-serif; font-weight: 800; font-size: 24px; letter-spacing: -0.03em">Clario <span style="background: #C6F432; color: #1A2000; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px">AI</span></span>
+<a href="#" style="margin-left: auto; font-size: 15px; font-weight: 500; text-decoration: none">Je suis étudiant</a>
+<a href="#" style="font-size: 15px; font-weight: 600; text-decoration: none; color: #F4F4F1; border: 1px solid #3A3B40; padding: 9px 16px; border-radius: 10px">Mes salles</a>
+</header>
+
+<main style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 0 48px 80px; text-align: center">
+<h1 style="margin: 0; font-family: Outfit, sans-serif; font-weight: 800; font-size: 64px; line-height: 1.05; letter-spacing: -0.03em; max-width: 900px">Sachez quand votre amphi <span style="color: #C6F432">doute.</span></h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.5; color: #C9CBD0; max-width: 640px">Vos étudiants signalent anonymement quand ils sont perdus et posent leurs questions. L'IA les trie pour vous.</p>
+
+<form style="margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<label for="matiere" style="font-family: Outfit, sans-serif; font-weight: 600; font-size: 18px; color: #F4F4F1">Quel cours donnez-vous ?</label>
+<div style="display: flex; gap: 10px; background: #17181B; border: 1px solid #3A3B40; border-radius: 18px; padding: 8px; width: 620px; box-sizing: border-box">
+<input id="matiere" type="text" placeholder="Ex. : Algorithmique L1" value="Algorithmique L1" style="flex: 1; min-width: 0; font: inherit; font-size: 20px; color: #F4F4F1; background: transparent; border: none; outline: none; padding: 12px 14px">
+<button type="submit" class="go" style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 18px; padding: 14px 22px; border: none; border-radius: 12px; background: #C6F432; color: #1A2000; cursor: pointer; white-space: nowrap">Afficher le QR →</button>
+</div>
+<p style="margin: 0; font-size: 14px; color: #9CA0A7">Gratuit, sans compte. Le QR s'affiche tout de suite.</p>
+</form>
+</main>
+
+<div style="position: absolute; left: 48px; bottom: 28px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: #9CA0A7">
+<span style="font-family: Outfit, sans-serif; font-weight: 700; color: #C6F432">1 champ · 1 clic</span>
+<span>→ séance ouverte, QR projeté. Style, sujet du jour et compte Google : plus tard, seulement si besoin.</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

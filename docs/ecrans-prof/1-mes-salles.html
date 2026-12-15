@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clario – Mes salles (maquette de référence)</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+a{color:#F4F4F1;text-decoration:none}a:hover{color:#C6F432}
+.card{transition:transform .2s,box-shadow .2s,border-color .2s}.card:hover{transform:translateY(-3px);box-shadow:0 18px 36px -18px rgba(0,0,0,.6);border-color:#3A3B40}
+@keyframes blink{50%{opacity:.35}}.live{animation:blink 1.6s infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div style="font-family: Inter, system-ui, sans-serif; color: #F4F4F1; background: #0B0B0C; width: 100%; min-height: 810px; box-sizing: border-box">
+
+<header style="background: #17181B; border-bottom: 1px solid #25262B">
+<div style="max-width: 1240px; margin: 0 auto; padding: 14px 32px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+<span style="display: flex; align-items: center; gap: 6px; font-family: Outfit, sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.03em">Clario <span style="background: #C6F432; color: #1A2000; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px">AI</span></span>
+<span style="margin-left: auto; font-size: 14px; color: #9CA0A7">Bonjour, [Nom du prof]</span>
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #C6F432; color: #0B0B0C; display: flex; align-items: center; justify-content: center; font-family: Outfit, sans-serif; font-weight: 700; font-size: 13px">P</span>
+</div>
+</header>
+
+<main style="max-width: 1240px; margin: 0 auto; padding: 40px 32px 48px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div>
+<h1 style="margin: 0; font-family: Outfit, sans-serif; font-weight: 700; font-size: 36px; letter-spacing: -0.03em">Mes salles</h1>
+<p style="margin: 6px 0 0; font-size: 15px; color: #9CA0A7">Une salle par matière. Le code et le QR code restent les mêmes tout le semestre.</p>
+</div>
+<button type="button" style="display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 600; font-size: 15px; padding: 12px 18px; border: none; border-radius: 12px; background: #C6F432; color: #0B0B0C; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B0B0C" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Nouvelle salle</button>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px">
+
+<a class="card" href="2-salle-hors-seance.html" style="background: #17181B; border: 1.5px solid #C6F432; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 0 0 4px rgba(198,244,50,.25)">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; background: #14301F; color: #4ADE80; padding: 4px 10px; border-radius: 999px"><span class="live" style="width: 7px; height: 7px; border-radius: 50%; background: #4ADE80"></span>Séance en cours</span><span style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .12em; background: #25262B; padding: 4px 10px; border-radius: 8px">U5P285</span></div>
+<div><h2 style="margin: 0; font-family: Outfit, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.02em">Algorithmique L2</h2><p style="margin: 4px 0 0; font-size: 14px; color: #9CA0A7">Démarrée à 14:02 · 24 connectés</p></div>
+<div style="display: flex; gap: 24px; font-size: 13px; color: #9CA0A7"><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">8</b>séances</span><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">96</b>questions</span><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">71 %</b>traitées</span></div>
+<span style="align-self: stretch; text-align: center; font-weight: 600; font-size: 14px; padding: 11px; border-radius: 12px; background: #C6F432; color: #1A2000">Reprendre la séance →</span>
+</a>
+
+<a class="card" href="2-salle-hors-seance.html" style="background: #17181B; border: 1px solid #25262B; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; font-weight: 500; color: #9CA0A7">Dernière séance : 3 déc.</span><span style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .12em; background: #25262B; padding: 4px 10px; border-radius: 8px">K7MXP4</span></div>
+<div><h2 style="margin: 0; font-family: Outfit, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.02em">Structures de données</h2><p style="margin: 4px 0 0; font-size: 14px; color: #9CA0A7">Pas de séance en cours</p></div>
+<div style="display: flex; gap: 24px; font-size: 13px; color: #9CA0A7"><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">5</b>séances</span><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">43</b>questions</span><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">88 %</b>traitées</span></div>
+<span style="align-self: stretch; text-align: center; font-weight: 600; font-size: 14px; padding: 11px; border-radius: 12px; border: 1px solid #3A3B40">Ouvrir la salle</span>
+</a>
+
+<a class="card" href="2-salle-hors-seance.html" style="background: #17181B; border: 1px solid #25262B; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; font-weight: 500; color: #9CA0A7">Dernière séance : 26 nov.</span><span style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .12em; background: #25262B; padding: 4px 10px; border-radius: 8px">BD7Q2N</span></div>
+<div><h2 style="margin: 0; font-family: Outfit, sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.02em">Bases de données</h2><p style="margin: 4px 0 0; font-size: 14px; color: #9CA0A7">Pas de séance en cours</p></div>
+<div style="display: flex; gap: 24px; font-size: 13px; color: #9CA0A7"><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">3</b>séances</span><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">27</b>questions</span><span><b style="display: block; font-family: Outfit, sans-serif; font-size: 20px; color: #F4F4F1">63 %</b>traitées</span></div>
+<span style="align-self: stretch; text-align: center; font-weight: 600; font-size: 14px; padding: 11px; border-radius: 12px; border: 1px solid #3A3B40">Ouvrir la salle</span>
+</a>
+
+</div>
+</main>
+</div>
+</body>
+</html>

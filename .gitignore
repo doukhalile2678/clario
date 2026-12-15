@@ -4,3 +4,6 @@ dist
 .env.*
 !.env.example
 *.local
+
+# Captures des tests (lourdes, jamais dans git)
+docs/audit-ux/
