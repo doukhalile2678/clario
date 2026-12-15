@@ -606,7 +606,10 @@ export default function ProfRoom({
 
           <section className="surface pv-panel" aria-labelledby="pv-q-heading">
             <div className="pv-qhead">
-              <h2 id="pv-q-heading">{n} question{n > 1 ? 's' : ''} reçue{n > 1 ? 's' : ''}</h2>
+              <h2 id="pv-q-heading">
+                {n} question{n > 1 ? 's' : ''} reçue{n > 1 ? 's' : ''}
+                {offQuestions.length > 0 && <span className="pv-q-off"> · {offQuestions.length} hors sujet</span>}
+              </h2>
               <span className="pv-grow" />
               <span id="pv-ai-text" className={`pv-ai-text${aiNote?.type === 'error' ? ' is-error' : ''}`} role="status" aria-live="polite">
                 {aiText}

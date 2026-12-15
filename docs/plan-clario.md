@@ -397,6 +397,8 @@ Base : `docs/audit-ux/inventaire.md` et les maquettes validées `docs/maquettes-
 - [x] Démo de la landing (même mur et même panneau) : s'affiche, « Regrouper avec l'IA ».
 - [x] Build.
 
+**Retours du 15 décembre 2026 (corrigés)** : cartes question avec un seul bouton visible « Répondu », « Masquer aux étudiants » dans un petit ⋯ (aussi clic droit et appui long) ; un seul titre « N questions reçues » (avec « · N hors sujet ») au-dessus des colonnes ; page de la salle : nom et code une seule fois (plus de « Salle professeur », de titre répété ni de « Gérez votre salle… ») ; Mes salles : une salle sans séance terminée affiche seulement « Aucune séance » et « Démarrer ». Captures refaites dans `docs/audit-ux/v3/lot2/` : tout au vert.
+
 **Mise en place (lot 2)** : pas de migration ni d'Edge Function. Après relecture des captures : « pousse », puis attendre **Ready** sur Vercel.
 
 **Corrections repérées sur le site**
@@ -493,7 +495,7 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 **Mise en place (lot 2)** — à faire par le fondateur, dans l'ordre, au moment de la mise en ligne (le site actuel marche avec ou sans) :
 1. SQL Editor : coller `supabase/migration-pause.sql` → la vérification en bas doit afficher `2, true, true, true, true, false`.
 2. SQL Editor : coller `supabase/migration-compte.sql` → `true, true, false`.
-3. `delete-account` : seulement après accord sur le code. Edge Functions → nouvelle fonction `delete-account` → coller `supabase/functions/delete-account/index.ts` → Deploy (vérification du JWT laissée activée). Aucun secret à ajouter.
+3. `delete-account` (code validé le 15 décembre 2026, **pas déployé avant la mise en ligne**) : **après** l'étape 2 seulement. Edge Functions → nouvelle fonction `delete-account` → coller `supabase/functions/delete-account/index.ts` → **« Verify JWT » activé** → Deploy. Aucun secret à ajouter. Garde-fous : POST seulement (OPTIONS pour CORS), origines `https://clario-plum.vercel.app` et `http://localhost:5173` seulement (une adresse de prévisualisation Vercel est refusée : l'ajouter à `ORIGINS` si besoin). Testé hors Supabase (Node, client simulé) : 10/10 (origine absente ou étrangère, GET/PUT, sans confirmation, sans jeton, jeton invalide, compte d'essai refusés ; compte Google supprimé, données puis compte).
 - [ ] Lot 3 · écran étudiant (sons retirés, vibrations gardées)
 - [ ] Lot 4 · connexion et confidentialité
 - [ ] Lot 5 · landing, captures, puis mise en ligne

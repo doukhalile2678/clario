@@ -104,6 +104,13 @@ export function freshState() {
   st.themes = []
   return st
 }
+/** Séance du jour terminée (questions gardées) : l'étudiant voit « Séance terminée ». */
+export function endedState() {
+  const st = defaultState()
+  st.sessions[0].ended_at = min(2)
+  st.signals = 0
+  return st
+}
 export function manyRoomsState() {
   const st = defaultState()
   const names = ['Analyse numérique', 'Probabilités L2', 'Mécanique du point', 'Chimie organique', 'Programmation C', 'Anglais scientifique']

@@ -124,8 +124,10 @@ export function DashboardPage() {
       const sessions = data.sessions[room.id] ?? []
       const questions = data.questions[room.id] ?? []
       const current = sessions.find((se) => !se.ended_at) ?? null
-      const last = sessions.reduce((max, se) => (!max || se.started_at > max ? se.started_at : max), null)
-      return { room, current, last, used: last ?? room.created_at, stats: roomStats(sessions, questions) }
+      const stats = roomStats(sessions, questions)
+      // Les séances terminées sans question ne comptent pas (ni « Dernière séance », ni chiffres)
+      const last = stats.kept.reduce((max, se) => (!max || se.started_at > max ? se.started_at : max), null)
+      return { room, current, last, used: last ?? room.created_at, stats }
     })
     .sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || (a.used < b.used ? 1 : a.used > b.used ? -1 : 0)),
   [rooms, data.sessions, data.questions])
@@ -248,12 +250,12 @@ export function DashboardPage() {
                       <span className="pv-code" aria-label={`Code ${room.code}`}>{room.code}</span>
                     )}
                   </div>
-                  <Link className="pv-stats" to={profRoomPath(room.id)} aria-label={`Historique de ${room.titre}`}>
+                  {stats.sessions > 0 && <Link className="pv-stats" to={profRoomPath(room.id)} aria-label={`Historique de ${room.titre}`}>
                     <span><b>{stats.sessions}</b>{plural(stats.sessions, 'séance')}</span>
                     <span><b>{stats.questions}</b>{plural(stats.questions, 'question')}</span>
                     <span><b>{stats.answeredPct} %</b>répondues</span>
                     <em>Historique<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></em>
-                  </Link>
+                  </Link>}
                   <div className="pv-card-actions">
                     {current ? (
                       <button type="button" className={`btn${lime ? ' primary' : ''}`} onClick={() => resume(room, current)} disabled={!!busy}>

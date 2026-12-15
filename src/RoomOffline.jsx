@@ -55,7 +55,7 @@ export default function RoomOffline({
   const currentCount = current ? questions.filter((q) => q.session_id === current.id && !q.hidden_at).length : 0
   const subtitle = current
     ? `${paused ? `Séance en pause depuis ${minutesSince(current.paused_at, now)}` : `Séance en cours depuis ${minutesSince(current.started_at, now)}`} · ${plural(currentCount, 'question')}`
-    : 'Gérez votre salle, ses réglages et l’historique des séances.'
+    : null
   // Seulement le temps restant : le reste est déjà dit par le bandeau d'essai et le bouton
   const trialText = trialLeft != null ? `Salle d’essai : active encore ${formatLeft(trialLeft)}.` : null
 
@@ -72,7 +72,7 @@ export default function RoomOffline({
           <div className="pv-head-text">
             <p className="eyebrow">Salle de cours · {room.code}</p>
             <h1><bdi>{room.titre}</bdi></h1>
-            <p className="pv-sub">{subtitle}</p>
+            {subtitle && <p className="pv-sub">{subtitle}</p>}
           </div>
           <div className="pv-head-buttons">
             {current && (
@@ -92,10 +92,8 @@ export default function RoomOffline({
         {error && <p className="pv-error" role="alert">{error}</p>}
 
         <div className="pv-detail-grid">
-          <article className="surface pv-summary" aria-labelledby="pv-room-title">
-            <p className="eyebrow">Salle professeur</p>
-            <h2 id="pv-room-title"><bdi>{room.titre}</bdi></h2>
-            <p className="pv-code-line">Code de salle · <b>{room.code}</b></p>
+          {/* Nom (titre) et code (au-dessus du titre) ne sont écrits qu'une fois, dans l'en-tête */}
+          <article className="surface pv-summary" aria-label="Séance">
             {trialText && <p className="pv-help">{trialText}</p>}
 
             {current ? (

@@ -160,10 +160,6 @@ button.pv-code:hover { background: var(--mint); color: var(--accent); }
 .pv-detail-head .pv-head-buttons { margin-left: auto; }
 .pv-detail-grid { display: grid; grid-template-columns: minmax(280px, .75fr) minmax(0, 1.5fr); gap: 18px; align-items: start; }
 .pv-detail-grid > * { min-width: 0; }
-.pv-summary h2 { margin: 9px 0 3px; font-size: 28px; letter-spacing: -1px; overflow-wrap: anywhere; }
-.pv-summary .eyebrow { margin: 0; }
-.pv-code-line { margin: 0 0 22px; color: var(--muted); }
-.pv-code-line b { color: var(--text); letter-spacing: 1px; }
 .pv-summary-live { margin: 0 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--tile); color: var(--text2); }
 .pv-start .btn { min-height: 50px; }
 .pv-accordion { margin-top: 18px; border-top: 1px solid var(--line); }
@@ -296,21 +292,31 @@ button.pv-code:hover { background: var(--mint); color: var(--accent); }
 
 /* Mur des questions dans le panneau */
 .pv-session .wall { padding: 0; gap: 12px; background: transparent; border: 0; border-radius: 0; overflow: visible; }
+/* Un seul titre : « N questions reçues » au-dessus ; le mur ne garde que le filtre d'un thème */
+.pv-session .wall-title { display: none; }
 .pv-session .wall-head:not(:has(.filter-chip)) { display: none; }
-@media (min-width: 1280px) { .pv-session .wall-head { display: flex !important; } }
-.pv-session .wall-title { font-size: 16px; }
+.pv-q-off { color: var(--muted); font-weight: 600; }
 .pv-session .wall-list { overflow: visible; padding: 0; }
 .pv-session .wall-item { background: var(--tile); }
 .pv-session .wall-item.first { background: var(--mint); }
 .pv-session .wall-item.answered { background: var(--panel); border-color: var(--line); }
 .pv-session .wall-item.answered .wall-text { color: var(--muted); }
 .pv-session .wall-text { font-size: clamp(1rem, 2.2vh, 1.35rem); }
-.pv-session .wall-acts { flex-direction: column; align-items: stretch; gap: 6px; }
-.pv-session .hide-btn {
-  min-height: 40px; padding: 0 var(--s-4); border-radius: 10px; border: 1px solid var(--line2);
-  background: transparent; color: var(--text2); font-size: var(--t-sm); font-weight: 600; white-space: nowrap;
+/* Un seul bouton visible (« Répondu ») ; « Masquer » dans le petit menu ⋯ */
+.pv-session .wall-acts { flex-direction: row; align-items: center; }
+.card-menu-anchor { position: relative; display: inline-flex; }
+.card-more {
+  width: 36px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer;
 }
-.pv-session .hide-btn:hover { background: var(--hover); color: var(--text); }
+.card-more:hover, .card-more[aria-expanded=true] { background: var(--hover); color: var(--text); }
+.card-menu {
+  position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%); z-index: 30;
+  min-width: 230px; padding: 6px; display: flex; flex-direction: column;
+  background: var(--pop); border: 1px solid var(--line2); border-radius: 14px; box-shadow: var(--shadow-pop);
+}
+.card-menu .menu-item { white-space: nowrap; flex-direction: column; align-items: flex-start; gap: 2px; }
+.card-menu .menu-item small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
 .pv-session .badge.done { background: var(--live); color: var(--livetx); }
 .pv-session .filter-chip {
   min-height: 40px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 999px; background: var(--mint); color: var(--accent); font-weight: 700;
@@ -484,7 +490,6 @@ li.is-done > span:first-child { color: var(--muted); }
   a.pv-pill { min-height: 44px; box-sizing: border-box; }
   .pv-detail-grid { gap: 12px; }
   .pv-summary { padding: 18px; }
-  .pv-summary > .eyebrow, .pv-summary > h2, .pv-summary > .pv-code-line { display: none; }
   .pv .pf-history-head { padding: 18px; }
 
   /* Séance : une colonne, les actions sous le pouce */
@@ -518,7 +523,9 @@ li.is-done > span:first-child { color: var(--muted); }
   .pv-ia-inner { padding: 44px 10px; }
   .pv-session .wall-item { background: var(--panel); flex-wrap: wrap; }
   .pv-session .wall-acts { flex: 1 1 100%; flex-direction: row; }
-  .pv-session .wall-acts > button { flex: 1; min-height: 44px; border-radius: 999px; }
+  .pv-session .wall-acts > .answer-btn { flex: 1; min-height: 44px; border-radius: 999px; }
+  .pv-session .card-more { width: 44px; height: 44px; }
+  .pv-session .card-menu { right: 0; top: auto; bottom: calc(100% + 6px); transform: none; }
 
   /* Barre du bas : « Actions » et « Analyser avec l'IA » */
   .pv-page-session .pv-main::after {

@@ -31,6 +31,11 @@ async function waitFor(p, sel) {
   for (let i = 0; i < 40 && !(await p.eval(`!!document.querySelector(${JSON.stringify(sel)})`)); i++) await sleep(200)
 }
 
+/** Onglet Questions (sous 1280 px, l'onglet Thèmes est ouvert quand une analyse existe). */
+async function showQuestions(p) {
+  if (await p.eval("!!document.querySelector('#pv-tab-q')?.offsetParent")) { await p.click('#pv-tab-q', 300); await p.settle() }
+}
+
 // --- Pages, clair et sombre, toutes les largeurs -------------------------------------------------
 const PAGES = [
   { name: 'mes-salles', path: '/prof' },
@@ -82,7 +87,9 @@ const SCENES = [
   ['quitter-seance', SEANCE, {}, (p) => p.click('.pv-back')],
   ['analyse-en-cours', SEANCE, { analyzeDelay: 15000 }, async (p) => { await p.click('.pv-analyze', 900); await p.settle() }],
   ['analyse-echec', SEANCE, { analyzeFail: true }, async (p) => { await p.click('.pv-analyze', 900); await sleep(2500); await p.settle() }],
-  ['toast-annuler', SEANCE, {}, (p) => clickText(p, '.wall-acts button', /^Répondu$/)],
+  ['menu-question', SEANCE, {}, async (p) => { await showQuestions(p); await p.click('.wall-item .card-more') }],
+  ['menu-question-clic-droit', SEANCE, {}, async (p) => { await showQuestions(p); await p.eval("document.querySelectorAll('.wall-item')[1].querySelector('.wall-text').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }))"); await sleep(400); await p.settle() }],
+  ['toast-annuler', SEANCE, {}, async (p) => { await showQuestions(p); await clickText(p, '.wall-acts button', /^Répondu$/) }],
 ]
 for (const [scene, path, extra, act, opt = {}] of SCENES) {
   for (const width of [1280, 390]) {
@@ -142,6 +149,27 @@ for (const [scene, path, extra, act, opt = {}] of SCENES) {
   // Thème « À traiter en premier » entièrement visible et opaque
   const card = await p.eval(`(() => { const e = [...document.querySelectorAll('.pv-col-t *')].find((x) => /traiter en premier/i.test(x.textContent) && x.children.length === 0); if (!e) return null; const c = e.closest('.pv-theme') ?? e; const r = c.getBoundingClientRect(), z = c.closest('.pv-col-t').getBoundingClientRect(); let op = 1; for (let x = e; x; x = x.parentElement) op *= Number(getComputedStyle(x).opacity); return { inside: r.left >= z.left - 1 && r.right <= z.right + 1, op } })()`)
   check(card && card.inside && card.op === 1, `Carte « À traiter en premier » visible et opaque (${JSON.stringify(card)})`)
+  await p.close()
+  // Lisibilité (retours du 15 décembre) : un seul bouton visible par question, un seul titre,
+  // nom et code une seule fois sur la page de la salle, pas de chiffres vides sur les cartes
+  for (const w of [1280, 390]) {
+    p = await open(SEANCE, { width: w, user: PROF, storage: prof('light') })
+    if (w < 1280) { await p.click('#pv-tab-q', 300); await p.settle() }
+    const per = await p.eval(`[...document.querySelectorAll('.wall-item')].map((li) => [...li.querySelectorAll('button')].filter((b) => b.offsetParent && !b.classList.contains('card-more')).length)`)
+    check(per.length > 0 && per.every((n) => n === 1), `Séance ${w} : un seul bouton visible par question (${per.join(',')}), « Masquer » dans ⋯`)
+    const titles = await p.eval(`[...document.querySelectorAll('h1,h2,h3')].filter((h) => h.offsetParent && /\\d+ questions?\\b/.test(h.textContent)).map((h) => h.textContent.trim())`)
+    check(titles.length === 1, `Séance ${w} : un seul titre de questions (${titles.join(' | ')})`)
+    await p.close()
+    p = await open(`/prof/salles/${R1}`, { width: w, user: PROF, storage: prof('light') })
+    const txt = await p.eval(`document.querySelector('main').innerText`)
+    const count = (re) => (txt.match(re) ?? []).length
+    check(count(/Algèbre linéaire — L1/g) === 1 && count(/ALG7Q2/g) === 1 && !/Salle professeur|Gérez votre salle/i.test(txt),
+      `Salle ${w} : nom ${count(/Algèbre linéaire — L1/g)} fois, code ${count(/ALG7Q2/g)} fois, sans « Salle professeur » ni « Gérez votre salle »`)
+    await p.close()
+  }
+  p = await open('/prof', { user: PROF, state: manyRoomsState(), storage: prof('light') })
+  const empty = await p.eval(`[...document.querySelectorAll('.pv-room')].filter((c) => /Aucune séance/.test(c.innerText)).map((c) => !!c.querySelector('.pv-stats'))`)
+  check(empty.length > 0 && empty.every((x) => !x), `Mes salles : ${empty.length} salles sans séance, sans bloc de chiffres`)
   await p.close()
   // Pause : bandeau, bouton IA non lime, étudiant sans formulaire
   p = await open(SEANCE, { width: 1280, user: PROF, state: pausedState(), storage: prof('light') })

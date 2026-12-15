@@ -10,6 +10,7 @@ const LIFT = 1.03            // la carte qui monte est légèrement soulevée
 const FLASH_MS = 1200        // flash de lueur vert citron
 const DOWN_MS = 1500         // « ↓ » sur la question dépassée
 const RISE_MS = 3000         // badge « ↑ Monte au rang X »
+const LONG_PRESS_MS = 550     // appui long (téléphone) : ouvre le petit menu de la carte
 const BURST_MS = 900         // couronne + particules quand une question devient première
 const PARTICLES = Array.from({ length: 12 }, (_, i) => ({
   angle: Math.round((360 / 12) * i + (i % 2 ? 9 : -6)),
@@ -256,6 +257,8 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
   const marked = lead && screen !== 'masquees' // « Priorité » (et couronne si animées)
   const bursting = lead && animated && !!burst
 
+  // Petit menu de la carte (« Masquer aux étudiants ») : bouton ⋯, clic droit ou appui long
+  const menu = useCardMenu(!!onHide)
 
   // Soulevée pendant toute la montée
   useEffect(() => {
@@ -291,6 +294,7 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
       transition={{ layout: LAYOUT_SPRING, opacity: { duration: 0.3 }, y: { duration: 0.35, ease: 'easeOut' } }}
       style={{ scale, zIndex: lifted ? 5 : passedStamp ? 1 : 2, '--i': Math.min(index, MAX_REVEAL_STAGGER) }}
       className={className}
+      {...menu.triggers}
     >
       <div className="wall-rank">
         {answered ? null : lead && animated ? (
@@ -345,12 +349,79 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
             </button>
           )}
           {onHide && (
-            <button type="button" className="hide-btn" onClick={() => onHide(q)} title="Masquer aux étudiants (à retrouver dans Actions de séance)">
-              Masquer
-            </button>
+            <span className="card-menu-anchor" ref={menu.anchorRef}>
+              <button
+                type="button"
+                className="card-more"
+                onClick={menu.toggle}
+                aria-label="Plus d’actions sur cette question"
+                title="Plus d’actions"
+                aria-expanded={menu.open}
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+              </button>
+              {menu.open && (
+                <span className="card-menu" role="menu">
+                  <button type="button" role="menuitem" className="menu-item" onClick={() => { menu.close(); onHide(q) }}>
+                    Masquer aux étudiants
+                    <small>À retrouver dans Actions de séance</small>
+                  </button>
+                </span>
+              )}
+            </span>
           )}
         </div>
       )}
     </motion.li>
   )
+}
+
+/**
+ * Petit menu d'une carte : bouton ⋯, clic droit (ordinateur) ou appui long (téléphone).
+ * Se ferme au clic à l'extérieur ou avec Échap (le focus revient au bouton ⋯).
+ */
+function useCardMenu(enabled) {
+  const [open, setOpen] = useState(false)
+  const anchorRef = useRef(null)
+  const press = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (e) => { if (!anchorRef.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      anchorRef.current?.querySelector('.card-more')?.focus({ preventScroll: true })
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    anchorRef.current?.querySelector('.card-menu button')?.focus({ preventScroll: true })
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  useEffect(() => () => clearTimeout(press.current), [])
+
+  const cancel = () => clearTimeout(press.current)
+  const isControl = (e) => !!e.target.closest?.('button, a, input')
+  const triggers = enabled
+    ? {
+        onContextMenu: (e) => {
+          if (isControl(e)) return
+          e.preventDefault()
+          setOpen(true)
+        },
+        onPointerDown: (e) => {
+          if (e.pointerType !== 'touch' || isControl(e)) return
+          cancel()
+          press.current = setTimeout(() => setOpen(true), LONG_PRESS_MS)
+        },
+        onPointerUp: cancel,
+        onPointerCancel: cancel,
+        onPointerLeave: cancel,
+        onPointerMove: (e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 6 || Math.abs(e.movementY) > 6)) cancel() },
+      }
+    : {}
+  return { open, anchorRef, triggers, toggle: () => setOpen((o) => !o), close: () => setOpen(false) }
 }
