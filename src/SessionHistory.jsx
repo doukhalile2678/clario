@@ -9,7 +9,8 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
  * openAll : toutes les séances dépliées (vue étudiant).
  */
 export default function SessionHistory({ sessions, questions, reactions, themes = null, openAll = false, emptyText, labels = 'emoji' }) {
-  const past = sessions.filter((s) => s.ended_at)
+  // Une séance terminée sans aucune question n'est pas listée
+  const past = sessions.filter((s) => s.ended_at && questions.some((q) => q.session_id === s.id))
   if (past.length === 0) return <p className="discreet">{emptyText}</p>
 
   return (

@@ -30,7 +30,7 @@ function barSize(n, words, vw) {
 // data = résultat de useRoomQuestions(roomId), partagé avec l'onglet Historique.
 // settings = réglages de la salle (réactions proposées, emojis ou mots) ; onRefused : le
 // serveur a refusé une réaction plus proposée (les réglages sont alors relus).
-export default function StudentQuestions({ roomId, sessionId, data, settings = DEFAULT_SETTINGS, onRefused }) {
+export default function StudentQuestions({ roomId, sessionId, data, settings = DEFAULT_SETTINGS, onRefused, paused = false }) {
   const words = settings.labels === 'mot'
   const { questions: roomQuestions, reactions, setReactions, error, reload, pending } = data
   // Onglet « Aujourd'hui » : uniquement les questions de la séance en cours
@@ -234,7 +234,7 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
 
   return (
     <section className="student-questions">
-      <form className="ask-form" onSubmit={send}>
+      {!paused && <form className="ask-form" onSubmit={send}>
         <input
           value={texte}
           maxLength={500}
@@ -242,7 +242,7 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
           onChange={(e) => setTexte(e.target.value)}
         />
         <button type="submit" disabled={sending || !texte.trim()}>Envoyer</button>
-      </form>
+      </form>}
 
       {/* Messages en position fixe : aucun décalage de la page */}
       {(notice || error) && createPortal(
@@ -275,11 +275,12 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
               onChip={(emoji) => { reactFeedback(q.id, emoji); react(q.id, emoji) }}
               choices={settings.choices}
               labels={settings.labels}
+              readOnly={paused}
             />
           ))}
         </ul>
       )}
-      <p className="discreet">Astuce : appui long (ou clic droit) sur une question pour réagir.</p>
+      {!paused && <p className="discreet">Astuce : appui long (ou clic droit) sur une question pour réagir.</p>}
 
       {questions.length > 0 && createPortal(
         <ReactionLayer
@@ -403,7 +404,8 @@ function FlyingEmoji({ fly }) {
 }
 
 // ---------- Une bulle de question ----------
-function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, onUnprepare, onLongPress, onToggle, onChip, choices, labels }) {
+// readOnly : séance en pause, la base refuse les réactions ; on garde les compteurs, sans pouvoir réagir
+function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, onUnprepare, onLongPress, onToggle, onChip, choices, labels, readOnly = false }) {
   const timer = useRef(null)
   const start = useRef(null)
   const elRef = useRef(null)
@@ -421,7 +423,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
   function onPointerDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     if (e.target.closest('.react-btn, .chip')) return
-    if (menuOpen) return
+    if (menuOpen || readOnly) return
     start.current = { x: e.clientX, y: e.clientY }
     cancel()
     setPressing(true) // la bulle se comprime progressivement
@@ -462,7 +464,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
       onPointerUp={() => { if (timer.current) cancel() }}
       onPointerLeave={() => { if (timer.current) cancel() }}
       onPointerCancel={() => { if (timer.current) cancel() }}
-      onContextMenu={(e) => { e.preventDefault(); if (!menuOpen) onLongPress(e.clientX, e.clientY, false) }}
+      onContextMenu={(e) => { if (readOnly) return; e.preventDefault(); if (!menuOpen) onLongPress(e.clientX, e.clientY, false) }}
     >
       {question.answered_at && <span className="badge done">✓ Traitée</span>}
       <p className="q-text">{question.texte}</p>
@@ -476,14 +478,14 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
               data-chip={e}
               className={`chip${counts[e].mine ? ' mine' : ''}`}
               aria-label={`${wordOf(e)} ${counts[e].total} : ${counts[e].mine ? 'retirer ma réaction' : choices.includes(e) ? 'réagir aussi' : 'réaction plus proposée'}`}
-              disabled={!counts[e].mine && !choices.includes(e)}
+              disabled={readOnly || (!counts[e].mine && !choices.includes(e))}
               onClick={() => onChip(e)}
             >
               {reactionText(e, labels)} <span key={counts[e].total} className="pop">{counts[e].total}</span>
             </button>
           ))}
         </div>
-        <button
+        {!readOnly && <button
           type="button"
           className="react-btn"
           draggable={false}
@@ -494,7 +496,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
           aria-label="Réagir"
         >
           {labels === 'mot' ? 'Réagir' : '😊+'}
-        </button>
+        </button>}
       </div>
     </li>
   )

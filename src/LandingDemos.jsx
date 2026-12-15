@@ -129,7 +129,7 @@ function AnalysisScreen({ active }) {
           tags={tags}
           action={
             <span className="ai-button demo-ai-button">
-              {scanning ? 'Regroupement en cours…' : 'Regrouper avec l’IA'}
+              {scanning ? 'Analyse en cours…' : '✦ Analyser avec l’IA'}
             </span>
           }
         />

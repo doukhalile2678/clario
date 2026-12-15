@@ -305,6 +305,8 @@ function Room({ room, theme, sound, several }) {
   // Effet « enfoncé » dès le contact du doigt (pointerdown), sans attendre le clic
   const [pressed, setPressed] = useState(false)
   const live = !!current
+  // Séance en pause (le prof la reprendra) : ni signal, ni question, ni réaction
+  const paused = !!current?.paused_at
   // Présent tant que la page est ouverte pendant une séance
   useStudentPresence(room.id, live)
 
@@ -381,9 +383,9 @@ function Room({ room, theme, sound, several }) {
           )}
         </strong>
         {loaded && (live || sessions.length > 0) && (
-          <span className={`badge st-status${live ? ' is-live' : ''}`}>
+          <span className={`badge st-status${live ? (paused ? ' is-paused' : ' is-live') : ''}`}>
             <i className="st-dot" aria-hidden="true" />
-            {live ? 'En cours' : 'Séance terminée'}
+            {live ? (paused ? 'En pause' : 'En cours') : 'Séance terminée'}
           </span>
         )}
         {room.code && <span className="code-pill st-code">{room.code}</span>}
@@ -410,7 +412,24 @@ function Room({ room, theme, sound, several }) {
 
       {!loaded && <p className="info">Chargement…</p>}
 
-      {loaded && tab === 'today' && live && (
+      {loaded && tab === 'today' && live && paused && (
+        <>
+          <div className="st-paused" role="status">
+            <b>Séance en pause</b>
+            <span>Le prof reprend bientôt. Tu pourras de nouveau poser tes questions et dire que tu es perdu.</span>
+          </div>
+          <StudentQuestions
+            roomId={room.id}
+            sessionId={current.id}
+            data={data}
+            settings={reactionSettings.settings}
+            onRefused={reloadSettings}
+            paused
+          />
+        </>
+      )}
+
+      {loaded && tab === 'today' && live && !paused && (
         <>
           <button
             className={`lost-button${pressed ? ' pressed' : ''}`}

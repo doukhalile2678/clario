@@ -17,14 +17,17 @@ export const pctOf = (part, total) => (total > 0 ? Math.round((part / total) * 1
 
 /**
  * Historique des séances côté prof : le bilan de la salle en tête, puis une ligne par séance
- * terminée, repliée par défaut (chaque séance s'ouvre au clic).
+ * terminée (avec au moins une question), repliée par défaut (chaque séance s'ouvre au clic).
  * Avec onToggle, la séance dépliée vient de l'extérieur (adresse ?seance=ID) :
  * openId absent ou null = tout replié.
  */
 export default function ProfSessionHistory({ sessions, questions, reactions, themes, openId: openProp, onToggle, labels = 'emoji' }) {
-  const ordered = [...sessions].sort((a, b) => new Date(a.started_at) - new Date(b.started_at))
+  // Une séance terminée sans aucune question n'est ni listée, ni comptée, ni numérotée
+  const asked = new Set(questions.map((q) => q.session_id))
+  const kept = sessions.filter((s) => !s.ended_at || asked.has(s.id))
+  const ordered = [...kept].sort((a, b) => new Date(a.started_at) - new Date(b.started_at))
   const numbers = new Map(ordered.map((s, i) => [s.id, i + 1]))
-  const past = sessions.filter((s) => s.ended_at) // déjà triées : la plus récente d'abord
+  const past = kept.filter((s) => s.ended_at) // déjà triées : la plus récente d'abord
   const [openLocal, setOpenLocal] = useState(null)
   const openId = onToggle ? openProp ?? null : openLocal
   const setOpenId = onToggle ?? setOpenLocal
@@ -33,7 +36,7 @@ export default function ProfSessionHistory({ sessions, questions, reactions, the
   const doneTotal = visible.filter((q) => q.answered_at).length
 
   return (
-    <section className="pf-card pf-history">
+    <section className="surface pf-history">
       <div className="pf-history-head">
         <h2>Historique des séances</h2>
         <span className="pf-muted">

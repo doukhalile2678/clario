@@ -252,7 +252,7 @@ body, .surface, .card, .btn { transition: background-color .25s, border-color .2
 :root[data-theme=dark] .ui-toast { background: var(--lime); color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
-  .dlg[open], .ui-toast, .btn, body, .surface, .card { animation: none !important; transition: none !important; }
+  .dlg[open], .ui-toast, .btn, body, .surface, .card, .theme-card { animation: none !important; transition: none !important; }
 }
 
 /* ---------- Étudiant : salle ---------- */
@@ -555,9 +555,11 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
   padding: 11px 15px;
   /* entrée et déplacements : framer-motion (QuestionWall.jsx) */
 }
-@keyframes wall-in {
-  from { opacity: 0; transform: translateX(-40px); }
-  to   { opacity: 1; transform: translateX(0); }
+/* Entrée des cartes de thème : fondu court vers le haut, jamais de glissement latéral
+   (la liste défile verticalement et rognerait une carte venue de la gauche) */
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
 }
 .wall-item.first { background: var(--lead-bg); border-color: var(--lime); }
 .wall-item.rising { border-color: var(--sky-border); animation: flash 1.2s ease 2; }
@@ -620,7 +622,7 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
   box-shadow: none;
   border-radius: 22px;
   padding: 14px 16px;
-  animation: wall-in .5s ease-out;
+  animation: card-in .25s ease-out;
 }
 .theme-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .theme-top strong { font-size: clamp(1rem, 2.3vh, 1.3rem); font-weight: 800; color: var(--text); }
@@ -780,7 +782,7 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
   border-radius: 999px;
 }
 .theme-top strong { flex: 1; min-width: 0; }
-.theme-card { animation-delay: calc(var(--i) * 70ms); animation-fill-mode: both; }
+.theme-card { animation-delay: calc(min(var(--i, 0), 4) * 40ms); animation-fill-mode: both; }
 
 /* Connexion / inscription prof (page /prof) */
 .auth-tabs {
@@ -2661,8 +2663,8 @@ body.prof .ai-button.waiting { background: var(--hover); color: var(--text2); cu
 body.prof .themes-list { flex: 1; min-height: 0; overflow-y: auto; gap: 10px; padding: 0; }
 body.prof .theme-card {
   display: flex; flex-direction: column; gap: var(--s-1);
-  padding: 14px; background: var(--tile); border: none; border-radius: 14px; box-shadow: none; animation: wall-in .5s ease-out both;
-  animation-delay: calc(var(--i, 0) * 60ms);
+  padding: 14px; background: var(--tile); border: none; border-radius: 14px; box-shadow: none; animation: card-in .25s ease-out both;
+  animation-delay: calc(min(var(--i, 0), 4) * 40ms);
 }
 body.prof .theme-card.is-filter { cursor: pointer; }
 body.prof .theme-card.is-filter:hover { background: var(--tile); }

@@ -2,7 +2,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
 
 /**
  * Colonne de droite de la séance (et démo de la landing) :
- * - action : le bouton « Regrouper avec l'IA » et son compteur (en haut, un seul endroit) ;
+ * - action : le bouton « Analyser avec l'IA » et son compteur (en haut, un seul endroit) ;
  * - ranked : thèmes du cours venus de rankThemes(), le premier mis en avant (« À traiter en premier ») ;
  * - en bas, deux lignes : « Organisation » (un clic filtre le mur, où l'on répond) et
  *   « Hors sujet » (se déplie ; ces questions ne sont plus sur le mur : « Remettre dans les questions »).
@@ -35,9 +35,9 @@ export default function ThemesPanel({
     <aside className="themes" aria-label="Thèmes">
       {action}
       {pending ? (
-        <p className="themes-empty" role="status">L’IA regroupe les questions…</p>
+        <p className="themes-empty" role="status">Clario analyse les questions…</p>
       ) : empty ? (
-        <p className="themes-empty">Les thèmes apparaîtront ici après un regroupement.</p>
+        <p className="themes-empty">Les thèmes apparaîtront ici après une analyse avec l’IA.</p>
       ) : (
         <ol className="themes-list">
           {ranked.map((t, i) => {

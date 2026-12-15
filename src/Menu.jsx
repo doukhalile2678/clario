@@ -20,8 +20,9 @@ const Burger = () => (
  * Menu des actions rares : bouton ⋯ (prof) ou ☰ (étudiant), liste qui s'ouvre en dessous.
  * Se ferme au clic à l'extérieur, avec Échap (le focus revient au bouton) ou après un choix.
  * children(close) : les éléments du menu (MenuItem, MenuNote, ou tout autre contenu).
+ * trigger : contenu du bouton à la place de l'icône (ex. les initiales du prof).
  */
-export default function Menu({ label, icon = 'dots', className = '', children }) {
+export default function Menu({ label, icon = 'dots', className = '', trigger = null, buttonClassName = '', children }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const buttonRef = useRef(null)
@@ -51,14 +52,14 @@ export default function Menu({ label, icon = 'dots', className = '', children })
       <button
         ref={buttonRef}
         type="button"
-        className={`menu-button${open ? ' is-open' : ''}`}
+        className={`menu-button${buttonClassName ? ` ${buttonClassName}` : ''}${open ? ' is-open' : ''}`}
         aria-label={label}
         title={label}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
       >
-        {icon === 'burger' ? <Burger /> : icon === 'theme' ? <Half /> : <Dots />}
+        {trigger ?? (icon === 'burger' ? <Burger /> : icon === 'theme' ? <Half /> : <Dots />)}
       </button>
       {open && (
         <div id={id} className="menu-list">

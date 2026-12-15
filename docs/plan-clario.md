@@ -42,7 +42,7 @@ Facultatif : **10 · Nom de domaine**.
 | 7 | Mes questions | ✅ Fait (toutes les séances) |
 | 8 | Réactions choisies par le prof (Sobre / Classique / Animé / Personnalisé + écran projeté) | 🟡 Codé et testé en local et poussé le 14 décembre 2026 (`9b1fba3`) ; test réel à faire |
 | 9 | Navigation simple + corrections du site | 🟡 Lot 1 ✅ fait et testé sur le vrai site le 14 décembre 2026 (`57e8de8` + `f0d9d21` + `d8c39c1`) ; lots 2 et 3 remplacés par la refonte v3 (9 bis) ; l'ancien lot 2 (`95ae17e`) sert de base à la branche `refonte-v3` |
-| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` : lot 0 ✅, lot 1 codé et testé en local (15 décembre 2026), en attente d'accord |
+| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` : lot 0 ✅, lot 1 ✅ (validé le 15 décembre 2026, `9664213`), lot 2 codé et testé en local, en attente d'accord |
 | 10 | Nom de domaine | ⏳ À faire |
 | 11 | Page de confidentialité | ✅ Fait (`/confidentialite`, contact mba.clario.ai@gmail.com) |
 | 12 | Séance d'essai « anti-insultes » avec 2 amis | ⏳ À faire (juste après l'étape 1) |
@@ -442,7 +442,7 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 - Outils de test dans `scripts/tests/` (rien dans `package.json`) ; PGlite installé hors du projet.
 
 **Lots**
-- [x] Lot 1 · base visuelle (couleurs, polices, logo « C », thème Clair / Sombre / Auto, écran de chargement, composants communs) · codé et testé en local le 15 décembre 2026, en attente de l'accord du fondateur
+- [x] Lot 1 · base visuelle (couleurs, polices, logo « C », thème Clair / Sombre / Auto, écran de chargement, composants communs) · ✅ validé le 15 décembre 2026 (`9664213`, non poussé)
 
 **Lot 1 · ce qui a été fait**
 - **Couleurs** : une seule source, `<style id="clario-couleurs">` dans `index.html` (variables de `index-menu-linear.html`, clair et sombre). `styles.css` n'utilise plus que des variables (anciens noms gardés comme alias) ; seules restent en dur les couleurs du bouton Google (charte Google). Anciennes palettes supprimées (prof sombre `body.prof`, étudiant `body.student-dark`, landing sombre).
@@ -462,7 +462,38 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 - [x] `npm.cmd run build` sans erreur.
 
 **Reporté** : bouton « Analyser avec l'IA » et animation du logo pendant l'analyse (lot 2, avec la séance) ; phrase sur le journal des analyses dans la page Confidentialité (lot 4).
-- [ ] Lot 2 · espace prof (Mes salles, création, QR, séance, analyse IA, pause `migration-pause.sql`, Mon compte, suppression du compte)
+- [x] Lot 2 · espace prof (Mes salles, création, QR, séance, analyse IA, pause, Mon compte, suppression du compte) · codé et testé en local le 15 décembre 2026, en attente de l'accord du fondateur
+
+**Lot 2 · correctif d'abord : carte « À traiter en premier » coupée et transparente** (captures `seance-*-1280` du lot 1)
+- Cause : une **animation capturée en cours**, pas un débordement. La carte entrait par un glissement horizontal avec fondu (`card-in`), et la capture « au-delà de l'écran » de Chrome repeint les animations dans leur état de départ (décalée à gauche, presque transparente).
+- Corrigé dans les deux sens : `card-in` n'est plus qu'un fondu avec une petite montée (rien ne sort de la colonne), et la carte est dans le bloc « Réduire les animations » (affichée tout de suite, opaque). Outils de capture : `scripts/tests/audit.mjs` attend la fin des animations, termine celles qui restent, ne capture jamais au-delà de l'écran (une page haute = une capture par écran, `-a`, `-b`…), et le contraste compte l'opacité réelle du texte. Les 206 captures du lot 1 ont été refaites : rien à signaler.
+
+**Lot 2 · ce qui a été fait**
+- **Barre du haut commune** (`ProfShell.jsx`, `prof.css`) : logo → Mes salles, fil d'Ariane, pastille « En direct · N min » / « En pause · N min » (lien vers la séance), menu de l'avatar (nom, Apparence, Mon compte pour un compte Google, Se déconnecter / Quitter l'essai). Bandeau d'essai unique en dessous. `ProfHeader.jsx` supprimé.
+- **Mes salles** : cartes de même hauteur (nom, menu ⋯, pastille ou dernière séance, code, chiffres de l'historique « séances · questions · % répondues » → Historique, puis Reprendre ou Démarrer). Lime seulement sur « Reprendre » de la première séance ouverte ; « ＋ Créer une salle » en lime seulement s'il n'y a aucune séance ouverte. Code cliquable (QR plein écran avec le nombre d'étudiants connectés) **seulement si une séance est en cours ou en pause**. Recherche et filtres « Toutes / À reprendre / Récentes » **à partir de 7 salles**. Pas de « Rejoindre une salle ». Carte vide « Créer votre première salle ».
+- **Créer une salle** (fenêtre, feuille du bas sur téléphone) : nom, sujet du jour facultatif (vide), style des réactions (Classique par défaut, ou le style choisi dans Mon compte) ; crée, démarre et ouvre la séance avec le QR. La landing garde 1 champ + 1 clic.
+- **Menu ⋯ d'une salle** (cartes et page de la salle) : Renommer, Imprimer le QR, Supprimer la salle, dans des fenêtres Clario (plus de `prompt` / `confirm` du navigateur).
+- **Page de la salle** : retour, « Salle de cours · CODE », état de la séance ; « Afficher le QR » et « Reprendre » seulement avec une séance ouverte ; carte « Démarrer la séance » avec le sujet du jour ; « Réglages de la salle » en accordéon ; historique.
+- **Séance** : en-tête (retour, « Cours en direct » / « Séance en pause », « Salle · Séance N », sujet) et menu **Actions de séance** en cascade (Réactions → style, réactions proposées, écran projeté, Personnaliser… ; Son ; Sujet du jour ; Questions masquées ; Apparence ; Plein écran ; Mettre en pause / Reprendre ; Terminer avec confirmation). Sur téléphone : barre du bas fixe « Actions » + « Analyser avec l'IA », menu en feuille du bas avec sous-menus dépliés sur place. Jauge et mini QR à gauche ; « N questions reçues », texte d'état de l'IA à côté du bouton (attente, minimum de questions, analyses restantes, erreurs). **≥ 1280 px : Questions et Thèmes côte à côte ; en dessous, onglets** (Questions par défaut tant qu'aucune analyse n'existe). Thèmes numérotés et dépliables (« À traiter en premier », priorité, questions · réactions, « Voir dans les questions ») ; Organisation et Hors sujet repliés. Analyse en cours : le logo « C » animé (`ClarioLoader`) par-dessus la zone, arrêté tout de suite en cas d'erreur. Cartes des questions : boutons visibles « Répondu » / « ✓ Répondue » et « Masquer », avec « Annuler » dans le message du bas. Quitter une séance en direct : « Mettre en pause / Terminer la séance / Rester ».
+- **Pause** (`supabase/migration-pause.sql`) : `pause_session` / `resume_session` (prof de la salle seulement ; reprise refusée si l'essai est fini), `start_session` sur une séance en pause = reprise. Pendant la pause, le serveur refuse questions, signaux « perdu » et réactions ; l'analyse reste possible. Les signaux d'avant la pause ne reviennent pas (`resumed_at`). L'étudiant voit « Séance en pause », sans formulaire ni bouton de réaction. Le site actuel continue de marcher avec ou sans la migration (colonnes lues avec repli).
+- **Mon compte** (compte Google) : nom affiché, e-mail, « Analyses IA aujourd'hui X sur 20 » (`get_my_usage`, `supabase/migration-compte.sql`), style des réactions des nouvelles salles, Nous écrire, Confidentialité, **Supprimer mon compte** (encadré « Garder mon compte / Supprimer »). Tant que la fonction `delete-account` n'est pas déployée, le message dit « pas encore disponible, écrivez-nous ».
+- **Supprimer mon compte** : `supabase/functions/delete-account/index.ts` (identité tirée du jeton, comptes d'essai refusés, confirmation `SUPPRIMER-MON-COMPTE`) appelle `delete_account_data` (service_role seulement : salles en cascade, journaux anti-abus et transferts effacés ; journal des analyses gardé, sans lien vers la salle) puis `auth.admin.deleteUser`. **Pas déployée : code montré au fondateur, déploiement seulement après son accord.**
+- Une séance terminée sans question est cachée de l'historique (prof et étudiant), de la numérotation et des chiffres des cartes.
+- Bouton IA : « Analyser avec l'IA » partout (app et landing).
+
+**Testé (lot 2)**
+- Base (PGlite, Postgres local, toutes les migrations dans l'ordre + pause + compte, deux fois) : **35/35**. Migrations relançables ; vérifications attendues ; pause / reprise ; questions, signaux et réactions refusés en pause, thèmes acceptés ; jauge vide ; signaux d'avant la pause absents après la reprise ; reprise refusée après la fin de l'essai ; **`clario_maintenance` (pg_cron) termine un essai en pause** ; délai entre deux analyses calculé pendant la pause ; `user_id` toujours illisible ; `get_my_usage` ; `delete_account_data` refusé à l'appli et pour un compte d'essai, efface les données et garde le journal des analyses.
+- Écrans : `node scripts/tests/lot2.mjs` (captures et `rapport.md` dans `docs/audit-ux/v3/lot2/`).
+- [x] 8 écrans (Mes salles, Mes salles à 9 salles, salle avec et sans séance, séance, séance sans analyse, séance en pause, étudiant en pause), clair et sombre, à 1440, 1280, 1024, 768, 390, 360 et 320 px ; plus 19 états ouverts à 1280 et 390 (QR de départ, menu du compte, Mon compte, suppression et « pas encore disponible », Créer une salle, menu ⋯, QR d'une salle, Actions de séance et ses sous-menus, Quitter la séance, analyse en cours, analyse en échec, message « Annuler ») : 290 captures, **aucun défilement horizontal, aucune erreur console, aucune carte rognée, aucun contraste insuffisant, aucune cible < 44 px**.
+- [x] Captures prises seulement animations terminées ; « Réduire les animations » : aucune animation qui dure sur Mes salles, la salle, la séance, le menu Actions ouvert et la fenêtre Quitter.
+- [x] Recherche seulement au-delà de 6 salles, pas de « Rejoindre », code cliquable seulement pour une séance ouverte, pas de « Afficher le QR » sans séance, onglet Questions par défaut sans analyse, côte à côte à 1280, carte « À traiter en premier » entière et opaque, pause (bandeau, bouton IA sans lime, étudiant sans formulaire).
+- [x] `npm.cmd run build` sans erreur.
+- Corrigés en relisant les captures : boutons de la salle qui dépassaient de 3 px à 390 ; cibles < 44 px (logo, nom des salles, code, pastille, réglette du volume, « Annuler ») ; trait de séparation sur le titre « Style des réactions » de Mon compte ; boutons de réaction encore visibles côté étudiant en pause ; chiffres des cartes alignés sur l'historique (séances terminées seulement) ; message d'erreur de suppression placé dans l'encadré et rendu visible.
+
+**Mise en place (lot 2)** — à faire par le fondateur, dans l'ordre, au moment de la mise en ligne (le site actuel marche avec ou sans) :
+1. SQL Editor : coller `supabase/migration-pause.sql` → la vérification en bas doit afficher `2, true, true, true, true, false`.
+2. SQL Editor : coller `supabase/migration-compte.sql` → `true, true, false`.
+3. `delete-account` : seulement après accord sur le code. Edge Functions → nouvelle fonction `delete-account` → coller `supabase/functions/delete-account/index.ts` → Deploy (vérification du JWT laissée activée). Aucun secret à ajouter.
 - [ ] Lot 3 · écran étudiant (sons retirés, vibrations gardées)
 - [ ] Lot 4 · connexion et confidentialité
 - [ ] Lot 5 · landing, captures, puis mise en ligne

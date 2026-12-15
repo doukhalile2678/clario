@@ -34,6 +34,7 @@ export const R1 = 'cccccccc-0000-4000-8000-000000000001'
 const R2 = 'cccccccc-0000-4000-8000-000000000002'
 const R3 = 'cccccccc-0000-4000-8000-000000000003'
 export const S1 = 'dddddddd-0000-4000-8000-000000000001'
+export { R2, R3 }
 
 const QUESTIONS = [
   'Pourquoi une matrice symétrique est-elle toujours diagonalisable ?',
@@ -54,7 +55,9 @@ export function defaultState() {
     { id: R3, code: 'HIST9K', titre: 'Histoire moderne, TD 2', created_at: day(5), is_trial: false, trial_expires_at: null, prof_id: PROF.id, reaction_choices: null, reaction_labels: null, reaction_screen: null },
   ]
   const sessions = [
-    { id: S1, room_id: R1, started_at: min(25), ended_at: null, peak_lost_pct: 18, subject: 'Diagonalisation' },
+    { id: S1, room_id: R1, started_at: min(25), ended_at: null, peak_lost_pct: 18, subject: 'Diagonalisation', paused_at: null, resumed_at: null },
+    // Séance terminée sans aucune question : cachée de l'historique et des chiffres
+    { id: 'dddddddd-0000-4000-8000-000000000009', room_id: R1, started_at: day(10), ended_at: day(10, 11), peak_lost_pct: 0, subject: null },
     { id: 'dddddddd-0000-4000-8000-000000000002', room_id: R1, started_at: day(7), ended_at: day(7, 12), peak_lost_pct: 32, subject: 'Valeurs propres' },
     { id: 'dddddddd-0000-4000-8000-000000000003', room_id: R1, started_at: day(14), ended_at: day(14, 12), peak_lost_pct: 9, subject: null },
     { id: 'dddddddd-0000-4000-8000-000000000004', room_id: R2, started_at: day(2), ended_at: day(2, 12), peak_lost_pct: 21, subject: 'Premier principe' },
@@ -62,6 +65,18 @@ export function defaultState() {
   const questions = QUESTIONS.map((texte, i) => ({
     id: `eeeeeeee-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, room_id: R1, session_id: S1, texte,
     created_at: min(22 - i * 2), answered_at: i === 1 ? min(5) : null, hidden_at: null,
+  }))
+  // Questions des séances passées (historique, chiffres des cartes)
+  const PAST = [
+    ['dddddddd-0000-4000-8000-000000000002', R1, 'Une valeur propre peut-elle être nulle ?', true],
+    ['dddddddd-0000-4000-8000-000000000002', R1, 'Pourquoi le déterminant de A − λI ?', false],
+    ['dddddddd-0000-4000-8000-000000000003', R1, 'Rappel sur le rang d’une matrice ?', true],
+    ['dddddddd-0000-4000-8000-000000000004', R2, 'Différence entre chaleur et travail ?', true],
+    ['dddddddd-0000-4000-8000-000000000004', R2, 'Le premier principe vaut-il pour un système ouvert ?', false],
+  ]
+  PAST.forEach(([sid, rid, texte, done], i) => questions.push({
+    id: `eeeeeeee-0000-4000-8000-1000000000${String(i).padStart(2, '0')}`, room_id: rid, session_id: sid, texte,
+    created_at: day(7 + i), answered_at: done ? day(7 + i, 11) : null, hidden_at: null,
   }))
   const q = (i) => questions[i].id
   const themes = [
@@ -74,7 +89,31 @@ export function defaultState() {
     { question_id: q(2), emoji: '👍', total: 4, is_mine: true },
     { question_id: q(3), emoji: '🔥', total: 2, is_mine: false },
   ]
-  return { rooms, sessions, questions, themes, reactions, members: 34, signals: 3, analyses: 1 }
+  return { rooms, sessions, questions, themes, reactions, members: 34, signals: 3, analyses: 1, used: 3, analyzeDelay: 0, deleteDeployed: false }
+}
+
+/** Variantes de l'état : séance en pause, aucune analyse encore, beaucoup de salles. */
+export function pausedState() {
+  const st = defaultState()
+  st.sessions[0].paused_at = min(21)
+  st.signals = 0
+  return st
+}
+export function freshState() {
+  const st = defaultState()
+  st.themes = []
+  return st
+}
+export function manyRoomsState() {
+  const st = defaultState()
+  const names = ['Analyse numérique', 'Probabilités L2', 'Mécanique du point', 'Chimie organique', 'Programmation C', 'Anglais scientifique']
+  names.forEach((titre, i) => st.rooms.push({
+    id: `cccccccc-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`, code: ['ANUM5X', 'PROB2L', 'MECA7P', 'CHIM3O', 'PRGC8Z', 'ANGL4S'][i],
+    titre, created_at: day(40 + i * 3), is_trial: false, trial_expires_at: null, prof_id: PROF.id,
+    reaction_choices: null, reaction_labels: null, reaction_screen: null,
+  }))
+  st.sessions.push({ id: 'dddddddd-0000-4000-8000-000000000020', room_id: st.rooms[4].id, started_at: min(48), ended_at: null, paused_at: min(9), peak_lost_pct: 0, subject: null })
+  return st
 }
 
 // --- PostgREST minimal : filtres eq / in / is, tri, objet seul, comptage -------------------------
@@ -113,9 +152,23 @@ export function fakeSupabase(state = defaultState(), { user = PROF, log } = {}) 
     log?.(`${method} ${path}${url.search}`)
 
     if (path.startsWith('/auth/v1/')) {
-      if (path.endsWith('/user')) return { body: user, headers: cors }
+      if (path.endsWith('/user')) {
+        if (method === 'PUT' && body?.data) user.user_metadata = { ...user.user_metadata, ...body.data }
+        return { body: user, headers: cors }
+      }
       if (path.endsWith('/token') || path.endsWith('/signup')) return { body: sessionFor(user), headers: cors }
       return { body: {}, headers: cors }
+    }
+    if (path === '/functions/v1/analyze-questions') {
+      if (state.analyzeDelay) await new Promise((r) => setTimeout(r, state.analyzeDelay))
+      if (state.analyzeFail) return { status: 503, body: { error: 'Le service d’analyse est momentanément indisponible. Réessayez plus tard.' }, headers: cors }
+      state.analyses += 1
+      return { body: { themes: state.themes.length }, headers: cors }
+    }
+    if (path === '/functions/v1/delete-account') {
+      if (!state.deleteDeployed) return { status: 404, body: { code: 'NOT_FOUND', message: 'Requested function was not found' }, headers: cors }
+      state.rooms = state.rooms.filter((r) => r.prof_id !== user.id)
+      return { body: { ok: true }, headers: cors }
     }
     if (path.startsWith('/functions/v1/')) return { body: { error: 'non simulé' }, status: 500, headers: cors }
 
@@ -140,7 +193,8 @@ export function fakeSupabase(state = defaultState(), { user = PROF, log } = {}) 
       return { body: method === 'HEAD' ? '' : found, headers: { ...cors, ...extra } }
     }
     if (method === 'POST') {
-      const added = (Array.isArray(body) ? body : [body]).map((r, i) => ({ id: `99999999-0000-4000-8000-${String(Date.now() + i).slice(-12)}`, created_at: new Date().toISOString(), ...r }))
+      const added = (Array.isArray(body) ? body : [body]).map((r, i) => ({ id: `99999999-0000-4000-8000-${String(Date.now() + i).slice(-12)}`, created_at: new Date().toISOString(),
+        ...(table === 'rooms' ? { code: 'NOUV3A', prof_id: user.id, is_trial: false, trial_expires_at: null } : {}), ...r }))
       rows.unshift(...added)
       return { status: 201, body: single ? added[0] : added, headers: cors }
     }
@@ -160,14 +214,32 @@ export function fakeSupabase(state = defaultState(), { user = PROF, log } = {}) 
   function rpc(fn, a) {
     const room = (id) => state.rooms.find((r) => r.id === id)
     switch (fn) {
-      case 'get_analysis_status': return { now: new Date().toISOString(), next_at: null, trial: false, trial_expires_at: null, count: state.analyses }
+      case 'get_analysis_status': return { now: new Date().toISOString(), next_at: null, trial: false, trial_expires_at: null, trial_expired: false, remaining: 20 - state.used, limit: 20, min_questions: 3 }
+      case 'get_my_usage': return { used: state.used, limit: 20, now: new Date().toISOString() }
+      case 'pause_session': case 'resume_session': {
+        const se = state.sessions.find((x) => x.room_id === a.p_room_id && !x.ended_at)
+        if (!se) return null
+        if (fn === 'pause_session' && !se.paused_at) se.paused_at = new Date().toISOString()
+        if (fn === 'resume_session' && se.paused_at) { se.paused_at = null; se.resumed_at = new Date().toISOString() }
+        return se
+      }
       case 'get_moderation_count': return 0
       case 'get_room_reactions': return state.reactions
       case 'record_peak_lost': return null
       case 'join_room': { const r = state.rooms.find((x) => x.code === String(a.p_code).toUpperCase()); return r ? [{ id: r.id, titre: r.titre }] : [] }
       case 'get_my_questions': return state.questions.slice(0, 2).map((q) => ({ id: q.id, texte: q.texte, created_at: q.created_at, answered_at: q.answered_at, session_started_at: state.sessions[0].started_at, reactions: 3 }))
-      case 'start_session': return null
-      case 'end_session': return null
+      case 'start_session': {
+        const open = state.sessions.find((x) => x.room_id === a.p_room_id && !x.ended_at)
+        if (open) { open.paused_at = null; return open }
+        const se = { id: `dddddddd-0000-4000-8000-${String(Date.now()).slice(-12)}`, room_id: a.p_room_id, started_at: new Date().toISOString(), ended_at: null, paused_at: null, resumed_at: null, peak_lost_pct: 0, subject: a.p_subject ?? null }
+        state.sessions.unshift(se)
+        return se
+      }
+      case 'end_session': {
+        const se = state.sessions.find((x) => x.room_id === a.p_room_id && !x.ended_at)
+        if (se) { se.ended_at = new Date().toISOString(); se.paused_at = null }
+        return null
+      }
       case 'set_answered': case 'set_hidden': case 'set_reaction': case 'unmark_off_topic': case 'set_room_reactions': case 'set_session_subject': return null
       case 'post_question': return 'ok'
       default: return room(a.p_room_id) ? null : undefined

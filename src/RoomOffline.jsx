@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { supabase } from './supabase.js'
-import ProfHeader from './ProfHeader.jsx'
-import AccountBanner from './AccountBanner.jsx'
+import ProfShell, { BackButton, Icon } from './ProfShell.jsx'
 import ProfSessionHistory from './ProfSessionHistory.jsx'
+import { RoomMenu, RoomQr } from './RoomDialogs.jsx'
 import useRoomQuestions from './useRoomQuestions.js'
-import { openPrintQr } from './PrintQr.jsx'
-import { sessionPath } from './profRooms.js'
+import { minutesSince, sessionPath } from './profRooms.js'
 import { formatLeft, trialExpired, useNow } from './useAnalysisStatus.js'
 import { ReactionEditor } from './ReactionSettings.jsx'
 import { DEFAULT_SETTINGS, STYLES, styleOf } from './reactions.js'
@@ -14,14 +12,15 @@ import { DEFAULT_SETTINGS, STYLES, styleOf } from './reactions.js'
 const Play = () => (
   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z" /></svg>
 )
+const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
 
 /**
- * Salle du prof hors séance : une seule action principale, « Démarrer la séance »
- * (sujet du jour facultatif juste au-dessus). Pas de QR tant qu'aucune séance n'est en cours.
- * Réglages rares repliés ; historique replié, avec le bilan de la salle en tête.
+ * Page d'une salle : sans séance ouverte, une seule action principale « Démarrer la séance »
+ * (sujet du jour facultatif juste au-dessus) ; avec une séance ouverte (en direct ou en pause),
+ * « Afficher le QR » et « Reprendre ». Réglages repliés ; historique avec le bilan en tête.
  */
 export default function RoomOffline({
-  room, sessions, current, displayName, trial, onLogout, onStart, starting, error, onRename, onDelete, openSessionId, onToggleSession,
+  room, sessions, current, onStart, onResume, starting, error, onRenamed, onDeleted, openSessionId, onToggleSession,
   reactionSettings = DEFAULT_SETTINGS, onSaveReactions,
 }) {
   const { questions, reactions } = useRoomQuestions(room.id, 0)
@@ -33,6 +32,8 @@ export default function RoomOffline({
     : null
   const [themes, setThemes] = useState([])
   const [subject, setSubject] = useState('')
+  const [qrOpen, setQrOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const loadThemes = useCallback(async () => {
     const query = (columns) => supabase.from('themes').select(columns).eq('room_id', room.id)
@@ -50,35 +51,67 @@ export default function RoomOffline({
   }
 
   const styleLabel = STYLES.find((st) => st.key === styleOf(reactionSettings))?.label ?? 'Personnalisé'
+  const paused = !!current?.paused_at
+  const currentCount = current ? questions.filter((q) => q.session_id === current.id && !q.hidden_at).length : 0
+  const subtitle = current
+    ? `${paused ? `Séance en pause depuis ${minutesSince(current.paused_at, now)}` : `Séance en cours depuis ${minutesSince(current.started_at, now)}`} · ${plural(currentCount, 'question')}`
+    : 'Gérez votre salle, ses réglages et l’historique des séances.'
   // Seulement le temps restant : le reste est déjà dit par le bandeau d'essai et le bouton
   const trialText = trialLeft != null ? `Salle d’essai : active encore ${formatLeft(trialLeft)}.` : null
 
   return (
-    <div className="pf-page">
-      <ProfHeader displayName={displayName} trial={trial} back={{ label: 'Mes salles', to: '/prof' }} onLogout={onLogout} />
+    <ProfShell
+      crumbs={[{ label: 'Mes salles', to: '/prof' }, { label: room.titre }]}
+      live={current ? { session: current, to: sessionPath(room.id) } : null}
+      trialExpired={expired}
+      page="room"
+    >
+      <main className="pv-main">
+        <div className="pv-head pv-detail-head">
+          <BackButton to="/prof" label="Retour à mes salles" />
+          <div className="pv-head-text">
+            <p className="eyebrow">Salle de cours · {room.code}</p>
+            <h1><bdi>{room.titre}</bdi></h1>
+            <p className="pv-sub">{subtitle}</p>
+          </div>
+          <div className="pv-head-buttons">
+            {current && (
+              <button type="button" className="btn" onClick={() => setQrOpen(true)}>
+                <QrIcon />Afficher le QR
+              </button>
+            )}
+            {current && (
+              <button type="button" className="btn primary" onClick={onResume} disabled={starting}>
+                <Play />{starting ? 'Reprise…' : 'Reprendre'}
+              </button>
+            )}
+            <RoomMenu room={room} onRenamed={onRenamed} onDeleted={onDeleted} disabled={expired} />
+          </div>
+        </div>
 
-      <main className="pf-main pf-offline">
-        <AccountBanner trial={trial} expired={expired} />
+        {error && <p className="pv-error" role="alert">{error}</p>}
 
-        <div className="pf-offline-side">
-          <section className="pf-card pf-room-card" aria-labelledby="pf-room-title">
-            <div className="pf-room-intro">
-              <h1 id="pf-room-title" className="pf-room-title">{room.titre}</h1>
-              <p className="pf-room-meta">
-                <span>Code <b className="pf-code-inline">{room.code}</b></span>
-                {current && <span className="pf-live-badge"><i className="pf-blink" />Séance en cours</span>}
-              </p>
-              {trialText && <p className="pf-muted pf-small">{trialText}</p>}
-            </div>
+        <div className="pv-detail-grid">
+          <article className="surface pv-summary" aria-labelledby="pv-room-title">
+            <p className="eyebrow">Salle professeur</p>
+            <h2 id="pv-room-title"><bdi>{room.titre}</bdi></h2>
+            <p className="pv-code-line">Code de salle · <b>{room.code}</b></p>
+            {trialText && <p className="pv-help">{trialText}</p>}
 
             {current ? (
-              <Link className="pf-btn-go" to={sessionPath(room.id)}><Play />Reprendre la séance</Link>
+              <p className="pv-summary-live">
+                {paused
+                  ? 'Séance en pause : tout est enregistré. Les étudiants voient « Séance en pause ».'
+                  : 'Séance en cours : les étudiants peuvent envoyer leurs questions.'}
+              </p>
             ) : (
-              <form className="pf-start-form" onSubmit={start}>
+              <form className="pv-start" onSubmit={start}>
                 {!expired && (
-                  <label className="pf-field">
-                    <span>Sujet du jour <span className="pf-muted">(facultatif)</span></span>
+                  <>
+                    <label className="pv-label" htmlFor="pv-topic">Sujet du jour <span>(facultatif)</span></label>
                     <input
+                      id="pv-topic"
+                      className="pv-input"
                       type="text"
                       dir="auto"
                       maxLength={120}
@@ -87,52 +120,58 @@ export default function RoomOffline({
                       placeholder="Ex. : Récursivité et pile d’appels"
                       disabled={starting}
                     />
-                    <span className="pf-help">Visible par les étudiants. Aide l’IA à repérer le hors sujet.</span>
-                  </label>
+                    <p className="pv-help">Visible par les étudiants. Aide l’IA à repérer le hors sujet.</p>
+                  </>
                 )}
-                <button type="submit" className="pf-btn-go" disabled={starting || expired}>
+                <button type="submit" className="btn primary wide" disabled={starting || expired}>
                   <Play />
                   {starting ? 'Démarrage…' : expired ? 'Essai terminé : lecture seule' : 'Démarrer la séance'}
                 </button>
               </form>
             )}
-            {error && <p className="pf-error" role="alert">{error}</p>}
-          </section>
 
-          <details className="pf-card pf-settings">
-            <summary>
-              <span>Réglages</span>
-              <svg className="pf-chevron" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
-            </summary>
-            <div className="pf-settings-body">
-              <div className="pf-settings-row">
-                <button type="button" className="pf-btn-ghost" onClick={() => onRename(room)} disabled={expired}>Renommer</button>
-                <button type="button" className="pf-btn-ghost" onClick={() => openPrintQr(room)}>Imprimer le QR</button>
+            {onSaveReactions && (
+              <div className="pv-accordion">
+                <button
+                  type="button"
+                  className="pv-accordion-toggle"
+                  aria-expanded={settingsOpen}
+                  aria-controls="pv-room-settings"
+                  onClick={() => setSettingsOpen((o) => !o)}
+                >
+                  <span>Réglages de la salle <small>Réactions · {styleLabel}</small></span>
+                  {Icon.down}
+                </button>
+                {settingsOpen && (
+                  <div className="pv-accordion-body" id="pv-room-settings">
+                    <ReactionEditor settings={reactionSettings} onSave={onSaveReactions} disabled={expired} />
+                  </div>
+                )}
               </div>
-              {onSaveReactions && (
-                <details className="rx-details">
-                  <summary>
-                    <span className="rx-summary-title">Réactions et écran projeté · {styleLabel}</span>
-                  </summary>
-                  <ReactionEditor settings={reactionSettings} onSave={onSaveReactions} disabled={expired} />
-                </details>
-              )}
-              <button type="button" className="pf-link-danger" onClick={() => onDelete(room)}>Supprimer la salle</button>
-            </div>
-          </details>
-        </div>
+            )}
+          </article>
 
-        <ProfSessionHistory
-          sessions={sessions}
-          questions={questions}
-          reactions={reactions}
-          themes={themes}
-          openId={openSessionId}
-          onToggle={onToggleSession}
-          labels={reactionSettings.labels}
-        />
+          <ProfSessionHistory
+            sessions={sessions}
+            questions={questions}
+            reactions={reactions}
+            themes={themes}
+            openId={openSessionId}
+            onToggle={onToggleSession}
+            labels={reactionSettings.labels}
+          />
+        </div>
       </main>
-    </div>
+      {qrOpen && <RoomQr room={room} onClose={() => setQrOpen(false)} />}
+    </ProfShell>
+  )
+}
+
+function QrIcon() {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" />
+      <path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
+    </svg>
   )
 }

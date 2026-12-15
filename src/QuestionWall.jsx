@@ -42,8 +42,6 @@ function planClimb(display, target) {
   return { base, steps }
 }
 
-const LONG_PRESS_MS = 550     // appui long (téléphone) : ouvre le petit menu de la carte
-
 // Groupes du mur, de haut en bas : à traiter, répondues
 const groupOf = (q) => (q.answered_at ? 1 : 0)
 
@@ -58,7 +56,7 @@ const groupOf = (q) => (q.answered_at ? 1 : 0)
  * Le classement (score des réactions) est le même dans tous les cas.
  */
 export default function QuestionWall({
-  questions, reactions, action, scanning, revealing, tags, onRankChange, onToggleAnswered, onHide,
+  questions, reactions, action, scanning = false, revealing = false, tags, onRankChange, onToggleAnswered, onHide,
   offTopicIds = null, filterIds = null, filterLabel = '', onClearFilter,
   screen = 'animees', labels = 'emoji',
 }) {
@@ -258,8 +256,6 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
   const marked = lead && screen !== 'masquees' // « Priorité » (et couronne si animées)
   const bursting = lead && animated && !!burst
 
-  // Petit menu de la carte (« Masquer aux étudiants ») : bouton ⋯, clic droit ou appui long
-  const menu = useCardMenu(!!onHide)
 
   // Soulevée pendant toute la montée
   useEffect(() => {
@@ -280,7 +276,6 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
     marked && 'first',
     rise && 'rising',
     answered && 'answered',
-    menu.open && 'menu-open',
     lifted && 'climbing',
     flashing && 'flash',
     passedStamp && 'overtaken',
@@ -296,7 +291,6 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
       transition={{ layout: LAYOUT_SPRING, opacity: { duration: 0.3 }, y: { duration: 0.35, ease: 'easeOut' } }}
       style={{ scale, zIndex: lifted ? 5 : passedStamp ? 1 : 2, '--i': Math.min(index, MAX_REVEAL_STAGGER) }}
       className={className}
-      {...menu.triggers}
     >
       <div className="wall-rank">
         {answered ? null : lead && animated ? (
@@ -319,6 +313,7 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
       <div className="wall-body">
         <div className="wall-badges">
           {marked && <span className="badge prio">Priorité</span>}
+          {answered && <span className="badge done">✓ Répondue</span>}
           {rise && <span key={rise.stamp} className="badge up">↑ Monte au rang {rise.rank}</span>}
         </div>
         <p className="wall-text">{q.texte}</p>
@@ -343,81 +338,19 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
               type="button"
               className={`answer-btn${answered ? ' on' : ''}${lead ? ' is-lead' : ''}`}
               onClick={() => onToggleAnswered(q)}
-              title={answered ? 'Annuler : pas encore répondue' : 'Marquer comme répondue'}
+              title={answered ? 'Retirer « Répondue »' : 'Marquer comme répondue'}
               aria-pressed={answered}
             >
-              {answered ? '✓ Répondu' : 'Répondu'}
+              {answered ? '✓ Répondue' : 'Répondu'}
             </button>
           )}
           {onHide && (
-            <span className="card-menu-anchor" ref={menu.anchorRef}>
-              <button
-                type="button"
-                className="card-more"
-                onClick={menu.toggle}
-                aria-label="Plus d'actions sur cette question"
-                title="Plus d'actions"
-                aria-expanded={menu.open}
-              >
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
-              </button>
-              {menu.open && (
-                <span className="card-menu" role="menu">
-                  <button type="button" role="menuitem" className="menu-item" onClick={() => { menu.close(); onHide(q) }}>
-                    Masquer aux étudiants
-                  </button>
-                </span>
-              )}
-            </span>
+            <button type="button" className="hide-btn" onClick={() => onHide(q)} title="Masquer aux étudiants (à retrouver dans Actions de séance)">
+              Masquer
+            </button>
           )}
         </div>
       )}
     </motion.li>
   )
-}
-
-/**
- * Petit menu d'une carte : bouton ⋯, clic droit (ordinateur) ou appui long (téléphone).
- * Se ferme au clic à l'extérieur ou avec Échap.
- */
-function useCardMenu(enabled) {
-  const [open, setOpen] = useState(false)
-  const anchorRef = useRef(null)
-  const press = useRef(null)
-
-  useEffect(() => {
-    if (!open) return undefined
-    const onDown = (e) => { if (!anchorRef.current?.contains(e.target)) setOpen(false) }
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    anchorRef.current?.querySelector('.card-menu button')?.focus({ preventScroll: true })
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-  useEffect(() => () => clearTimeout(press.current), [])
-
-  const cancel = () => clearTimeout(press.current)
-  const isControl = (e) => !!e.target.closest?.('button, a, input')
-  const triggers = enabled
-    ? {
-        onContextMenu: (e) => {
-          if (isControl(e)) return
-          e.preventDefault()
-          setOpen(true)
-        },
-        onPointerDown: (e) => {
-          if (e.pointerType !== 'touch' || isControl(e)) return
-          cancel()
-          press.current = setTimeout(() => setOpen(true), LONG_PRESS_MS)
-        },
-        onPointerUp: cancel,
-        onPointerCancel: cancel,
-        onPointerLeave: cancel,
-        onPointerMove: (e) => { if (e.pointerType === 'touch' && (Math.abs(e.movementX) > 6 || Math.abs(e.movementY) > 6)) cancel() },
-      }
-    : {}
-  return { open, anchorRef, triggers, toggle: () => setOpen((o) => !o), close: () => setOpen(false) }
 }
