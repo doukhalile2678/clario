@@ -1435,15 +1435,6 @@ body.prof button.secondary { background: var(--surface); color: var(--text); bor
 .pf-pill-done { background: var(--live); color: var(--livetx); }
 .pf-pill-muted { background: var(--hover); color: var(--muted); }
 
-/* ---------- Connexion (/prof/connexion) ---------- */
-.pf-login { max-width: 440px; margin: 0 auto; padding: var(--s-7) var(--s-4); display: flex; flex-direction: column; align-items: center; gap: var(--s-5); text-align: center; }
-.pf-login-card { width: 100%; box-sizing: border-box; padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); }
-.pf-login-card p { margin: 0; }
-.pf-login-card .google-btn { width: 100%; min-height: 52px; }
-.pf-login-new { margin: 0; font-size: var(--t-sm); color: var(--text2); }
-.pf-login-new a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--accent); font-weight: 600; }
-.pf-login-legal { display: inline-flex; align-items: center; min-height: var(--touch); font-size: var(--t-sm); color: var(--muted); }
-
 @media (max-width: 899px) {
   .pf-offline { grid-template-columns: minmax(0, 1fr); }
 }
@@ -2071,15 +2062,16 @@ a.pf-btn-go, a.pf-btn-ghost { text-decoration: none; }
 .pf-notice {
   position: relative;
   margin-bottom: 20px;
-  padding: 12px 44px 12px 16px;
+  padding: 12px 52px 12px 16px;
   border-radius: 12px;
   font-weight: 600;
 }
 .pf-notice.info { background: var(--live); color: var(--livetx); }
 .pf-notice.error { background: var(--error-bg); color: var(--error-text); }
 .pf-notice-close {
-  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-  background: transparent; border: none; color: inherit; font-size: 1.3rem; padding: 0 8px; cursor: pointer;
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: var(--touch); height: var(--touch); padding: 0;
+  background: transparent; border: none; border-radius: 999px; color: inherit; font-size: 1.3rem; cursor: pointer;
 }
 
 /* Même message, affiché par l'appli au retour de Google, au-dessus de n'importe quelle page */
@@ -2119,29 +2111,77 @@ a.pf-btn-go, a.pf-btn-ghost { text-decoration: none; }
 .ld .ld-footer-link:hover { color: var(--accent); }
 
 /* =====================================================================
-   Page /confidentialite (design sombre)
+   Pages simples : connexion prof (/prof/connexion) et confidentialité
+   (maquettes v3 connexion.html et confidentialite.html), clair et sombre
    ===================================================================== */
-.legal { max-width: 760px; margin: 0 auto; padding: 28px 24px 64px; color: var(--text2); }
-.legal-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 40px; }
-.legal-top a { text-decoration: none; }
-.legal-back { color: var(--muted); font-size: .9375rem; font-weight: 600; }
-.legal-back:hover { color: var(--accent); }
-.legal-body h1 { margin: 0 0 12px; font-family: var(--font-title); font-size: 2.5rem; letter-spacing: -.02em; color: var(--text); }
-.legal-lead { margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.6; color: var(--text2); }
-.legal-body section { padding: 24px 0; border-top: 1px solid var(--line); }
-.legal-body h2 { margin: 0 0 12px; font-family: var(--font-title); font-size: 1.375rem; color: var(--text); }
-.legal-body p, .legal-body li { font-size: 1rem; line-height: 1.65; }
-.legal-body p { margin: 0 0 10px; }
-.legal-body ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
-.legal-body li::marker { color: var(--accent); }
-.legal-body strong { color: var(--text); }
-.legal-body a { color: var(--accent); text-underline-offset: 3px; }
-.legal-date { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
-@media (max-width: 640px) {
-  .legal { padding: 20px 16px 48px; }
-  .legal-top { margin-bottom: 28px; }
-  .legal-body h1 { font-size: 2rem; }
+.pg { min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text); }
+.pg-top {
+  max-width: 1160px; margin: 0 auto; padding: 14px 24px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
+.pg-back {
+  display: inline-flex; align-items: center; min-height: var(--touch);
+  color: var(--text); font-size: 15px; font-weight: 600; text-underline-offset: 4px;
+}
+.pg-back:hover { color: var(--accent); }
+.pg a:focus-visible, .pg button:focus-visible { outline: 2px solid var(--edge); outline-offset: 3px; }
+
+/* Connexion */
+.pg-login { max-width: 440px; margin: 0 auto; padding: 7vh 20px 60px; box-sizing: border-box; text-align: center; }
+.pg-login h1 { margin: 0 0 8px; font-family: var(--font-title); font-size: 38px; line-height: 1.15; letter-spacing: -.04em; }
+.pg-lead { margin: 0 0 28px; color: var(--muted); font-size: 17px; line-height: 1.6; }
+.pg-card {
+  padding: 26px; border: 1px solid var(--line); border-radius: 26px; background: var(--panel);
+  box-shadow: 0 24px 70px color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.pg-card p { margin: 12px 0 0; font-size: 15px; line-height: 1.6; color: var(--muted); }
+.pg-msg { min-height: 24px; }
+.pg-msg.is-error { color: var(--danger); font-weight: 600; }
+.pg-or { display: flex; align-items: center; gap: 14px; margin: 24px 0 !important; }
+.pg-or::before, .pg-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.pg-card .btn.pg-trial { min-height: 56px; font-size: 17px; font-weight: 700; text-decoration: none; }
+.pg-end { margin: 26px 0 0; display: flex; justify-content: center; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 15px; color: var(--muted); }
+.pg-end a { display: inline-flex; align-items: center; min-height: var(--touch); color: inherit; text-underline-offset: 3px; }
+.pg-end a:hover { color: var(--accent); }
+/* « Continuer avec Google » en vert citron ; le « G » garde ses couleurs sur un disque blanc */
+.google-btn.is-main {
+  width: 100%; min-height: 56px; padding: 0 20px; gap: 12px;
+  border-color: var(--lime); background: var(--lime); color: var(--ink);
+  font-family: var(--font-text); font-size: 17px; font-weight: 700;
+}
+.google-btn.is-main:hover:not(:disabled) { background: var(--lime-h); border-color: var(--lime-h); box-shadow: none; }
+.google-btn.is-main svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: #fff; }
+.google-btn.is-main:disabled { opacity: 1; background: var(--hover); border-color: var(--line2); color: var(--muted); }
+
+/* Confidentialité */
+.legal { max-width: 760px; margin: 0 auto; padding: 30px 24px 90px; box-sizing: border-box; color: var(--text2); }
+.legal-body h1 { margin: 10px 0 18px; font-family: var(--font-title); font-size: clamp(34px, 6vw, 48px); line-height: 1.15; letter-spacing: -.04em; color: var(--text); }
+.legal-lead { margin: 0; font-size: 19px; line-height: 1.6; color: var(--text2); }
+.legal-body h2 { margin: 44px 0 12px; font-family: var(--font-title); font-size: 23px; line-height: 1.15; letter-spacing: -.04em; color: var(--text); }
+.legal-body p, .legal-body li { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+.legal-body p { margin: 0 0 10px; }
+.legal-body ul { margin: 0; padding-left: 22px; }
+.legal-body li { margin: 8px 0; }
+.legal-body li::marker { color: var(--edge); }
+.legal-body strong { color: var(--text); }
+.legal-body a { color: var(--text); text-underline-offset: 3px; }
+.legal-body a:hover { color: var(--accent); }
+.legal-date { margin: 44px 0 0; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px !important; }
+@media (max-width: 640px) {
+  .pg-top { padding: 12px 16px; }
+  .pg-login { padding: 5vh 16px 48px; }
+  .pg-login h1 { font-size: 32px; }
+  .pg-card { padding: 22px 18px; }
+  .legal { padding: 16px 16px 64px; }
+  .legal-lead { font-size: 17px; }
+  .legal-body h2 { margin-top: 36px; font-size: 21px; }
+  .legal-body p, .legal-body li { font-size: 16px; }
+}
+@media (max-width: 360px) {
+  .google-btn.is-main { padding: 0 12px; gap: 10px; font-size: 16px; }
+  .google-btn.is-main svg { padding: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .google-btn.is-main, .pg-card .btn { transition: none; } }
 
 /* =====================================================================
    Limites des analyses IA : analyses restantes, compte à rebours, essai

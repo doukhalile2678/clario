@@ -136,6 +136,11 @@
   font-size: 13px; font-weight: 700;
 }
 .st .q-item .badge.done { margin-bottom: 6px; }
+/* Aucune réaction : « 😊 + » à droite du texte, pas de ligne vide en dessous */
+.st .q-item.is-compact { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.st .q-item.is-compact > .badge.done { grid-column: 1 / -1; justify-self: start; }
+.st .q-item.is-compact .q-footer { margin-top: 0; }
+.st .q-item.is-compact .chips:empty { display: none; }
 .st .discreet { margin: 6px 0 0; }
 
 /* Mes questions */

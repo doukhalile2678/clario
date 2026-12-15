@@ -42,7 +42,7 @@ Facultatif : **10 · Nom de domaine**.
 | 7 | Mes questions | ✅ Fait (toutes les séances) |
 | 8 | Réactions choisies par le prof (Sobre / Classique / Animé / Personnalisé + écran projeté) | 🟡 Codé et testé en local et poussé le 14 décembre 2026 (`9b1fba3`) ; test réel à faire |
 | 9 | Navigation simple + corrections du site | 🟡 Lot 1 ✅ fait et testé sur le vrai site le 14 décembre 2026 (`57e8de8` + `f0d9d21` + `d8c39c1`) ; lots 2 et 3 remplacés par la refonte v3 (9 bis) ; l'ancien lot 2 (`95ae17e`) sert de base à la branche `refonte-v3` |
-| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` : lot 0 ✅, lot 1 ✅ (validé le 15 décembre 2026, `9664213`), lot 2 ✅ (validé le 15 décembre 2026 après corrections, `a4861fc`), lot 3 codé et testé en local, en attente d'accord |
+| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` : lot 0 ✅, lot 1 ✅ (validé le 15 décembre 2026, `9664213`), lot 2 ✅ (validé le 15 décembre 2026 après corrections, `a4861fc`), lot 3 ✅ (validé le 15 décembre 2026, `16b783e`), lot 4 codé et testé en local, phrases de confidentialité en attente d'accord |
 | 10 | Nom de domaine | ⏳ À faire |
 | 11 | Page de confidentialité | ✅ Fait (`/confidentialite`, contact mba.clario.ai@gmail.com) |
 | 12 | Séance d'essai « anti-insultes » avec 2 amis | ⏳ À faire (juste après l'étape 1) |
@@ -496,7 +496,7 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 1. SQL Editor : coller `supabase/migration-pause.sql` → la vérification en bas doit afficher `2, true, true, true, true, false`.
 2. SQL Editor : coller `supabase/migration-compte.sql` → `true, true, false`.
 3. `delete-account` (code validé le 15 décembre 2026, **pas déployé avant la mise en ligne**) : **après** l'étape 2 seulement. Edge Functions → nouvelle fonction `delete-account` → coller `supabase/functions/delete-account/index.ts` → **« Verify JWT » activé** → Deploy. Aucun secret à ajouter. Garde-fous : POST seulement (OPTIONS pour CORS), origines `https://clario-plum.vercel.app` et `http://localhost:5173` seulement (une adresse de prévisualisation Vercel est refusée : l'ajouter à `ORIGINS` si besoin). Testé hors Supabase (Node, client simulé) : 10/10 (origine absente ou étrangère, GET/PUT, sans confirmation, sans jeton, jeton invalide, compte d'essai refusés ; compte Google supprimé, données puis compte).
-- [x] Lot 3 · écran étudiant (sons retirés, vibrations gardées) · codé et testé en local le 15 décembre 2026, en attente de l'accord du fondateur
+- [x] Lot 3 · écran étudiant (sons retirés, vibrations gardées) · validé le 15 décembre 2026 (`16b783e`)
 
 **Lot 3 · ce qui a été fait** (`Student.jsx`, `student.css`, maquette `etudiant.html`)
 - **Salle** : colonne de 460 px ; en-tête logo + menu ☰ (Apparence Clair / Sombre / Auto, Tester la vibration, Mes cours, astuce « Appui long sur une question pour réagir ») ; titre de la salle avec le sujet du jour ; pastille d'état et code ; onglets Aujourd'hui / Historique / Mes questions (vert citron sur l'onglet ouvert).
@@ -516,7 +516,36 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 - [x] Captures prises animations terminées ; « Réduire les animations » : aucune animation sur la salle, le menu ☰ et Mes cours.
 - [x] `npm.cmd run build` sans erreur.
 - Aucune nouvelle migration au lot 3.
-- [ ] Lot 4 · connexion et confidentialité
+- Ajustement demandé à la validation : une question sans aucune réaction a son « 😊 + » à droite du texte (pas de ligne vide dessous, cible 44 × 44 gardée) ; dès la première réaction, la ligne des réactions revient comme avant.
+- [x] Lot 4 · connexion et confidentialité · codé et testé en local le 15 décembre 2026, en attente de l'accord du fondateur (phrases de confidentialité à valider)
+
+**Lot 4 · ce qui a été fait** (maquettes `connexion.html` et `confidentialite.html`)
+- **`/prof/connexion`** : en-tête logo + « ← Accueil » ; « Mes salles », « Retrouvez vos cours, vos séances et vos questions. » ; carte avec **« Continuer avec Google »** en vert citron (le « G » de Google garde ses couleurs sur un disque blanc), « Pas de mot de passe… », séparateur « Pas encore de salle ? », « Créer un cours sans compte » (vers l'accueil, qui lance l'essai) et « Une salle active 3 h à partir de la première séance… » ; en bas « Je suis étudiant » (→ `/cours`, saisie du code) · « Confidentialité ». Vraie connexion Google inchangée (`continueWithGoogle`), « Redirection vers Google… » pendant l'envoi ; une erreur remplace la phrase sous le bouton ; les messages du retour de Google (annulée, pas activée, trop de tentatives…) restent affichés en haut de la page, et leur « × » fait maintenant 44 × 44.
+- **`/confidentialite`** : même en-tête, colonne de 760 px, titres Manrope, puces vertes, dans le style de la maquette. Texte encore **inchangé** : les phrases nouvelles ou modifiées ci-dessous attendent l'accord du fondateur (date à mettre à jour en même temps).
+- Ces deux pages restent toujours claires (pas de choix d'apparence dessus, règle du lot 1).
+- Retirés : anciens styles `.pf-login*` et `.legal-top` / `.legal-back`.
+
+**Confidentialité : phrases proposées (pas encore dans la page)**
+1. Pause — « Enseignants », puce des salles : « Pour chaque salle : son nom, son code, les heures de début et de fin des séances, et l'heure de la pause en cours ou de la dernière reprise. »
+2. Pause — « Ce qui est enregistré pendant une séance », nouvelle puce : « Pendant une **pause**, aucune question, aucune réaction et aucun signal « Je suis perdu » n'est accepté. À la reprise, les signaux d'avant la pause ne comptent plus dans la jauge. »
+3. Pause — puce de l'essai : « … puis passe en lecture seule. Une pause ne prolonge pas ces 3 heures. »
+4. Nom affiché — « Enseignants », nouvelle puce : « **Nom affiché** : dans « Mon compte », vous pouvez choisir le nom que Clario affiche à la place de celui de Google. Il est enregistré avec votre compte, à part, pour que Google ne le remplace pas à la connexion suivante. Les étudiants ne le voient pas. »
+5. Suppression — « Durée de conservation » : « Le compte d'un enseignant est gardé jusqu'à ce qu'il le supprime lui-même (« Mon compte », puis « Supprimer mon compte ») ou nous demande de le faire. »
+6. Suppression — « Accès et suppression », puce Enseignant : « **Enseignant** : dans « Mon compte », « Supprimer mon compte » efface aussitôt et définitivement votre compte (nom, adresse e-mail, photo), toutes vos salles et leur contenu (séances, questions, réactions, signaux, thèmes), ainsi que les journaux anti-abus liés à votre compte. Vous pouvez aussi nous écrire depuis l'adresse de votre compte Google : nous ferons la même suppression. »
+7. Journal des analyses — « Analyse par l'IA », nouveau paragraphe : « Si vous supprimez votre compte, ces lignes sont gardées pour que les limites du jour restent justes. Elles ne contiennent ni nom, ni adresse e-mail, ni texte, et ne sont plus reliées à aucune salle : il n'y reste que l'identifiant technique du compte supprimé, la date et les nombres. »
+8. Sons retirés — « Ce qui est enregistré », dernière puce : « Sur votre appareil seulement : votre session, la liste des salles rejointes et votre choix d'apparence (clair, sombre ou auto). Aucun cookie publicitaire. » (au lieu de « vos préférences (son, volume) ») ; et « Enseignants », nouvelle puce : « Sur votre appareil seulement : votre session, votre choix d'apparence et les réglages du son (activé, volume). »
+9. Devenues fausses : « **Google** : connexion des enseignants. » (les polices ne viennent plus de Google Fonts, précision 8) ; « Quand le prof clique sur « Analyser avec l'IA » » (précision 5).
+10. « Dernière mise à jour : » date du jour de la validation.
+
+**Testé (lot 4)** — `node scripts/tests/lot4.mjs` (captures et `rapport.md` dans `docs/audit-ux/v3/lot4/`).
+- [x] Connexion et confidentialité à 1440, 1280, 1024, 768, 390, 360 et 320 px (plus système en sombre à 1280 et 390 : la page reste claire) ; 3 retours de Google en erreur à 1280 et 390 (annulée, pas activée, trop de tentatives : bon message, erreur retirée de l'adresse) ; cartes étudiant avec et sans réaction à 1280, 390 et 320, clair et sombre : 67 captures, **aucun défilement horizontal, aucune erreur console, aucune carte rognée, aucun contraste insuffisant, aucune cible < 44 px**.
+- [x] « Continuer avec Google » vert citron, 56 px, sur une ligne jusqu'à 320 px, logo Google gardé ; liens ← Accueil, Créer un cours sans compte, Je suis étudiant (→ `/cours`, champ du code), Confidentialité ; étudiant anonyme sur `/prof/connexion` : la connexion s'affiche (jamais « Mes salles »).
+- [x] « 😊 + » à droite du texte sans réaction (59 × 44 px) ; avec réactions, ligne comme avant ; première réaction posée : la ligne revient.
+- [x] « Réduire les animations » : aucune animation sur les deux pages.
+- [x] `npm.cmd run build` sans erreur.
+- Corrigés en relisant les captures : bouton Google sur deux lignes à 320 px ; espace manquante dans « adresse IP (calculée… » (texte actuel, sans changement de sens) ; « × » des messages de Google à 28 px sur téléphone.
+- Le faux Supabase des tests enregistre maintenant les réactions (`set_reaction`).
+- Aucune nouvelle migration au lot 4.
 - [ ] Lot 5 · landing, captures, puis mise en ligne
 
 ## ÉTAPE 4 · PRÊT À LANCER

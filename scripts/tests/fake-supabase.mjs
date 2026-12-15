@@ -248,7 +248,19 @@ export function fakeSupabase(state = defaultState(), { user = PROF, log } = {}) 
         if (se) { se.ended_at = new Date().toISOString(); se.paused_at = null }
         return null
       }
-      case 'set_answered': case 'set_hidden': case 'set_reaction': case 'unmark_off_topic': case 'set_room_reactions': case 'set_session_subject': return null
+      case 'set_reaction': {
+        // Une réaction par question et par appareil : la mienne change, ou disparaît si c'est la même
+        const q = a.p_question_id
+        const mine = state.reactions.find((r) => r.question_id === q && r.is_mine)
+        if (mine) { mine.total -= 1; mine.is_mine = false }
+        if (mine?.emoji !== a.p_emoji) {
+          const row = state.reactions.find((r) => r.question_id === q && r.emoji === a.p_emoji)
+          if (row) { row.total += 1; row.is_mine = true } else state.reactions.push({ question_id: q, emoji: a.p_emoji, total: 1, is_mine: true })
+        }
+        state.reactions = state.reactions.filter((r) => r.total > 0)
+        return null
+      }
+      case 'set_answered': case 'set_hidden': case 'unmark_off_topic': case 'set_room_reactions': case 'set_session_subject': return null
       case 'post_question': return 'ok'
       default: return room(a.p_room_id) ? null : undefined
     }

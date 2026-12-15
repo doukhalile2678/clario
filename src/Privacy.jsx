@@ -12,12 +12,13 @@ export default function PrivacyPage() {
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
 
   return (
-    <main className="legal">
-      <header className="legal-top">
-        <Logo size="md" />
-        <Link className="legal-back" to="/">← Retour à l’accueil</Link>
+    <div className="pg">
+      <header className="pg-top">
+        <Logo size="sm" />
+        <Link className="pg-back" to="/">← Accueil</Link>
       </header>
 
+      <main className="legal">
       <article className="legal-body">
         <h1>Confidentialité</h1>
         <p className="legal-lead">
@@ -81,7 +82,7 @@ export default function PrivacyPage() {
               Une salle d’essai reste active 3 heures à partir de sa première séance, puis passe en lecture seule.
             </li>
             <li>
-              Pour limiter les abus, la création d’un essai enregistre une <strong>empreinte de votre adresse IP</strong>
+              Pour limiter les abus, la création d’un essai enregistre une <strong>empreinte de votre adresse IP</strong>{' '}
               (calculée avec une clé secrète : jamais l’adresse elle-même), effacée au bout de 48 heures.
             </li>
             <li>Pour chaque salle : son nom, son code, les dates de début et de fin des séances.</li>
@@ -173,6 +174,7 @@ export default function PrivacyPage() {
 
         <p className="legal-date">Dernière mise à jour : {UPDATED}</p>
       </article>
-    </main>
+      </main>
+    </div>
   )
 }

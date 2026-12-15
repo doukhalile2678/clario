@@ -191,7 +191,8 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
 
     const from = sourceEl?.getBoundingClientRect()
     const item = itemRefs.current.get(questionId)
-    const target = item?.querySelector(`[data-chip="${emoji}"]`) ?? item?.querySelector('.chips')
+    // Pas encore de réaction : le bouton « 😊 + » est à droite du texte, l'emoji y atterrit
+    const target = item?.querySelector(`[data-chip="${emoji}"]`) ?? item?.querySelector('.chips:not(:empty), .react-btn')
     const to = target?.getBoundingClientRect()
     // En mots : pas de vol (le compteur change directement)
     if (!from || !to || reducedMotion() || words) {
@@ -468,11 +469,13 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
   // Toutes les réactions reçues restent affichées (elles comptent) ; une réaction que le prof
   // ne propose plus ne peut pas être ajoutée, seulement retirée par son auteur
   const chips = presentIds(counts)
+  // Aucune réaction : « 😊 + » sur la même ligne que le texte (liste plus compacte)
+  const compact = chips.length === 0 && !readOnly
 
   return (
     <li
       ref={(el) => { elRef.current = el; itemRef(el) }}
-      className={`q-item${pressing ? ' pressing' : ''}${lifted ? ' lifted' : ''}`}
+      className={`q-item${compact ? ' is-compact' : ''}${pressing ? ' pressing' : ''}${lifted ? ' lifted' : ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => { if (timer.current) cancel() }}
@@ -482,7 +485,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
     >
       {question.answered_at && <span className="badge done">✓ Répondue</span>}
       <p className="q-text">{question.texte}</p>
-      <div className="q-footer">
+      {(chips.length > 0 || !readOnly) && <div className="q-footer">
         <div className={`chips${labels === 'mot' ? ' is-words' : ''}`}>
           {chips.map((e) => (
             <button
@@ -511,7 +514,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
         >
           {labels === 'mot' ? 'Réagir' : '😊 +'}
         </button>}
-      </div>
+      </div>}
     </li>
   )
 }

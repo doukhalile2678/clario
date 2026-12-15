@@ -40,24 +40,28 @@ export function ProfLoginPage() {
   }
 
   return (
-    <div className="pf-page">
-      <header className="pf-header">
-        <div className="pf-header-in">
-          <Link className="pf-back" to="/">← Accueil</Link>
-        </div>
+    <div className="pg">
+      <header className="pg-top">
+        <Logo size="sm" />
+        <Link className="pg-back" to="/">← Accueil</Link>
       </header>
-      <main className="pf-login">
-        <Logo size="lg" />
-        <h1 className="pf-h1">Mes salles</h1>
-        <div className="pf-card pf-login-card">
-          <GoogleButton onClick={google} busy={busy} />
-          <p className="pf-muted pf-small">Pas de mot de passe : Clario utilise votre compte Google.</p>
-          {error && <p className="pf-error" role="alert">{error}</p>}
+      <main className="pg-login">
+        <h1>Mes salles</h1>
+        <p className="pg-lead">Retrouvez vos cours, vos séances et vos questions.</p>
+        <div className="pg-card">
+          <GoogleButton className="is-main" onClick={google} busy={busy} />
+          {error
+            ? <p className="pg-msg is-error" role="alert">{error}</p>
+            : <p className="pg-msg">Pas de mot de passe : Clario utilise votre compte Google.</p>}
+          <p className="pg-or">Pas encore de salle ?</p>
+          <Link className="btn wide pg-trial" to="/">Créer un cours sans compte</Link>
+          <p className="pg-note">Une salle active 3 h à partir de la première séance. Vous pourrez la garder ensuite avec Google.</p>
         </div>
-        <p className="pf-login-new">
-          Pas encore de salle ? <Link to="/">Créer un cours sans compte</Link>
+        <p className="pg-end">
+          <Link to="/cours">Je suis étudiant</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/confidentialite">Confidentialité</Link>
         </p>
-        <Link className="pf-login-legal" to="/confidentialite">Confidentialité</Link>
       </main>
     </div>
   )
