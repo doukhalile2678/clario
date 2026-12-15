@@ -42,7 +42,7 @@ Facultatif : **10 · Nom de domaine**.
 | 7 | Mes questions | ✅ Fait (toutes les séances) |
 | 8 | Réactions choisies par le prof (Sobre / Classique / Animé / Personnalisé + écran projeté) | 🟡 Codé et testé en local et poussé le 14 décembre 2026 (`9b1fba3`) ; test réel à faire |
 | 9 | Navigation simple + corrections du site | 🟡 Lot 1 ✅ fait et testé sur le vrai site le 14 décembre 2026 (`57e8de8` + `f0d9d21` + `d8c39c1`) ; lots 2 et 3 remplacés par la refonte v3 (9 bis) ; l'ancien lot 2 (`95ae17e`) sert de base à la branche `refonte-v3` |
-| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` |
+| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` : lot 0 ✅, lot 1 codé et testé en local (15 décembre 2026), en attente d'accord |
 | 10 | Nom de domaine | ⏳ À faire |
 | 11 | Page de confidentialité | ✅ Fait (`/confidentialite`, contact mba.clario.ai@gmail.com) |
 | 12 | Séance d'essai « anti-insultes » avec 2 amis | ⏳ À faire (juste après l'étape 1) |
@@ -404,10 +404,10 @@ Base : `docs/audit-ux/inventaire.md` et les maquettes validées `docs/maquettes-
    - [x] Erreur 400 dans la console au chargement : reproduite le 14 décembre 2026. C'est Supabase qui refuse un **ancien jeton de session** resté dans le navigateur (`refresh_token_not_found`) ; Supabase efface alors la session et la page fonctionne normalement. Le navigateur affiche toujours ce refus, aucun code ne peut le masquer ; sans ancienne session, aucune erreur. Rien à corriger.
    - [x] Menu du haut sur téléphone sur 2 lignes : la nouvelle barre (logo, « Je suis étudiant », « Mes salles ») tient sur une ligne jusqu'à 360 px ; menu ☰ pas nécessaire.
    - [x] Carte du titre grisée/transparente au chargement sur téléphone : carte supprimée avec la mosaïque (lot 1).
-   - [ ] Badge « AI » détaché du mot « Clario » sur la page étudiant.
+   - [x] (v3 lot 1) Badge « AI » détaché du mot « Clario » sur la page étudiant : nouveau logo, « AI » en exposant collé au mot.
    - [x] Écran de séance en 1024 × 768 (était coupé à gauche) : revérifié dans Chrome le 14 décembre 2026, rien ne déborde.
    - [x] (lot 2) Écran de séance prof (vue « Cours ») sur téléphone : pas de mise en page téléphone (jauge + mur côte à côte, texte des questions écrit à la verticale). Existe depuis le 10 décembre (`926007a`), sans lien avec l'étape 4.
-   - [ ] Astuce en bas de la salle étudiant (« appui long… ») coupée au milieu des mots sur téléphone (`.discreet { word-break: break-all }`).
+   - [x] (v3 lot 1) Astuce en bas de la salle étudiant (« appui long… ») coupée au milieu des mots sur téléphone : `overflow-wrap: anywhere` au lieu de `word-break: break-all`.
    - [x] (lot 2) Quand il reste 0 analyse en essai, le bouton devient « Enregistrer avec Google pour regrouper ».
    - [x] (lot 2) Temps restant de l'essai visible sur l'écran de séance : pastille « Essai · 2 h 10 ».
    - [x] (lot 2) Barre du haut de la séance qui dépassait à 390/360 ; « + Sujet du jour » trop petit (passé dans ⋯).
@@ -442,7 +442,26 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 - Outils de test dans `scripts/tests/` (rien dans `package.json`) ; PGlite installé hors du projet.
 
 **Lots**
-- [ ] Lot 1 · base visuelle (couleurs, polices, logo « C », thème Clair / Sombre / Auto, écran de chargement, composants communs)
+- [x] Lot 1 · base visuelle (couleurs, polices, logo « C », thème Clair / Sombre / Auto, écran de chargement, composants communs) · codé et testé en local le 15 décembre 2026, en attente de l'accord du fondateur
+
+**Lot 1 · ce qui a été fait**
+- **Couleurs** : une seule source, `<style id="clario-couleurs">` dans `index.html` (variables de `index-menu-linear.html`, clair et sombre). `styles.css` n'utilise plus que des variables (anciens noms gardés comme alias) ; seules restent en dur les couleurs du bouton Google (charte Google). Anciennes palettes supprimées (prof sombre `body.prof`, étudiant `body.student-dark`, landing sombre).
+- **Polices** : `public/fonts/` (DM Sans 400/600/700, Manrope 800, sous-ensemble latin, licences OFL jointes). DM Sans pour le texte, Manrope pour les titres. Google Fonts retiré.
+- **Logo « C »** (`viewBox="-11.4 0 100 100"`) : `ClarioLogo.jsx` (barre du haut, animé à l'ouverture de la landing), `ClarioLoader` (même dessin pour l'analyse IA, branché au lot 2), écran de chargement dans `index.html` (remplacé par React dès qu'il est prêt, aucune attente ajoutée). Icônes régénérées par `node scripts/brand-icons.mjs` : favicon (svg + ico), icône Apple, icônes 192/512 et masquable, image de partage 1200×630, symbole. `clario-symbole-fond-clair.svg` supprimé (inutilisé). Manifeste en `#f7f7f2`.
+- **Thème** : clair par défaut ; Clair / Sombre / Auto dans le menu ⋯ du prof (Mes salles, salle, séance) et dans le bouton ◐ de l'étudiant ; choix gardé sur l'appareil, séparément pour le prof (`clario-theme-prof`) et l'étudiant (`clario-theme-etudiant`, l'ancien réglage est repris). Posé avant le premier rendu par `public/theme-init.js` (fichier séparé, CSP de `vercel.json` inchangée) ; `src/theme.js` prend le relais. Accueil, connexion, confidentialité et QR imprimable restent toujours clairs.
+- **Composants communs** (`src/ui.jsx` + bloc « Composants communs » de `styles.css`) : boutons `.btn`, cartes `.surface`/`.tile`, menu ⋯ (titres et séparateurs), fenêtre `Dialog` (feuille du bas sur téléphone), message `useToast`, choix d'apparence `ThemeChoice`.
+- « Je suis perdu » : corail `#FF5A45`, texte blanc en gras. QR : toujours encre sur blanc, aussi en sombre.
+- Corrigés en relisant les captures : onglet actif de la séance sur téléphone illisible en clair ; « À traiter en premier » vert citron sur fond clair ; QR imprimable qui dépassait à 390 px ; barre de la landing qui dépassait à 320 px (le mot « clario » laisse le symbole seul sous 375 px) ; cibles < 44 px sur téléphone (boutons compacts, puces de réaction, liens isolés).
+
+**Testé (lot 1)** — `node scripts/tests/lot1.mjs` (Chrome sans fenêtre, faux Supabase `scripts/tests/fake-supabase.mjs` : données inventées, aucune requête au vrai serveur ; Realtime simulé). Captures dans `docs/audit-ux/v3/lot1/` + `rapport.md`.
+- [x] 9 écrans (landing, connexion, confidentialité, QR imprimable, Mes salles, salle, séance, salle étudiant, Mes cours), clair et sombre, à 1440, 1280, 1024, 768, 390, 360 et 320 px, plus le QR projeté, les menus ouverts et l'écran de chargement : aucun défilement horizontal, aucune erreur console.
+- [x] Contraste du texte (WCAG 4,5 / 3) mesuré à 1280 et 390 px en clair et en sombre : aucun écart. Cibles ≥ 44 px à 390 et 320 px.
+- [x] Pas d'éclair : prof sombre, étudiant sombre et « Auto » avec système sombre sont posés avant React (au premier rendu HTML).
+- [x] Choix « Sombre » dans le menu prof : appliqué, gardé après rechargement, sans toucher au côté étudiant. Accueil clair même si le prof est en sombre.
+- [x] « Réduire les animations » : aucune animation CSS qui dure sur l'accueil.
+- [x] `npm.cmd run build` sans erreur.
+
+**Reporté** : bouton « Analyser avec l'IA » et animation du logo pendant l'analyse (lot 2, avec la séance) ; phrase sur le journal des analyses dans la page Confidentialité (lot 4).
 - [ ] Lot 2 · espace prof (Mes salles, création, QR, séance, analyse IA, pause `migration-pause.sql`, Mon compte, suppression du compte)
 - [ ] Lot 3 · écran étudiant (sons retirés, vibrations gardées)
 - [ ] Lot 4 · connexion et confidentialité

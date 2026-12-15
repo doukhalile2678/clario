@@ -1,15 +1,16 @@
 // Couleurs et priorités des thèmes, partagées par le mur et le bloc Thèmes
 import { pointsOf } from './reactions.js'
 
+// Variables de index.html (claires ou sombres selon le thème)
 export const THEME_COLORS = [
-  { bg: '#C6F432', fg: '#1A2000' },
-  { bg: '#FBBF24', fg: '#3A2600' },
-  { bg: '#38BDF8', fg: '#04202E' },
-  { bg: '#C4B5FD', fg: '#1E1040' },
+  { bg: 'var(--lime)', fg: 'var(--ink)' },
+  { bg: 'var(--mint)', fg: 'var(--accent)' },
+  { bg: 'var(--live)', fg: 'var(--livetx)' },
+  { bg: 'var(--hover)', fg: 'var(--text2)' },
 ]
-export const OTHER_COLOR = { bg: '#E5E7E0', fg: '#3A404C' }
+export const OTHER_COLOR = { bg: 'var(--hover)', fg: 'var(--muted)' }
 // Bloc « Organisation » : couleur à part, jamais une couleur de priorité
-export const ORG_COLOR = { bg: '#DCE3F5', fg: '#1F2A4A' }
+export const ORG_COLOR = { bg: 'var(--paused-bg)', fg: 'var(--paused-tx)' }
 
 // Les 3 catégories de l'analyse IA (colonne themes.kind)
 export const KIND_SUBJECT = 'sujet'

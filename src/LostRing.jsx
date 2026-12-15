@@ -2,10 +2,11 @@ const R = 90
 const STROKE = 18
 const C = 2 * Math.PI * R
 
+// Couleurs de la jauge : variables de index.html (claires ou sombres selon le thème)
 const LEVELS = [
-  { max: 25, color: '#16A34A', dark: '#4ADE80', label: 'Moins de 25 %' },
-  { max: 50, color: '#D97706', dark: '#FBBF24', label: '25 à 50 %' },
-  { max: Infinity, color: '#DC2626', dark: '#F87171', label: 'Plus de 50 %' },
+  { max: 25, color: 'var(--green)', label: 'Moins de 25 %' },
+  { max: 50, color: 'var(--amber)', label: '25 à 50 %' },
+  { max: Infinity, color: 'var(--red)', label: 'Plus de 50 %' },
 ]
 
 export function levelFor(pct) {
@@ -28,18 +29,15 @@ export function LostBar({ lost, total }) {
         <span className="lost-bar-value">{pct} % <small>· {shownLost} sur {total}</small></span>
       </p>
       <div className="lost-bar-track" role="img" aria-label={`Jauge : ${pct} % d'étudiants perdus`}>
-        <i style={{ width: `${pct}%`, background: levelFor(pct).dark }} />
+        <i style={{ width: `${pct}%`, background: levelFor(pct).color }} />
       </div>
     </div>
   )
 }
 
-// palette 'dark' : écrans prof sombres (couleurs lisibles sur fond noir)
-export default function LostRing({ lost, total, palette = 'light' }) {
-  const dark = palette === 'dark'
+export default function LostRing({ lost, total }) {
   const pct = lostPercent(lost, total)
-  const level = levelFor(pct)
-  const color = dark ? level.dark : level.color
+  const color = levelFor(pct).color
   const offset = C * (1 - pct / 100)
   const shownLost = Math.min(lost, total)
 
@@ -47,12 +45,12 @@ export default function LostRing({ lost, total, palette = 'light' }) {
     <div className="ring-wrap">
       <svg className="ring" viewBox="0 0 220 220" role="img"
         aria-label={`${pct} % d'étudiants perdus`}>
-        <circle cx="110" cy="110" r={R} fill="none" stroke={dark ? '#1F2024' : '#E5E7E0'} strokeWidth={STROKE} />
+        <circle cx="110" cy="110" r={R} fill="none" style={{ stroke: 'var(--track)' }} strokeWidth={STROKE} />
         <circle
           className="ring-value"
           cx="110" cy="110" r={R}
           fill="none"
-          stroke={color}
+          style={{ stroke: color }}
           strokeWidth={STROKE}
           strokeLinecap="round"
           strokeDasharray={C}
@@ -61,7 +59,7 @@ export default function LostRing({ lost, total, palette = 'light' }) {
           transform="rotate(-90 110 110)"
         />
         <text x="110" y="112" textAnchor="middle" dominantBaseline="middle"
-          className="ring-pct" fill={dark ? '#F4F4F1' : color}>{pct} %</text>
+          className="ring-pct" style={{ fill: 'var(--text)' }}>{pct} %</text>
         <text x="110" y="150" textAnchor="middle" className="ring-sub">perdus</text>
       </svg>
       <p className="ring-caption">
@@ -69,7 +67,7 @@ export default function LostRing({ lost, total, palette = 'light' }) {
       </p>
       <ul className="legend">
         {LEVELS.map((l) => (
-          <li key={l.label}><i style={{ background: dark ? l.dark : l.color }} />{l.label}</li>
+          <li key={l.label}><i style={{ background: l.color }} />{l.label}</li>
         ))}
       </ul>
     </div>

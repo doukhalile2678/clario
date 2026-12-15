@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Logo from './Logo.jsx'
-import Menu, { MenuItem, MenuNote } from './Menu.jsx'
+import Menu, { MenuItem, MenuLabel, MenuNote, MenuSeparator } from './Menu.jsx'
+import { ThemeChoice } from './ui.jsx'
 
 /**
  * Fil d'Ariane des écrans de séance : « Mes salles / Nom de la salle / Séance ».
@@ -39,6 +40,9 @@ export default function ProfHeader({ displayName, trial = false, back, onLogout 
           {(close) => (
             <>
               <MenuNote>{trial ? 'Mode essai, sans compte' : `Connecté : ${displayName}`}</MenuNote>
+              <MenuLabel>Apparence</MenuLabel>
+              <ThemeChoice space="prof" />
+              <MenuSeparator />
               <MenuItem close={close} onClick={onLogout}>{trial ? 'Quitter l’essai' : 'Se déconnecter'}</MenuItem>
             </>
           )}

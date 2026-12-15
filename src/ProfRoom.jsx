@@ -5,7 +5,8 @@ import { supabase } from './supabase.js'
 import LostRing, { LostBar, lostPercent } from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import ThemesPanel from './ThemesPanel.jsx'
-import Menu, { MenuItem } from './Menu.jsx'
+import Menu, { MenuItem, MenuLabel, MenuSeparator } from './Menu.jsx'
+import { ThemeChoice } from './ui.jsx'
 import GoogleButton from './GoogleButton.jsx'
 import { profRoomPath } from './profRooms.js'
 import FloatLayer, { useFloats, newReactionEmojis } from './FloatLayer.jsx'
@@ -580,6 +581,10 @@ export default function ProfRoom({ room, session, onEndSession, nudge, reactionS
                 Questions masquées · {hiddenQuestions.length}
               </MenuItem>
             )}
+            <MenuSeparator />
+            <MenuLabel>Apparence</MenuLabel>
+            <ThemeChoice space="prof" />
+            <MenuSeparator />
             <MenuItem close={close} onClick={() => navigate(profRoomPath(room.id))}>Retour à la salle</MenuItem>
             <MenuItem close={close} danger onClick={() => setConfirmEnd(true)}>Terminer la séance</MenuItem>
           </>
@@ -715,7 +720,7 @@ export default function ProfRoom({ room, session, onEndSession, nudge, reactionS
         {banners}
         <div className="welcome-body">
           <div className="qr welcome-qr">
-            <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
+            <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="transparent" fgColor="currentColor" />
           </div>
           <div className="welcome-side">
             <p className="hint">Scannez le QR code ou entrez le code</p>
@@ -741,7 +746,7 @@ export default function ProfRoom({ room, session, onEndSession, nudge, reactionS
       <div className="pf-halo pf-halo-course" aria-hidden="true" />
       <header className="session-bar course-bar">
         <button className="mini-qr" onClick={() => setQrOpen(true)} title="Agrandir le QR code" aria-label="Agrandir le QR code">
-          <QRCodeSVG value={joinUrl} size={96} marginSize={1} bgColor="#FFFFFF" fgColor="#000000" />
+          <QRCodeSVG value={joinUrl} size={96} marginSize={1} bgColor="transparent" fgColor="currentColor" />
         </button>
         <div className="bar-info">
           {titleLine}
@@ -761,7 +766,7 @@ export default function ProfRoom({ room, session, onEndSession, nudge, reactionS
       <main className={`course-main${analysing || revealing ? ' is-busy' : ''}`}>
         <aside className="course-ring" aria-label="Étudiants perdus">
           <p className="ring-kicker">Perdus</p>
-          <LostRing lost={lost} total={connectedCount} palette="dark" />
+          <LostRing lost={lost} total={connectedCount} />
           <LostBar lost={lost} total={connectedCount} />
         </aside>
         <nav className="course-tabs" aria-label="Vues">
@@ -822,7 +827,7 @@ export default function ProfRoom({ room, session, onEndSession, nudge, reactionS
       {qrOpen && (
         <div className="qr-overlay" onClick={() => setQrOpen(false)}>
           <div className="qr overlay-qr">
-            <QRCodeSVG value={joinUrl} size={512} marginSize={2} />
+            <QRCodeSVG value={joinUrl} size={512} marginSize={2} bgColor="transparent" fgColor="currentColor" />
           </div>
           <div className="big-code">{room.code}</div>
           <p className="pf-muted">Cliquer pour fermer</p>

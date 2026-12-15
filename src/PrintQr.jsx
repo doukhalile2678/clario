@@ -25,10 +25,10 @@ export default function PrintQr() {
 
   return (
     <main className="print-qr">
-      <div className="print-qr-logo"><ClarioLogo size={26} theme="light" /></div>
+      <div className="print-qr-logo"><ClarioLogo size={26} /></div>
       <h1>{titre}</h1>
       <p className="print-qr-hint">Scannez le QR code pour rejoindre la salle</p>
-      <QRCodeSVG value={joinUrl} size={560} marginSize={2} bgColor="#FFFFFF" fgColor="#000000" />
+      <QRCodeSVG value={joinUrl} size={560} marginSize={2} bgColor="transparent" fgColor="currentColor" />
       <p className="print-qr-or">ou entrez le code sur <b>{window.location.host}</b></p>
       <div className="print-qr-code">{code}</div>
       <button type="button" className="print-qr-btn" onClick={() => window.print()}>Imprimer</button>

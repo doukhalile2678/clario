@@ -38,7 +38,7 @@ export default function Landing({ join }) {
       <nav className="ld-nav">
         <div className="ld-wrap ld-nav-inner">
           <a href="#haut" className="ld-logo" aria-label="Clario AI, haut de la page">
-            <ClarioLogo size={24} />
+            <ClarioLogo size={21} animated />
           </a>
           <div className="ld-nav-actions">
             <a className="ld-nav-student" href="#rejoindre" onClick={goToCode}>Je suis étudiant</a>
