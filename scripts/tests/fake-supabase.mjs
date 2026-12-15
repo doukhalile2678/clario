@@ -190,6 +190,7 @@ export function fakeSupabase(state = defaultState(), { user = PROF, log } = {}) 
     const single = (headers.accept ?? '').includes('vnd.pgrst.object')
     const prefer = headers.prefer ?? ''
     const counts = { room_members: state.members, active_signals: state.signals }
+    if (table === 'signals' && method === 'POST') { state.signals += 1; return { status: 201, body: '', headers: cors } }
     if (table in counts) return { body: method === 'HEAD' ? '' : [], headers: { ...cors, 'content-range': `*/${counts[table]}` } }
     if (!TABLES[table]) { unknown.add(`table ${table}`); return { body: [], headers: cors } }
     const rows = state[table]

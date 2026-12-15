@@ -11,7 +11,7 @@ export default function MyQuestions({ data, roomReactions, labels = 'emoji' }) {
   if (error) return <p className="error-banner">{error}</p>
   if (!loaded) return <p className="info">Chargement…</p>
   if (mine.length === 0) {
-    return <p className="discreet">Tu n'as pas encore posé de question dans ce cours.</p>
+    return <p className="discreet">Tu n’as pas encore posé de question dans ce cours.</p>
   }
 
   const done = mine.filter((q) => q.answered_at).length
@@ -19,7 +19,7 @@ export default function MyQuestions({ data, roomReactions, labels = 'emoji' }) {
   return (
     <section className="my-questions">
       <p className="my-count">
-        <strong>{done}</strong> sur <strong>{mine.length}</strong> traitée{done > 1 ? 's' : ''}
+        <strong>{done}</strong> sur <strong>{mine.length}</strong> répondue{done > 1 ? 's' : ''}
       </p>
       <ul className="history-questions">
         {mine.map((q) => {
@@ -39,7 +39,7 @@ export default function MyQuestions({ data, roomReactions, labels = 'emoji' }) {
                     <span key={e} className={`chip${c.mine ? ' mine' : ''}`}>{reactionText(e, labels)} {c.total}</span>
                   ))}
                 </div>
-                {q.answered_at && <span className="badge done">✓ Traitée</span>}
+                {q.answered_at && <span className="badge done">✓ Répondue</span>}
               </div>
             </li>
           )

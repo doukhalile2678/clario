@@ -138,10 +138,11 @@ export async function createAudit({ out, base = process.argv.find((a) => a.start
     await p.eval('scrollTo(0, 0)')
   }
 
-  async function audit(p, name, width, { contrast = width === 1280 || width === 390 } = {}) {
+  async function audit(p, name, width, { contrast = width === 1280 || width === 390, ignore = null } = {}) {
     await settle(p)
     const over = await p.overflowX()
     if (over > 0) report.overflow.push(`${name} : ${over} px`)
+    if (ignore) p.errors.splice(0, p.errors.length, ...p.errors.filter((x) => !ignore.test(x)))
     if (p.errors.length) report.errors.push(`${name} : ${[...new Set(p.errors)].join(' | ').slice(0, 400)}`)
     p.fake.unknown.forEach((u) => report.unknown.add(u))
     const clip = await p.eval(CLIPPED)
@@ -154,6 +155,14 @@ export async function createAudit({ out, base = process.argv.find((a) => a.start
       const t = await p.eval(TARGETS)
       if (t.length) report.targets.push(`${name} : ` + t.slice(0, 10).map((x) => `${x.t} ${x.w}×${x.h}`).join(' ; '))
     }
+  }
+
+  /** Vrai clic (geste de l'utilisateur, comme un doigt) au centre de l'élément. */
+  async function tap(p, selector, wait = 400) {
+    const r = await p.eval(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } })()`)
+    if (!r) throw new Error(`introuvable : ${selector}`)
+    for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', clickCount: 1 })
+    await new Promise((res) => setTimeout(res, wait))
   }
 
   const check = (ok, text) => report.checks.push(`${ok ? '✓' : '✗'} ${text}`)
@@ -173,5 +182,5 @@ export async function createAudit({ out, base = process.argv.find((a) => a.start
     return lines.join('\n')
   }
 
-  return { browser, open, shoot, audit, settle, check, report, writeReport, close: () => browser.close() }
+  return { browser, open, shoot, audit, settle, check, tap, report, writeReport, close: () => browser.close() }
 }

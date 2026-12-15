@@ -438,10 +438,6 @@ li.is-done > span:first-child { color: var(--muted); }
 .pv-acc-del p b { display: block; margin-bottom: 4px; }
 .pv-acc-del .pv-acc-del-error { margin: 12px 0 0; color: var(--danger); font-weight: 600; }
 
-/* Étudiant : séance en pause */
-.st-paused { display: flex; flex-direction: column; gap: 4px; width: 100%; box-sizing: border-box; padding: 18px 20px; border-radius: 20px; background: var(--paused-bg); color: var(--paused-tx); text-align: center; }
-.st-paused b { font-size: 1.25rem; }
-.st-status.is-paused { background: var(--paused-bg); color: var(--paused-tx); }
 
 /* ---------- Tablette : jauge plus étroite ---------- */
 @media (max-width: 1100px) {

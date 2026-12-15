@@ -152,8 +152,6 @@ button:disabled { opacity: .45; cursor: default; }
 button.secondary { background: transparent; color: var(--text); border-color: var(--btn2-border); }
 button.small { padding: 7px 14px; font-size: .9rem; border-radius: 12px; }
 a { color: inherit; }
-
-.topbar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .error { color: var(--danger); margin: 0; font-weight: 600; }
 .info { color: var(--muted); margin: 0; text-align: center; font-weight: 500; }
 .discreet { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; text-align: center; }
@@ -256,32 +254,6 @@ body, .surface, .card, .btn { transition: background-color .25s, border-color .2
 }
 
 /* ---------- Étudiant : salle ---------- */
-.room-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.room-title { font-size: 1.25rem; font-weight: 800; }
-.code-pill {
-  flex: none;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--pill-bg);
-  color: var(--pill-text);
-  font-weight: 800;
-  letter-spacing: .14em;
-}
-.lost-button {
-  width: 100%;
-  min-height: 36vh;
-  margin-bottom: 10px;
-  font-size: clamp(2rem, 8vw, 3rem);
-  font-weight: 900;
-  border-radius: 24px;
-  border: none;
-  background: var(--coral);
-  color: var(--white);
-  box-shadow: 0 10px 0 var(--coral-shadow);
-  transition: transform .08s ease, box-shadow .08s ease;
-}
-.lost-button:active:not(:disabled),
-.lost-button.pressed:not(:disabled) { transform: translateY(10px); box-shadow: 0 0 0 var(--coral-shadow); }
 
 .student-questions { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .ask-form { display: flex; gap: 8px; }
@@ -785,18 +757,6 @@ body.prof .error-banner, body.prof .info-banner { border-radius: 0; border-botto
 .theme-card { animation-delay: calc(min(var(--i, 0), 4) * 40ms); animation-fill-mode: both; }
 
 /* Connexion / inscription prof (page /prof) */
-.auth-tabs {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-.auth-tabs button { background: transparent; color: var(--muted); border-radius: 12px; }
-.auth-tabs button.active { background: var(--lime); color: var(--on-lime); }
 .link-button {
   align-self: flex-end;
   margin-top: -6px;
@@ -841,7 +801,6 @@ body.landing-body { background: var(--bg); }
 @keyframes ld-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 .ld-rev { animation: ld-up linear both; animation-timeline: view(); animation-range: entry 5% cover 25%; }
 
-
 .ld-btn, .ld .ld-btn {
   display: inline-block;
   font: inherit;
@@ -870,7 +829,6 @@ body.landing-body { background: var(--bg); }
 .ld-nav-inner { display: flex; align-items: center; }
 .ld-logo { display: flex; align-items: center; gap: 6px; min-height: var(--touch); font-weight: 800; font-size: 24px; letter-spacing: -.03em; }
 .ld-ai { background: var(--lime); color: var(--ink); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
-
 
 /* Sections */
 .ld-section { padding: 100px 0; }
@@ -1055,7 +1013,7 @@ body.landing-body { background: var(--bg); }
 .rooms-title { margin: 0; font-size: clamp(1.8rem, 5vw, 2.4rem); font-weight: 900; letter-spacing: -.02em; }
 .new-room { flex-direction: row; align-items: flex-end; flex-wrap: wrap; }
 .new-room label { flex: 1 1 260px; }
-.rooms-list, .courses-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.rooms-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .room-item { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 18px 20px; }
 .room-item-main { min-width: 0; flex: 1 1 260px; }
 .room-item-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1063,7 +1021,6 @@ body.landing-body { background: var(--bg); }
 .room-item-meta { margin: 4px 0 0; color: var(--muted); font-size: .92rem; }
 .room-item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 button.danger { color: var(--danger); border-color: var(--dangerln); }
-.live-badge { background: var(--done-bg); color: var(--done-text); }
 .badge.done { background: var(--done-bg); color: var(--done-text); }
 
 /* Salle du prof hors séance */
@@ -1087,8 +1044,6 @@ button.danger { color: var(--danger); border-color: var(--dangerln); }
 .room-offline-qr svg { width: 100%; height: auto; display: block; }
 
 /* Historique des séances */
-.history-section { width: 100%; display: flex; flex-direction: column; gap: 12px; }
-.history-section h2 { margin: 0; font-size: 1.4rem; font-weight: 800; }
 .history { width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .history-session {
   background: var(--surface);
@@ -1133,37 +1088,6 @@ button.danger { color: var(--danger); border-color: var(--dangerln); }
 .wall-item.answered .wall-rank { color: var(--green); }
 
 /* Étudiant : salle et « Mes cours » */
-.session-banner {
-  width: 100%;
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--amber);
-  font-weight: 600;
-  text-align: center;
-}
-.auth-tabs button:disabled { opacity: .4; }
-.room-head { flex-wrap: wrap; }
-.course-item { flex-direction: row; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; }
-.course-open {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 6px 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-}
-.course-name { font-size: 1.15rem; font-weight: 800; }
-.course-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.small-pill { padding: 3px 10px; font-size: .85rem; }
-.course-forget { flex: none; }
-.courses-add { margin: 8px 0 0; font-size: 1.1rem; font-weight: 800; }
 
 /* =====================================================================
    Modération : masquer une question
@@ -1224,13 +1148,7 @@ button.danger { color: var(--danger); border-color: var(--dangerln); }
 .history-questions li.hidden-q { opacity: .6; }
 
 /* Étudiant : mode sombre (bouton), onglet « Mes questions », notification « traitée » */
-.topbar-actions { display: flex; gap: 8px; align-items: center; }
-.theme-toggle { min-width: 44px; line-height: 1.2; }
 .page { position: relative; }
-.theme-corner { position: absolute; top: 16px; right: 16px; }
-.auth-tabs.tabs-3 { grid-template-columns: repeat(3, 1fr); }
-.auth-tabs.tabs-3 button { padding-left: 6px; padding-right: 6px; font-size: .92rem; }
-:root[data-theme=dark] .auth-tabs button.active { color: var(--on-lime); }
 :root[data-theme=dark] .error { color: var(--danger); }
 .my-questions { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .my-count { margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); text-align: center; font-weight: 600; color: var(--muted); }
@@ -1313,11 +1231,10 @@ body.prof button:disabled {
   box-shadow: none;
   transform: none;
 }
-body.prof .auth-tabs button:disabled { opacity: 1; }
 body.prof .error, body.prof .pf-error { color: var(--danger); margin: 0; font-weight: 600; }
 body.prof input::placeholder { color: var(--muted); opacity: 1; }
 body.prof input:focus { outline-color: var(--accent); }
-body.prof .badge.done, body.prof .live-badge { background: var(--done-bg); color: var(--done-text); }
+body.prof .badge.done { background: var(--done-bg); color: var(--done-text); }
 body.prof .badge.masked { background: var(--hover); color: var(--muted); }
 body.prof button.secondary { background: var(--surface); color: var(--text); border-color: var(--btn2-border); }
 
@@ -1679,84 +1596,6 @@ body.print-body { background: var(--panel); color: var(--ink); }
 }
 
 /* =====================================================================
-   Étudiant : effet lumineux « séance en cours » (salle ouverte, main.is-live)
-   ===================================================================== */
-.student-root { --halo: color-mix(in srgb, var(--lime) 8%, transparent); }
-:root[data-theme=dark] .student-root { --halo: color-mix(in srgb, var(--lime) 10%, transparent); }
-.st-halo {
-  position: fixed;
-  top: -14vh;
-  left: 50%;
-  z-index: -1; /* derrière tout le contenu */
-  width: min(760px, 150vw);
-  height: 54vh; /* le halo s’arrête vers 40 % de la hauteur de l’écran */
-  transform: translateX(-50%);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity .6s ease;
-}
-.st-halo i {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--halo), color-mix(in srgb, var(--lime) 0%, transparent));
-  animation: st-breathe 6s ease-in-out infinite;
-}
-@keyframes st-breathe {
-  0%, 100% { opacity: .8; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.02); }
-}
-.student-root.is-live .st-halo { opacity: 1; }
-
-/* Badge : « En cours » lumineux / « Séance terminée » neutre */
-.st-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--chip);
-  color: var(--muted);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--lime) 0%, transparent);
-  transition: background-color .6s ease, color .6s ease, box-shadow .6s ease;
-}
-.st-status.is-live {
-  background: var(--done-bg);
-  color: var(--done-text);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--lime) 25%, transparent);
-}
-.st-dot {
-  position: relative;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  transition: background-color .6s ease;
-}
-.st-status.is-live .st-dot { background: var(--green); }
-.st-status.is-live .st-dot::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: var(--green);
-  animation: st-wave 1.6s ease-out infinite;
-}
-@keyframes st-wave {
-  0% { transform: scale(1); opacity: .7; }
-  100% { transform: scale(3.2); opacity: 0; }
-}
-
-/* Pastille du code : fine bordure vert citron pendant la séance (sans lueur) */
-.st-code { transition: box-shadow .6s ease; }
-.student-root.is-live .st-code { box-shadow: 0 0 0 1px var(--lime-h); }
-:root[data-theme=dark] .student-root.is-live .st-code { box-shadow: 0 0 0 1px var(--lime); }
-
-@media (prefers-reduced-motion: reduce) {
-  .st-halo i { animation: none; opacity: 1; }
-  .st-status.is-live .st-dot::after { animation: none; transform: scale(1.9); opacity: .3; }
-}
-
-/* =====================================================================
    Mur : dépassements bien visibles (écran prof ET démos de la landing)
    Déplacements, entrée et sortie : framer-motion (QuestionWall.jsx) ; ici les lueurs et badges.
    ===================================================================== */
@@ -1988,20 +1827,7 @@ body.prof .wall-item::before { background: color-mix(in srgb, var(--ink) 45%, tr
    Étudiant : aucun décalage de mise en page
    ===================================================================== */
 html:has(body.student-app), body.student-app { overscroll-behavior: none; }
-.lost-button { touch-action: manipulation; will-change: transform; }
 /* Message sous « Je suis perdu » : hauteur réservée à l'avance (2 lignes) */
-.lost-status {
-  width: 100%;
-  height: 2.9em;
-  margin: -8px 0 0;
-  overflow: hidden;
-  text-align: center;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--muted);
-}
-.lost-status.is-error { color: var(--error-text); font-weight: 600; }
-:root[data-theme=dark] .lost-status.is-error { color: var(--danger); }
 /* Puces sur une ligne tant qu’elles tiennent ; jusqu’à 6 sortes de réactions (ou des mots) : à la ligne plutôt que de dépasser */
 .q-item .chips { flex-wrap: wrap; min-width: 0; }
 /* Messages (question envoyée / refusée, erreurs) : toasts en position fixe */
@@ -2042,12 +1868,6 @@ html:has(body.student-app), body.student-app { overscroll-behavior: none; }
 .wall .pop { animation-name: pop-wall; }
 @keyframes pop-wall { 0% { transform: scale(1) } 45% { transform: scale(1.4) } 100% { transform: scale(1) } }
 
-/* Étudiant : message « sons » (une seule fois) et test de vibration */
-.st-toasts-notice { top: calc(64px + env(safe-area-inset-top)); pointer-events: auto; }
-.st-toast-info { border-left-color: var(--lime); cursor: pointer; }
-.vib-test { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
-.vib-test-msg { margin: 0; min-height: 2.9em; color: var(--muted); font-size: .88rem; text-align: center; }
-
 /* =====================================================================
    Navigation (adresses par écran) : liens qui gardent l'aspect des boutons
    ===================================================================== */
@@ -2070,28 +1890,6 @@ a.pf-btn-go, a.pf-btn-ghost { text-decoration: none; }
 .pf-live-link:hover { background: var(--live); }
 
 /* Étudiant : « ← Mes cours » et bouton-lien « Mes cours » */
-.st-back {
-  align-self: flex-start;
-  margin-bottom: -8px;
-  padding: 4px 2px;
-  color: var(--text);
-  font-weight: 700;
-  font-size: .95rem;
-  text-decoration: none;
-}
-.st-back:hover { text-decoration: underline; }
-.st-link-btn {
-  display: inline-flex;
-  align-items: center;
-  font-weight: 700;
-  padding: 7px 14px;
-  font-size: .9rem;
-  border-radius: 12px;
-  border: 1px solid var(--btn2-border);
-  color: var(--text);
-  text-decoration: none;
-}
-a.course-open { text-decoration: none; }
 
 /* Page 404 */
 .not-found { text-align: center; }
@@ -2373,8 +2171,6 @@ a.course-open { text-decoration: none; }
 .restore-btn:hover { border-color: var(--edge); color: var(--accent); background: transparent; }
 
 /* Étudiant : « Algorithmique · Récursivité et pile d'appels » (long, accents, arabe, emojis) */
-.room-head .room-title { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
-.room-subject { font-weight: 600; color: var(--muted); font-size: .95em; }
 .history-date { min-width: 0; overflow-wrap: anywhere; }
 .history-subject { display: block; margin-top: 2px; font-weight: 600; font-size: .875rem; color: var(--muted); }
 

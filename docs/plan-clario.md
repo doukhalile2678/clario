@@ -42,7 +42,7 @@ Facultatif : **10 · Nom de domaine**.
 | 7 | Mes questions | ✅ Fait (toutes les séances) |
 | 8 | Réactions choisies par le prof (Sobre / Classique / Animé / Personnalisé + écran projeté) | 🟡 Codé et testé en local et poussé le 14 décembre 2026 (`9b1fba3`) ; test réel à faire |
 | 9 | Navigation simple + corrections du site | 🟡 Lot 1 ✅ fait et testé sur le vrai site le 14 décembre 2026 (`57e8de8` + `f0d9d21` + `d8c39c1`) ; lots 2 et 3 remplacés par la refonte v3 (9 bis) ; l'ancien lot 2 (`95ae17e`) sert de base à la branche `refonte-v3` |
-| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` : lot 0 ✅, lot 1 ✅ (validé le 15 décembre 2026, `9664213`), lot 2 codé et testé en local, en attente d'accord |
+| 9 bis | Refonte v3 (maquettes du 15 décembre 2026) | 🟡 En cours sur `refonte-v3` : lot 0 ✅, lot 1 ✅ (validé le 15 décembre 2026, `9664213`), lot 2 ✅ (validé le 15 décembre 2026 après corrections, `a4861fc`), lot 3 codé et testé en local, en attente d'accord |
 | 10 | Nom de domaine | ⏳ À faire |
 | 11 | Page de confidentialité | ✅ Fait (`/confidentialite`, contact mba.clario.ai@gmail.com) |
 | 12 | Séance d'essai « anti-insultes » avec 2 amis | ⏳ À faire (juste après l'étape 1) |
@@ -464,7 +464,7 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 - [x] `npm.cmd run build` sans erreur.
 
 **Reporté** : bouton « Analyser avec l'IA » et animation du logo pendant l'analyse (lot 2, avec la séance) ; phrase sur le journal des analyses dans la page Confidentialité (lot 4).
-- [x] Lot 2 · espace prof (Mes salles, création, QR, séance, analyse IA, pause, Mon compte, suppression du compte) · codé et testé en local le 15 décembre 2026, en attente de l'accord du fondateur
+- [x] Lot 2 · espace prof (Mes salles, création, QR, séance, analyse IA, pause, Mon compte, suppression du compte) · ✅ validé le 15 décembre 2026 (`128c8fc` + corrections `a4861fc`, non poussés)
 
 **Lot 2 · correctif d'abord : carte « À traiter en premier » coupée et transparente** (captures `seance-*-1280` du lot 1)
 - Cause : une **animation capturée en cours**, pas un débordement. La carte entrait par un glissement horizontal avec fondu (`card-in`), et la capture « au-delà de l'écran » de Chrome repeint les animations dans leur état de départ (décalée à gauche, presque transparente).
@@ -479,7 +479,7 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 - **Séance** : en-tête (retour, « Cours en direct » / « Séance en pause », « Salle · Séance N », sujet) et menu **Actions de séance** en cascade (Réactions → style, réactions proposées, écran projeté, Personnaliser… ; Son ; Sujet du jour ; Questions masquées ; Apparence ; Plein écran ; Mettre en pause / Reprendre ; Terminer avec confirmation). Sur téléphone : barre du bas fixe « Actions » + « Analyser avec l'IA », menu en feuille du bas avec sous-menus dépliés sur place. Jauge et mini QR à gauche ; « N questions reçues », texte d'état de l'IA à côté du bouton (attente, minimum de questions, analyses restantes, erreurs). **≥ 1280 px : Questions et Thèmes côte à côte ; en dessous, onglets** (Questions par défaut tant qu'aucune analyse n'existe). Thèmes numérotés et dépliables (« À traiter en premier », priorité, questions · réactions, « Voir dans les questions ») ; Organisation et Hors sujet repliés. Analyse en cours : le logo « C » animé (`ClarioLoader`) par-dessus la zone, arrêté tout de suite en cas d'erreur. Cartes des questions : boutons visibles « Répondu » / « ✓ Répondue » et « Masquer », avec « Annuler » dans le message du bas. Quitter une séance en direct : « Mettre en pause / Terminer la séance / Rester ».
 - **Pause** (`supabase/migration-pause.sql`) : `pause_session` / `resume_session` (prof de la salle seulement ; reprise refusée si l'essai est fini), `start_session` sur une séance en pause = reprise. Pendant la pause, le serveur refuse questions, signaux « perdu » et réactions ; l'analyse reste possible. Les signaux d'avant la pause ne reviennent pas (`resumed_at`). L'étudiant voit « Séance en pause », sans formulaire ni bouton de réaction. Le site actuel continue de marcher avec ou sans la migration (colonnes lues avec repli).
 - **Mon compte** (compte Google) : nom affiché, e-mail, « Analyses IA aujourd'hui X sur 20 » (`get_my_usage`, `supabase/migration-compte.sql`), style des réactions des nouvelles salles, Nous écrire, Confidentialité, **Supprimer mon compte** (encadré « Garder mon compte / Supprimer »). Tant que la fonction `delete-account` n'est pas déployée, le message dit « pas encore disponible, écrivez-nous ».
-- **Supprimer mon compte** : `supabase/functions/delete-account/index.ts` (identité tirée du jeton, comptes d'essai refusés, confirmation `SUPPRIMER-MON-COMPTE`) appelle `delete_account_data` (service_role seulement : salles en cascade, journaux anti-abus et transferts effacés ; journal des analyses gardé, sans lien vers la salle) puis `auth.admin.deleteUser`. **Pas déployée : code montré au fondateur, déploiement seulement après son accord.**
+- **Supprimer mon compte** : `supabase/functions/delete-account/index.ts` (identité tirée du jeton, comptes d'essai refusés, confirmation `SUPPRIMER-MON-COMPTE`) appelle `delete_account_data` (service_role seulement : salles en cascade, journaux anti-abus et transferts effacés ; journal des analyses gardé, sans lien vers la salle) puis `auth.admin.deleteUser`. **Code validé, pas déployée : déploiement à la mise en ligne, après migration-compte.sql, avec « Verify JWT » activé (voir Mise en place).**
 - Une séance terminée sans question est cachée de l'historique (prof et étudiant), de la numérotation et des chiffres des cartes.
 - Bouton IA : « Analyser avec l'IA » partout (app et landing).
 
@@ -496,7 +496,26 @@ Consigne : `docs/maquettes-v3/MISE-A-JOUR-CLARIO.md` (copie de la consigne du 15
 1. SQL Editor : coller `supabase/migration-pause.sql` → la vérification en bas doit afficher `2, true, true, true, true, false`.
 2. SQL Editor : coller `supabase/migration-compte.sql` → `true, true, false`.
 3. `delete-account` (code validé le 15 décembre 2026, **pas déployé avant la mise en ligne**) : **après** l'étape 2 seulement. Edge Functions → nouvelle fonction `delete-account` → coller `supabase/functions/delete-account/index.ts` → **« Verify JWT » activé** → Deploy. Aucun secret à ajouter. Garde-fous : POST seulement (OPTIONS pour CORS), origines `https://clario-plum.vercel.app` et `http://localhost:5173` seulement (une adresse de prévisualisation Vercel est refusée : l'ajouter à `ORIGINS` si besoin). Testé hors Supabase (Node, client simulé) : 10/10 (origine absente ou étrangère, GET/PUT, sans confirmation, sans jeton, jeton invalide, compte d'essai refusés ; compte Google supprimé, données puis compte).
-- [ ] Lot 3 · écran étudiant (sons retirés, vibrations gardées)
+- [x] Lot 3 · écran étudiant (sons retirés, vibrations gardées) · codé et testé en local le 15 décembre 2026, en attente de l'accord du fondateur
+
+**Lot 3 · ce qui a été fait** (`Student.jsx`, `student.css`, maquette `etudiant.html`)
+- **Salle** : colonne de 460 px ; en-tête logo + menu ☰ (Apparence Clair / Sombre / Auto, Tester la vibration, Mes cours, astuce « Appui long sur une question pour réagir ») ; titre de la salle avec le sujet du jour ; pastille d'état et code ; onglets Aujourd'hui / Historique / Mes questions (vert citron sur l'onglet ouvert).
+- **« Je suis perdu »** : grand bouton **corail #FF5A45, texte blanc en gras** (précision 13, au lieu du vert citron de la maquette), effet enfoncé au toucher, message « Signal envoyé ✔ » dans une zone déjà réservée.
+- **Champ de question** toujours visible : sous le bouton sans défiler jusqu'à 320×568 ; sur téléphone, quand le champ est actif (clavier ouvert), le grand bouton se réduit à 64 px et le champ reste en vue. Texte d'aide raccourci sur petit écran (« Ta question (anonyme) », « Question anonyme »).
+- **États à la place du bouton** : séance en cours, **en pause** (questions visibles en lecture seule, sans formulaire ni réaction), **pas commencée** (« Pas de séance en cours », la page s'ouvre toute seule au démarrage), **terminée** (« Séance terminée » + « Voir l'historique »), **connexion perdue** (« Connexion perdue », pastille « Hors ligne », tout est relu au retour du réseau). L'onglet Aujourd'hui n'est plus grisé.
+- Cartes des questions : « 😊 + » pour réagir (appui long gardé), « ✓ Répondue » (au lieu de « ✓ Traitée », comme côté prof) ; Mes questions « X sur Y répondues » ; Historique : une séance par bloc, la plus récente ouverte. Message « ✓ Le prof a répondu à ta question ».
+- **Sons retirés** côté étudiant (bouton 🔔, son de la salle, message « tes voisins peuvent entendre ») ; le prof garde les siens. **Vibrations gardées** (signal, question, réaction, réponse du prof, iPhone compris) ; Chrome n'est plus sollicité avant le premier toucher (plus d'avertissement dans la console).
+- **Mes cours** et **saisie du code** dans le nouveau style ; « Retirer » demande une confirmation dans une fenêtre Clario (plus de `confirm` du navigateur) ; « Vous êtes enseignant·e ? » mène à `/prof/connexion`. **Un étudiant anonyme n'arrive jamais sur « Mes salles »** (vérifié sur `/`, `/prof` et une page de salle prof).
+- Retirés : ancien halo « séance en cours », bouton ◐ séparé (`studentTheme.jsx`), « Tester la vibration » en bas de Mes cours (passé dans le menu), environ 200 lignes de styles devenus inutiles.
+
+**Testé (lot 3)** — `node scripts/tests/lot3.mjs` (captures et `rapport.md` dans `docs/audit-ux/v3/lot3/`).
+- [x] 8 écrans (salle en cours, en pause, terminée, pas commencée, Mes questions, Mes cours, saisie du code, code inconnu), clair et sombre, à 1440, 1280, 1024, 768, 390, 360 et 320 px ; plus 9 états ouverts à 1280 et 390 (menu ☰, test de vibration, Aujourd'hui après la séance, signal envoyé, réactions, saisie, connexion perdue, retirer un cours, réponse du prof après coupure du réseau) : 197 captures, **aucun défilement horizontal, aucune erreur console, aucune carte rognée, aucun contraste insuffisant, aucune cible < 44 px**.
+- [x] Aucun son côté étudiant (0 AudioContext, pas de 🔔) ; vibrations gardées (signal, question, réaction) ; « Je suis perdu » rgb(255, 90, 69), blanc, gras 800.
+- [x] Champ de question visible sans défiler à 320×568, 360×640 et 390×844 ; clavier ouvert (hauteur réduite de 55 %) : champ visible, bouton réduit à 64 px.
+- [x] Étudiant anonyme sur `/`, `/prof` et une page de salle prof : jamais « Mes salles » ; « Vous êtes enseignant·e ? » → `/prof/connexion`.
+- [x] Captures prises animations terminées ; « Réduire les animations » : aucune animation sur la salle, le menu ☰ et Mes cours.
+- [x] `npm.cmd run build` sans erreur.
+- Aucune nouvelle migration au lot 3.
 - [ ] Lot 4 · connexion et confidentialité
 - [ ] Lot 5 · landing, captures, puis mise en ligne
 
