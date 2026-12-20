@@ -103,6 +103,7 @@ try {
   await typeIn(A, '#lp-code', code)
   await tap(A, '.lp-join button', 300)
   note(1, await waitFor(A, `location.pathname === '/s/${code}' && ${ST_READY}`, 20000), `Étudiant A rejoint avec le code (${await A.eval('location.pathname')})`)
+  await A.shot(`${OUT}/01-etudiant-a-arrivee.png`)
   await B.goto(`${BASE}/?code=${code}`, 2500)
   note(1, await waitFor(B, `location.pathname === '/s/${code}' && ${ST_READY}`, 20000), `Étudiant B rejoint avec le lien du QR /?code=${code}`)
   const two = await waitFor(prof, `/2 étudiants connectés/.test(document.querySelector('.pv-qr-host')?.innerText ?? '')`, 25000)
@@ -226,13 +227,16 @@ try {
   await tap(prof, '.pv-actions-btn', 600)
   await tapJs(prof, byText('.pv-am-row', '/Mettre en pause/'), 3000)
   const afterPause = (await prof.eval(`document.body.innerText`)).replace(/\s+/g, ' ')
-  const paused = await prof.eval(`/Reprendre/.test(document.querySelector('.pv-analyze, .pv-resume')?.innerText ?? '') || /en pause/i.test(document.querySelector('main')?.innerText ?? '')`)
+  const paused = await waitFor(prof, `!!document.querySelector('.pv-paused')`, 15000)
   const pauseMsg = /pas encore disponible|introuvable|Could not find|erreur|impossible/i.exec(afterPause)?.[0]
   note(6, paused, `Pause : ${paused ? 'séance en pause' : `pas de pause (migration-pause.sql pas encore collée${pauseMsg ? `, message « ${pauseMsg} »` : ''})`}`)
   await prof.shot(`${OUT}/06-prof-pause.png`)
   if (paused) {
-    note(6, await waitFor(A, `!!document.querySelector('.st-paused')`, 20000), 'Étudiant : « Séance en pause »')
-    await tap(prof, '.pv-analyze', 2000)
+    note(6, await waitFor(A, `!!document.querySelector('.st-state.is-paused')`, 20000), 'Étudiant : « Séance en pause » en direct')
+    await A.shot(`${OUT}/06-etudiant-pause.png`)
+    await tap(prof, '.pv-paused .btn.primary', 2000)
+    note(6, await waitFor(prof, `!document.querySelector('.pv-paused') && /cours en direct/i.test(document.querySelector('main')?.innerText ?? '')`, 20000), 'Prof : « Reprendre la séance » → « Cours en direct »')
+    note(6, await waitFor(A, `!document.querySelector('.st-state.is-paused') && !!document.querySelector('.ask-form')`, 20000), 'Étudiant : la pause disparaît en direct, il peut de nouveau écrire')
   }
   if (await prof.eval(`!!document.querySelector('.pv-am-row')`)) await prof.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await sleep(500)
@@ -256,6 +260,8 @@ try {
 
   const errs = [['prof', prof], ['A', A], ['B', B]].flatMap(([n, p]) => [...new Set(p.errors)].map((e) => `${n} : ${String(e).slice(0, 220)}`))
   note(9, errs.length === 0 ? true : null, `Erreurs console : ${errs.length ? errs.join(' | ') : 'aucune'}`)
+  const http = errs.filter((e) => /status of (400|404)/.test(e))
+  note(6, http.length === 0, `Erreurs 400/404 dans la console : ${http.length ? http.join(' | ') : 'aucune'}`)
 } catch (e) {
   note('!', false, `Arrêt : ${e.message}`)
 } finally {
