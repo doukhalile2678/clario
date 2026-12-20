@@ -123,6 +123,7 @@ for (const [scene, path, opt, act] of SCENES) {
   // Champ de question visible sans défiler sur petit téléphone, et clavier ouvert
   for (const [w, h] of [[320, 568], [360, 640], [390, 844]]) {
     p = await open('/s/ALG7Q2', { width: w, height: h, user: STUDENT, storage: student('light') })
+    await waitFor(p, '.ask-form')
     const r = await p.eval(`(() => { const f = document.querySelector('.ask-form').getBoundingClientRect(); return { bottom: Math.round(f.bottom), h: innerHeight } })()`)
     check(r.bottom <= r.h, `Champ de question visible sans défiler à ${w}×${h} (bas du champ ${r.bottom} / ${r.h})`)
     // Clavier ouvert : l'écran visible n'a plus que ~45 % de sa hauteur
@@ -151,7 +152,13 @@ for (const [scene, path, opt, act] of SCENES) {
 
   // Animations réduites
   for (const [path, act, label] of [
-    ['/s/ALG7Q2', null, 'salle'], ['/s/ALG7Q2', (q) => q.click('.st-menu .menu-button'), 'menu ☰'], ['/cours', null, 'Mes cours'],
+    ['/s/ALG7Q2', null, 'salle'],
+    ['/s/ALG7Q2', async (q) => {
+      // Démarrage à froid : le menu peut arriver après l'ouverture de la page
+      for (let i = 0; i < 100 && !(await q.eval(`!!document.querySelector('.st-menu .menu-button')`)); i++) await sleep(100)
+      await q.click('.st-menu .menu-button')
+    }, 'menu ☰'],
+    ['/cours', null, 'Mes cours'],
   ]) {
     p = await open(path, { reducedMotion: true, width: 390, user: STUDENT, storage: student('light', ROOMS) })
     if (act) { await act(p); await sleep(300) }

@@ -254,7 +254,7 @@ button.pv-code:hover { background: var(--mint); color: var(--accent); }
 /* Jauge, questions et thèmes */
 .pv-live { display: grid; grid-template-columns: 285px minmax(0, 1fr); gap: 18px; align-items: start; }
 .pv-gauge { display: flex; flex-direction: column; align-items: center; padding: 24px 22px; }
-.pv-panel-label { align-self: flex-start; margin: 0 0 12px; color: var(--accent); letter-spacing: 1px; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.pv-panel-label { align-self: flex-start; margin: 0 0 12px; color: var(--accent); letter-spacing: 1px; font-size: 12px; font-weight: 800; text-transform: uppercase; }
 .pv-gauge .ring-wrap { width: 100%; height: auto; gap: 12px; }
 .pv-gauge .ring { width: 100%; max-width: 192px; height: auto; }
 .pv-gauge .ring-pct { font-family: var(--font-title); font-weight: 800; }
@@ -269,9 +269,9 @@ button.pv-code:hover { background: var(--mint); color: var(--accent); }
 .pv-qr-preview svg { width: 96px; height: 96px; padding: 4px; box-sizing: border-box; background: #fff; border-radius: 9px; border: 1px solid var(--line); transition: transform .14s, box-shadow .14s; }
 .pv-qr-preview:hover svg { transform: scale(1.025); box-shadow: 0 0 0 2px var(--lime); }
 .pv-qr-mini-info { width: 100%; }
-.pv-qr-mini-info .eyebrow { margin: 0; font-size: 10px; }
+.pv-qr-mini-info .eyebrow { margin: 0; font-size: 12px; }
 .pv-qr-mini-info strong { display: block; font: 800 20px/1.2 var(--font-title); letter-spacing: 2.5px; margin: 2px 0 0; }
-.pv-qr-note { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+.pv-qr-note { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 
 .pv-panel { min-width: 0; padding: 20px 22px; display: flex; flex-direction: column; }
 .pv-qhead { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
@@ -344,7 +344,7 @@ button.pv-code:hover { background: var(--mint); color: var(--accent); }
 .pv-theme-rank { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--hover); font-family: var(--font-title); font-weight: 800; }
 .pv-theme.first .pv-theme-rank { background: var(--lime); color: var(--ink); }
 .pv-theme-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.pv-theme-kicker { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--accent); }
+.pv-theme-kicker { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--accent); }
 .pv-theme-txt b { display: block; font-size: 17px; }
 .pv-theme-txt small { display: block; margin-top: 2px; font-size: 15px; color: var(--text2); line-height: 1.4; }
 .pv-theme-txt em { display: block; margin-top: 7px; font-style: normal; font-size: 13.5px; color: var(--muted); }
@@ -563,7 +563,7 @@ li.is-done > span:first-child { color: var(--muted); }
   .pv-session-tools { display: block; }
   .pv-end-btn {
     position: fixed; z-index: 26; left: 130px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 50px; min-height: 50px;
-    flex-direction: column; gap: 1px; padding: 0; border-radius: 16px; font-size: 11px; line-height: 1.1;
+    flex-direction: column; gap: 1px; padding: 0; border-radius: 16px; font-size: 12px; line-height: 1.1;
   }
   .pv-session-tools .pv-end-btn svg { width: 18px; height: 18px; }
 }

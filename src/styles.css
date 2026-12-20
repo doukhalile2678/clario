@@ -210,7 +210,7 @@ body, .surface, .card, .btn { transition: background-color .25s, border-color .2
 /* ---------- Cartes ---------- */
 .surface { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-xl); padding: var(--s-5); }
 .tile { background: var(--tile); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s-4); }
-.eyebrow { text-transform: uppercase; letter-spacing: .8px; color: var(--accent); font-size: 11px; font-weight: 700; }
+.eyebrow { text-transform: uppercase; letter-spacing: .8px; color: var(--accent); font-size: 12px; font-weight: 700; }
 
 /* ---------- Choix d'apparence : Clair / Sombre / Auto ---------- */
 .look { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--hover); }
@@ -1555,7 +1555,7 @@ body.prof .wall-item::before { background: color-mix(in srgb, var(--ink) 45%, tr
   transition: transform .18s cubic-bezier(.34, 1.56, .64, 1);
 }
 .react-opt.hover .react-glyph, .react-opt:hover .react-glyph { transform: translateY(-8px) scale(1.4); }
-.react-label { font-size: .72rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.react-label { font-size: .75rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .react-opt.mine { background: var(--mine); }
 .react-opt.mine .react-label { color: var(--mine-text); }
 
@@ -2116,7 +2116,7 @@ body.prof .wall-item.first .wall-rank { font-size: clamp(1.2rem, 3vh, 1.5rem); c
 body.prof .wall-body { gap: 6px; }
 body.prof .wall-text { font-size: clamp(1rem, 2.4vh, 1.5rem); font-weight: 500; color: var(--text); line-height: 1.35; overflow-wrap: anywhere; word-break: normal; text-wrap: pretty; }
 body.prof .wall-item.first .wall-text { font-weight: 600; font-size: clamp(1.05rem, 2.6vh, 1.625rem); }
-body.prof .badge { font-size: .6875rem; font-weight: 700; padding: 2px 9px; }
+body.prof .badge { font-size: .75rem; font-weight: 700; padding: 2px 9px; }
 body.prof .badge.prio { background: var(--lime); color: var(--ink); }
 body.prof .badge.up { background: var(--mint); color: var(--accent); }
 body.prof .wall-foot { justify-content: flex-start; gap: var(--s-1) var(--s-3); }

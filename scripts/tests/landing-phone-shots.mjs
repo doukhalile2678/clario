@@ -83,6 +83,14 @@ const hideBelow = (p, y) => p.eval(`(() => {
   }
 })()`)
 
+/** De même au-dessus de la coupe (pas de bord du logo ni du ☰ en haut de l'image). */
+const hideAbove = (p, y) => p.eval(`(() => {
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect()
+    if (r.height && r.bottom + scrollY <= ${y}) el.style.visibility = 'hidden'
+  }
+})()`)
+
 const shots = {}
 async function take(p, name, y0, y1, meta) {
   const top = Math.max(0, Math.floor(y0)), height = Math.ceil(y1) - top
@@ -131,14 +139,16 @@ await waitFor(p, '.pv-theme'); await sleep(900); await p.settle(); await publicQ
 }
 await p.close()
 
-// 3. Côté étudiant : la salle, « Je suis perdu » et le champ de question
+// 3. Côté étudiant : à partir du nom du cours (sans le logo ni le ☰ de l'appli, la landing a déjà sa barre),
+//    « Je suis perdu » et le champ de question
 p = await a.open(`/s/${CODE}`, { width: W, height: 640, scale: SCALE, user: STUDENT, state: demoState({ withThemes: false, count: 6 }), storage: studentStorage })
 await waitFor(p, '.ask-form textarea'); await sleep(1500); await p.settle()
 {
-  const f = await box(p, '.ask-form')
+  const f = await box(p, '.ask-form'), h = await box(p, '.st-room h1')
   await hideBelow(p, f.bottom + 1)
-  await take(p, 'etudiant', 0, f.bottom + 20, {
-    alt: 'Écran de l’étudiant sur téléphone : le grand bouton « Je suis perdu » et le champ « Question anonyme »',
+  await hideAbove(p, h.top - 1)
+  await take(p, 'etudiant', h.top - 18, f.bottom + 20, {
+    alt: 'Écran de l’étudiant sur téléphone : le nom du cours, le grand bouton « Je suis perdu » et le champ « Question anonyme »',
     caption: '',
   })
 }
