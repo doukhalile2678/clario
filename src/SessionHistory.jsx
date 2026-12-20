@@ -5,28 +5,29 @@ import { formatSessionDate } from './useRoomSessions.js'
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
 
 /**
- * Séances terminées, chacune dépliable : ses questions (avec « ✓ Traitée ») et, si fournis, ses thèmes.
- * openAll : toutes les séances dépliées (vue étudiant).
+ * Séances terminées, chacune dépliable : ses questions (avec « ✓ Répondue ») et, si fournis, ses thèmes.
+ * openAll : toutes les séances dépliées ; openFirst : seulement la plus récente (vue étudiant).
  */
-export default function SessionHistory({ sessions, questions, reactions, themes = null, openAll = false, emptyText, labels = 'emoji' }) {
-  const past = sessions.filter((s) => s.ended_at)
+export default function SessionHistory({ sessions, questions, reactions, themes = null, openAll = false, openFirst = false, emptyText, labels = 'emoji' }) {
+  // Une séance terminée sans aucune question n'est pas listée
+  const past = sessions.filter((s) => s.ended_at && questions.some((q) => q.session_id === s.id))
   if (past.length === 0) return <p className="discreet">{emptyText}</p>
 
   return (
     <div className="history">
-      {past.map((s) => {
+      {past.map((s, index) => {
         const qs = questions.filter((q) => q.session_id === s.id)
         const done = qs.filter((q) => q.answered_at).length
         const sessionThemes = themes ? rankThemes(themes.filter((t) => t.session_id === s.id), reactions) : []
         return (
-          <details key={s.id} className="history-session" open={openAll}>
+          <details key={s.id} className="history-session" open={openAll || (openFirst && index === 0)}>
             <summary>
               <span className="history-date">
                 {formatSessionDate(s.started_at)}
                 {s.subject && <span className="history-subject" dir="auto">{s.subject}</span>}
               </span>
               <span className="history-meta">
-                {plural(qs.length, 'question')} · {plural(done, 'traitée')}
+                {plural(qs.length, 'question')} · {plural(done, 'répondue')}
               </span>
             </summary>
 
@@ -66,7 +67,7 @@ export default function SessionHistory({ sessions, questions, reactions, themes 
                             ))}
                           </div>
                           {q.hidden_at && <span className="badge masked">Masquée</span>}
-                          {q.answered_at && <span className="badge done">✓ Traitée</span>}
+                          {q.answered_at && <span className="badge done">✓ Répondue</span>}
                         </div>
                       </li>
                     )

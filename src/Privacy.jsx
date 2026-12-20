@@ -4,7 +4,7 @@ import usePageTitle from './pageTitle.js'
 
 // Adresse de contact pour les demandes d'accès ou de suppression
 const CONTACT_EMAIL = 'mba.clario.ai@gmail.com'
-const UPDATED = '13 décembre 2026'
+const UPDATED = '15 décembre 2026'
 
 /** /confidentialite : ce que Clario enregistre réellement, et comment le faire effacer. */
 export default function PrivacyPage() {
@@ -12,12 +12,13 @@ export default function PrivacyPage() {
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
 
   return (
-    <main className="legal">
-      <header className="legal-top">
-        <Link to="/" aria-label="Clario AI, retour à l’accueil"><Logo size="md" /></Link>
-        <Link className="legal-back" to="/">← Retour à l’accueil</Link>
+    <div className="pg">
+      <header className="pg-top">
+        <Logo size="sm" />
+        <Link className="pg-back" to="/">← Accueil</Link>
       </header>
 
+      <main className="legal">
       <article className="legal-body">
         <h1>Confidentialité</h1>
         <p className="legal-lead">
@@ -56,8 +57,12 @@ export default function PrivacyPage() {
             </li>
             <li>Les thèmes produits par l’analyse IA (titre, résumé, questions concernées).</li>
             <li>
-              Sur votre appareil seulement : votre session, la liste des salles rejointes et vos préférences
-              (son, volume). Aucun cookie publicitaire.
+              Pendant une <strong>pause</strong>, aucune question, aucune réaction et aucun signal « Je suis perdu »
+              n’est accepté. À la reprise, les signaux d’avant la pause ne comptent plus dans la jauge.
+            </li>
+            <li>
+              Sur votre appareil seulement : votre session, la liste des salles rejointes et votre choix d’apparence
+              (clair, sombre ou auto). Aucun cookie publicitaire.
             </li>
           </ul>
         </section>
@@ -73,18 +78,31 @@ export default function PrivacyPage() {
               boîte mail, ni à vos contacts, ni à vos fichiers.
             </li>
             <li>
+              <strong>Nom affiché</strong> : dans « Mon compte », vous pouvez choisir le nom que Clario affiche à la
+              place de celui de Google. Il est enregistré avec votre compte, à part, pour que Google ne le remplace pas
+              à la connexion suivante. Les étudiants ne le voient pas.
+            </li>
+            <li>
               <strong>Essai sans compte</strong> : vous recevez un identifiant anonyme, comme un étudiant. Si vous
               enregistrez ensuite votre salle avec un compte Google déjà utilisé sur Clario, un code à usage unique
               valable 30 minutes permet de la rattacher ; seule son empreinte est enregistrée.
             </li>
             <li>
               Une salle d’essai reste active 3 heures à partir de sa première séance, puis passe en lecture seule.
+              Une pause ne prolonge pas ces 3 heures.
             </li>
             <li>
-              Pour limiter les abus, la création d’un essai enregistre une <strong>empreinte de votre adresse IP</strong>
+              Pour limiter les abus, la création d’un essai enregistre une <strong>empreinte de votre adresse IP</strong>{' '}
               (calculée avec une clé secrète : jamais l’adresse elle-même), effacée au bout de 48 heures.
             </li>
-            <li>Pour chaque salle : son nom, son code, les dates de début et de fin des séances.</li>
+            <li>
+              Pour chaque salle : son nom, son code, les heures de début et de fin des séances, et l’heure de la pause
+              en cours ou de la dernière reprise.
+            </li>
+            <li>
+              Sur votre appareil seulement : votre session, votre choix d’apparence et les réglages du son (activé,
+              volume).
+            </li>
           </ul>
         </section>
 
@@ -110,13 +128,19 @@ export default function PrivacyPage() {
         <section>
           <h2>Analyse par l’IA (Groq)</h2>
           <p>
-            Quand le prof clique sur « Analyser », le <strong>texte des questions</strong> de la séance est envoyé à
+            Quand le prof clique sur « Analyser avec l’IA », le <strong>texte des questions</strong> de la séance est envoyé à
             Groq, un service d’IA, pour les regrouper par thème. Seuls les textes sont envoyés, numérotés
             (Q1, Q2…) et coupés s’ils sont longs : aucun identifiant, aucun nom, aucune adresse e-mail, aucun code de salle.
           </p>
           <p>
             Chaque analyse est notée dans un journal (date, salle, nombre de questions, quantité de texte traitée),
             sans le texte des questions, pour appliquer les limites d’utilisation. Seul le prof de la salle y a accès.
+            Ces lignes sont effacées automatiquement après 90 jours.
+          </p>
+          <p>
+            Si vous supprimez votre compte, ces lignes sont gardées pour que les limites du jour restent justes. Elles
+            ne contiennent ni nom, ni adresse e-mail, ni texte, et ne sont plus reliées à aucune salle : il n’y reste
+            que l’identifiant technique du compte supprimé, la date et les nombres.
           </p>
         </section>
 
@@ -125,7 +149,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>Supabase</strong> : base de données, comptes, temps réel et fonction d’analyse.</li>
             <li><strong>Vercel</strong> : hébergement du site.</li>
-            <li><strong>Google</strong> : connexion des enseignants, et polices de caractères (Google Fonts) chargées depuis ses serveurs.</li>
+            <li><strong>Google</strong> : connexion des enseignants.</li>
             <li><strong>Groq</strong> : analyse des questions par l’IA.</li>
           </ul>
           <p>
@@ -141,7 +165,14 @@ export default function PrivacyPage() {
               Questions, réactions, signaux, thèmes et séances sont gardés <strong>tant que la salle existe</strong>.
               Le prof peut supprimer une salle à tout moment : tout son contenu est alors effacé définitivement.
             </li>
-            <li>Le compte d’un enseignant est gardé jusqu’à sa demande de suppression.</li>
+            <li>
+              Le compte d’un enseignant est gardé jusqu’à ce qu’il le supprime lui-même (« Mon compte », puis
+              « Supprimer mon compte ») ou nous demande de le faire.
+            </li>
+            <li>
+              Le journal des analyses de l’IA (ni nom, ni adresse e-mail, ni texte) est gardé 90 jours, puis effacé
+              automatiquement, pour tous les comptes, même si la salle ou le compte a été supprimé entre-temps.
+            </li>
             <li>
               En essai sans compte, une salle qui n’a pas été enregistrée avec Google est <strong>supprimée
               automatiquement 7 jours après la fin de l’essai</strong> (ou 7 jours après sa création si aucune séance
@@ -161,8 +192,11 @@ export default function PrivacyPage() {
           <p>Écrivez à {mail}.</p>
           <ul>
             <li>
-              <strong>Enseignant</strong> : écrivez depuis l’adresse de votre compte Google. Nous supprimons votre
-              compte et toutes vos salles.
+              <strong>Enseignant</strong> : dans « Mon compte », « Supprimer mon compte » efface aussitôt et
+              définitivement votre compte (nom, adresse e-mail, photo), toutes vos salles et leur contenu (séances,
+              questions, réactions, signaux, thèmes), ainsi que les journaux anti-abus liés à votre compte, sauf le
+              journal des analyses de l’IA, gardé sans nom ni e-mail (voir « Analyse par l’IA »). Vous pouvez aussi
+              nous écrire depuis l’adresse de votre compte Google : nous ferons la même suppression.
             </li>
             <li>
               <strong>Étudiant</strong> : comme nous ne savons pas qui vous êtes, indiquez le code de la salle, la
@@ -173,6 +207,7 @@ export default function PrivacyPage() {
 
         <p className="legal-date">Dernière mise à jour : {UPDATED}</p>
       </article>
-    </main>
+      </main>
+    </div>
   )
 }

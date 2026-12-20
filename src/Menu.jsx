@@ -5,6 +5,11 @@ const Dots = () => (
     <circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" />
   </svg>
 )
+const Half = () => (
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none" opacity=".55" />
+  </svg>
+)
 const Burger = () => (
   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <path d="M4 7h16M4 12h16M4 17h16" />
@@ -15,8 +20,9 @@ const Burger = () => (
  * Menu des actions rares : bouton ⋯ (prof) ou ☰ (étudiant), liste qui s'ouvre en dessous.
  * Se ferme au clic à l'extérieur, avec Échap (le focus revient au bouton) ou après un choix.
  * children(close) : les éléments du menu (MenuItem, MenuNote, ou tout autre contenu).
+ * trigger : contenu du bouton à la place de l'icône (ex. les initiales du prof).
  */
-export default function Menu({ label, icon = 'dots', className = '', children }) {
+export default function Menu({ label, icon = 'dots', className = '', trigger = null, buttonClassName = '', children }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const buttonRef = useRef(null)
@@ -46,14 +52,14 @@ export default function Menu({ label, icon = 'dots', className = '', children })
       <button
         ref={buttonRef}
         type="button"
-        className={`menu-button${open ? ' is-open' : ''}`}
+        className={`menu-button${buttonClassName ? ` ${buttonClassName}` : ''}${open ? ' is-open' : ''}`}
         aria-label={label}
         title={label}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
       >
-        {icon === 'burger' ? <Burger /> : <Dots />}
+        {trigger ?? (icon === 'burger' ? <Burger /> : icon === 'theme' ? <Half /> : <Dots />)}
       </button>
       {open && (
         <div id={id} className="menu-list">
@@ -84,4 +90,14 @@ export function MenuItem({ onClick, children, danger = false, disabled = false, 
 /** Texte d'information dans le menu (non cliquable). */
 export function MenuNote({ children }) {
   return <p className="menu-note">{children}</p>
+}
+
+/** Petit titre d'un groupe du menu (ex. « Apparence »). */
+export function MenuLabel({ children }) {
+  return <p className="menu-label">{children}</p>
+}
+
+/** Trait de séparation entre deux groupes. */
+export function MenuSeparator() {
+  return <div className="menu-sep" role="separator" />
 }

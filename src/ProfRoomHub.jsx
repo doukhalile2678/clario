@@ -6,9 +6,9 @@ import RoomOffline from './RoomOffline.jsx'
 import useRoomSessions from './useRoomSessions.js'
 import useReactionSettings from './useReactionSettings.js'
 import { useRoomNudges } from './realtime.js'
-import { signOutProf, useAuth, useProf } from './auth.jsx'
+import { useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
-import { deleteRoom, profRoomPath, renameRoom, sessionPath, startSession } from './profRooms.js'
+import { endSession as endRoomSession, pauseSession, profRoomPath, resumeSession, sessionPath, startSession } from './profRooms.js'
 import Logo from './Logo.jsx'
 
 /**
@@ -84,7 +84,6 @@ export function ProfRoomPage() {
 }
 
 function RoomView({ room, onRoomChange }) {
-  const { displayName, trial } = useProf()
   const navigate = useNavigate()
   const { sessions, current, loaded, error, reload } = useRoomSessions(room.id)
   const nudgeRef = useRef(null)
@@ -121,13 +120,17 @@ function RoomView({ room, onRoomChange }) {
     navigate(sessionPath(room.id))
   }
 
-  async function rename() {
-    const titre = await renameRoom(room)
-    if (titre) onRoomChange({ ...room, titre })
-  }
-
-  async function remove() {
-    if (await deleteRoom(room)) navigate('/prof', { replace: true })
+  // Séance ouverte : en pause, elle reprend (la même séance) ; puis l'écran de séance
+  async function resume() {
+    if (current?.paused_at) {
+      setStarting(true)
+      setActionError('')
+      const problem = await resumeSession(room.id)
+      setStarting(false)
+      if (problem) return setActionError(problem)
+      nudge('sessions')
+    }
+    navigate(sessionPath(room.id))
   }
 
   if (!loaded) {
@@ -139,14 +142,12 @@ function RoomView({ room, onRoomChange }) {
       room={room}
       sessions={sessions}
       current={current}
-      displayName={displayName}
-      trial={trial}
-      onLogout={signOutProf}
       onStart={start}
+      onResume={resume}
       starting={starting}
       error={actionError || error}
-      onRename={rename}
-      onDelete={remove}
+      onRenamed={(titre) => onRoomChange({ ...room, titre })}
+      onDeleted={() => navigate('/prof', { replace: true })}
       openSessionId={openSessionId}
       onToggleSession={toggleSession}
       reactionSettings={reactions.settings}
@@ -174,17 +175,32 @@ function SessionView({ room }) {
   })
   nudgeRef.current = nudge
 
-  // Seul « Terminer la séance » la termine. Renvoie un message d'erreur, ou null.
+  // Seul « Terminer la séance » la termine (confirmé dans l'écran de séance). Renvoie un message d'erreur, ou null.
   async function endSession() {
-    const ok = window.confirm(
-      'Terminer la séance ?\n\nLes étudiants ne pourront plus signaler, poser de questions ni réagir. Les questions restent consultables dans l’historique.')
-    if (!ok) return null
-    const { error } = await supabase.rpc('end_session', { p_room_id: room.id })
-    if (error) return `Impossible de terminer la séance : ${error.message}`
+    const problem = await endRoomSession(room.id)
+    if (problem) return problem
     if (current) localStorage.removeItem(`clario_phase_${current.id}`)
     nudge('sessions')
     navigate(profRoomPath(room.id), { replace: true })
     return null
+  }
+
+  // Pause et reprise : la même séance ; les téléphones le voient en direct (sessions dans Realtime)
+  async function pause() {
+    const problem = await pauseSession(room.id)
+    if (!problem) {
+      nudge('sessions')
+      await reload()
+    }
+    return problem
+  }
+  async function resume() {
+    const problem = await resumeSession(room.id)
+    if (!problem) {
+      nudge('sessions')
+      await reload()
+    }
+    return problem
   }
 
   if (!loaded) {
@@ -193,15 +209,15 @@ function SessionView({ room }) {
   // Pas (ou plus) de séance en cours : retour à la salle
   if (!current) return <Navigate to={profRoomPath(room.id)} replace />
 
-  // Numéro de la séance dans la matière (1 = la première)
-  const number = sessions.filter((s) => new Date(s.started_at) <= new Date(current.started_at)).length
   return (
     <ProfRoom
       key={current.id}
       room={room}
       session={current}
-      sessionNumber={number}
+      sessions={sessions}
       onEndSession={endSession}
+      onPause={pause}
+      onResume={resume}
       nudge={nudge}
       reactionSettings={reactions.settings}
       onSaveReactions={reactions.save}

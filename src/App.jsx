@@ -10,6 +10,8 @@ import PrintQr from './PrintQr.jsx'
 import PrivacyPage from './Privacy.jsx'
 import Logo from './Logo.jsx'
 import usePageTitle from './pageTitle.js'
+import { applyTheme, spaceOfPath } from './theme.js'
+import { BootScreen } from './ClarioLogo.jsx'
 
 // Le navigateur ne remet pas lui-même le défilement : chaque nouvelle page s'ouvre en haut
 if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
@@ -49,7 +51,7 @@ function AppRoutes({ location }) {
 }
 
 /** Fondu + léger glissement entre deux pages (sans chevauchement : pas de décalage de mise en page). */
-function Page({ pathname, children }) {
+function Page({ pathname, search, children }) {
   const reduce = useReducedMotion()
 
   // Classes de <body> de la page affichée, posées quand elle apparaît (après la sortie de la précédente)
@@ -59,8 +61,10 @@ function Page({ pathname, children }) {
     // Design sombre « vidéoprojecteur » (pages prof et page de confidentialité)
     document.body.classList.toggle('prof', (path.startsWith('/prof') && !print) || path === '/confidentialite')
     document.body.classList.toggle('print-body', print) // page imprimable : blanche
+    // Thème de l'espace (prof ou étudiant) ; accueil, connexion, confidentialité, impression : clair
+    applyTheme(spaceOfPath(pathname, search))
     window.scrollTo(0, 0)
-  }, [pathname])
+  }, [pathname, search])
 
   const motionProps = reduce
     ? { initial: false, animate: { opacity: 1 }, exit: { opacity: 1, transition: { duration: 0 } } }
@@ -122,15 +126,15 @@ export default function App() {
   useEffect(() => {
     if (goHome && location.pathname.replace(/\/+$/, '') === '/prof') homeReached()
   }, [goHome, location.pathname, homeReached])
-  // Vérification en cours (prof qui ouvre le site) : fond sombre, sans montrer la landing
-  if (redirect?.wait) return <div className="boot-screen" aria-busy="true" />
+  // Vérification en cours (prof qui ouvre le site) : écran de chargement, sans montrer la landing
+  if (redirect?.wait) return <BootScreen />
   if (redirect) return <Navigate to={redirect.to} state={redirect.state} replace />
   return (
     <>
       {/* Message du retour de Google (salle ajoutée, annulation…), sur n'importe quelle page */}
       <AuthNotice />
       <AnimatePresence mode="wait" initial={false}>
-        <Page key={location.pathname} pathname={location.pathname}>
+        <Page key={location.pathname} pathname={location.pathname} search={location.search}>
           <AppRoutes location={location} />
         </Page>
       </AnimatePresence>

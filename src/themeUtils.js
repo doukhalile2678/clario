@@ -1,15 +1,16 @@
 // Couleurs et priorités des thèmes, partagées par le mur et le bloc Thèmes
 import { pointsOf } from './reactions.js'
 
+// Variables de index.html (claires ou sombres selon le thème)
 export const THEME_COLORS = [
-  { bg: '#C6F432', fg: '#1A2000' },
-  { bg: '#FBBF24', fg: '#3A2600' },
-  { bg: '#38BDF8', fg: '#04202E' },
-  { bg: '#C4B5FD', fg: '#1E1040' },
+  { bg: 'var(--lime)', fg: 'var(--ink)' },
+  { bg: 'var(--mint)', fg: 'var(--accent)' },
+  { bg: 'var(--live)', fg: 'var(--livetx)' },
+  { bg: 'var(--hover)', fg: 'var(--text2)' },
 ]
-export const OTHER_COLOR = { bg: '#E5E7E0', fg: '#3A404C' }
+export const OTHER_COLOR = { bg: 'var(--hover)', fg: 'var(--muted)' }
 // Bloc « Organisation » : couleur à part, jamais une couleur de priorité
-export const ORG_COLOR = { bg: '#DCE3F5', fg: '#1F2A4A' }
+export const ORG_COLOR = { bg: 'var(--paused-bg)', fg: 'var(--paused-tx)' }
 
 // Les 3 catégories de l'analyse IA (colonne themes.kind)
 export const KIND_SUBJECT = 'sujet'
@@ -18,6 +19,32 @@ export const KIND_OFF = 'hors_sujet'
 
 export function isOffTopic(theme) {
   return kindOf(theme) === KIND_OFF
+}
+
+/**
+ * Une question peut-elle recevoir « Priorité » et la mise en avant de la 1re place ?
+ * Seulement si elle n'est pas répondue et qu'elle est « dans le sujet » ou pas encore analysée.
+ * Organisation et Hors sujet gardent leur place dans le mur, sans jamais être mises en avant.
+ */
+export function canLead(q, tags) {
+  if (!q || q.answered_at) return false
+  const kind = tags?.[q.id]?.kind
+  return kind !== KIND_ORG && kind !== KIND_OFF
+}
+
+/**
+ * Groupe d'une question dans le mur, de haut en bas : 0 dans le sujet ou pas encore analysée,
+ * 1 Organisation, 2 Hors sujet, 3 répondue. Dans un groupe : réactions puis ancienneté.
+ */
+export function wallGroupOf(q, tags) {
+  if (q.answered_at) return 3
+  const kind = tags?.[q.id]?.kind
+  return kind === KIND_OFF ? 2 : kind === KIND_ORG ? 1 : 0
+}
+
+/** Identifiant de la question mise en avant dans une liste déjà classée (ou null). */
+export function leadIdOf(list, tags) {
+  return list.find((q) => canLead(q, tags))?.id ?? null
 }
 
 /** Catégorie d'un bloc ; les anciennes analyses (« Hors sujet » en titre) restent comprises. */

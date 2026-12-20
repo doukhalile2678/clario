@@ -2,7 +2,7 @@ import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { supabase } from './supabase.js'
 import { DEFAULT_SETTINGS, presentIds, reactionText, wordOf } from './reactions.js'
-import { haptic, playSound } from './studentFeedback.js'
+import { haptic } from './studentFeedback.js'
 
 const LONG_PRESS_MS = 400
 const MOVE_TOLERANCE = 10      // px : au-delà, ce n'est plus un appui long
@@ -30,7 +30,9 @@ function barSize(n, words, vw) {
 // data = résultat de useRoomQuestions(roomId), partagé avec l'onglet Historique.
 // settings = réglages de la salle (réactions proposées, emojis ou mots) ; onRefused : le
 // serveur a refusé une réaction plus proposée (les réglages sont alors relus).
-export default function StudentQuestions({ roomId, sessionId, data, settings = DEFAULT_SETTINGS, onRefused }) {
+// onTyping(true | false) : champ de question actif sur téléphone (le clavier est ouvert).
+// hideErrors : hors ligne, la carte « Connexion perdue » suffit (pas de message d'erreur en plus).
+export default function StudentQuestions({ roomId, sessionId, data, settings = DEFAULT_SETTINGS, onRefused, paused = false, onTyping, hideErrors = false }) {
   const words = settings.labels === 'mot'
   const { questions: roomQuestions, reactions, setReactions, error, reload, pending } = data
   // Onglet « Aujourd'hui » : uniquement les questions de la séance en cours
@@ -38,6 +40,7 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
     () => roomQuestions.filter((q) => q.session_id === sessionId),
     [roomQuestions, sessionId])
   const [texte, setTexte] = useState('')
+  const placeholder = usePlaceholder()
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
   // Barre de réactions ouverte : { id, x, y, rect, dragging } ; closing = fermeture en cours
@@ -67,7 +70,6 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
     if (!clean) return
     // Synchrone, avant tout await : vibration + petit « envol »
     haptic('send')
-    playSound('send')
     setSending(true)
     // Seul moyen d'envoyer : la base vérifie la question avant qu'elle soit visible
     const { data: status, error } = await supabase.rpc('post_question', { p_room_id: roomId, p_texte: clean })
@@ -108,11 +110,10 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
     reload()
   }
 
-  // Vibration + « tic » : posée (hauteur selon l'emoji) ou retirée (plus grave)
+  // Vibration quand une réaction est posée (rien au retrait)
   function reactFeedback(questionId, emoji) {
     const removing = !!reactions[questionId]?.[emoji]?.mine
     if (!removing) haptic('react')
-    playSound(removing ? 'unreact' : 'react', emoji)
   }
 
   // ---------- Ouverture / fermeture de la barre ----------
@@ -190,7 +191,8 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
 
     const from = sourceEl?.getBoundingClientRect()
     const item = itemRefs.current.get(questionId)
-    const target = item?.querySelector(`[data-chip="${emoji}"]`) ?? item?.querySelector('.chips')
+    // Pas encore de réaction : le bouton « 😊 + » est à droite du texte, l'emoji y atterrit
+    const target = item?.querySelector(`[data-chip="${emoji}"]`) ?? item?.querySelector('.chips:not(:empty), .react-btn')
     const to = target?.getBoundingClientRect()
     // En mots : pas de vol (le compteur change directement)
     if (!from || !to || reducedMotion() || words) {
@@ -234,21 +236,35 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
 
   return (
     <section className="student-questions">
-      <form className="ask-form" onSubmit={send}>
+      {!paused && <form className="ask-form" onSubmit={send}>
         <input
           value={texte}
           maxLength={500}
-          placeholder="Pose ta question (anonyme)"
+          enterKeyHint="send"
+          aria-label="Ta question"
+          placeholder={placeholder}
           onChange={(e) => setTexte(e.target.value)}
+          onFocus={(e) => {
+            if (!window.matchMedia('(max-width: 760px)').matches) return
+            onTyping?.(true)
+            // Clavier en train de s'ouvrir : le champ reste en vue
+            const el = e.currentTarget
+            setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }), 250)
+          }}
+          onBlur={(e) => {
+            // Après le toucher (« Envoyer » ne doit pas bouger sous le doigt), sauf si le champ a repris le focus
+            const el = e.currentTarget
+            setTimeout(() => { if (document.activeElement !== el) onTyping?.(false) }, 300)
+          }}
         />
         <button type="submit" disabled={sending || !texte.trim()}>Envoyer</button>
-      </form>
+      </form>}
 
       {/* Messages en position fixe : aucun décalage de la page */}
-      {(notice || error) && createPortal(
+      {(notice || (error && !hideErrors)) && createPortal(
         <div className="st-toasts" role="status" aria-live="polite">
           {notice && <p className="st-toast">{notice}</p>}
-          {error && <p className="st-toast is-error">{error}</p>}
+          {error && !hideErrors && <p className="st-toast is-error">{error}</p>}
         </div>,
         document.body,
       )}
@@ -275,11 +291,11 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
               onChip={(emoji) => { reactFeedback(q.id, emoji); react(q.id, emoji) }}
               choices={settings.choices}
               labels={settings.labels}
+              readOnly={paused}
             />
           ))}
         </ul>
       )}
-      <p className="discreet">Astuce : appui long (ou clic droit) sur une question pour réagir.</p>
 
       {questions.length > 0 && createPortal(
         <ReactionLayer
@@ -403,7 +419,8 @@ function FlyingEmoji({ fly }) {
 }
 
 // ---------- Une bulle de question ----------
-function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, onUnprepare, onLongPress, onToggle, onChip, choices, labels }) {
+// readOnly : séance en pause, la base refuse les réactions ; on garde les compteurs, sans pouvoir réagir
+function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, onUnprepare, onLongPress, onToggle, onChip, choices, labels, readOnly = false }) {
   const timer = useRef(null)
   const start = useRef(null)
   const elRef = useRef(null)
@@ -421,7 +438,7 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
   function onPointerDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     if (e.target.closest('.react-btn, .chip')) return
-    if (menuOpen) return
+    if (menuOpen || readOnly) return
     start.current = { x: e.clientX, y: e.clientY }
     cancel()
     setPressing(true) // la bulle se comprime progressivement
@@ -452,21 +469,23 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
   // Toutes les réactions reçues restent affichées (elles comptent) ; une réaction que le prof
   // ne propose plus ne peut pas être ajoutée, seulement retirée par son auteur
   const chips = presentIds(counts)
+  // Aucune réaction : « 😊 + » sur la même ligne que le texte (liste plus compacte)
+  const compact = chips.length === 0 && !readOnly
 
   return (
     <li
       ref={(el) => { elRef.current = el; itemRef(el) }}
-      className={`q-item${pressing ? ' pressing' : ''}${lifted ? ' lifted' : ''}`}
+      className={`q-item${compact ? ' is-compact' : ''}${pressing ? ' pressing' : ''}${lifted ? ' lifted' : ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => { if (timer.current) cancel() }}
       onPointerLeave={() => { if (timer.current) cancel() }}
       onPointerCancel={() => { if (timer.current) cancel() }}
-      onContextMenu={(e) => { e.preventDefault(); if (!menuOpen) onLongPress(e.clientX, e.clientY, false) }}
+      onContextMenu={(e) => { if (readOnly) return; e.preventDefault(); if (!menuOpen) onLongPress(e.clientX, e.clientY, false) }}
     >
-      {question.answered_at && <span className="badge done">✓ Traitée</span>}
+      {question.answered_at && <span className="badge done">✓ Répondue</span>}
       <p className="q-text">{question.texte}</p>
-      <div className="q-footer">
+      {(chips.length > 0 || !readOnly) && <div className="q-footer">
         <div className={`chips${labels === 'mot' ? ' is-words' : ''}`}>
           {chips.map((e) => (
             <button
@@ -476,14 +495,14 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
               data-chip={e}
               className={`chip${counts[e].mine ? ' mine' : ''}`}
               aria-label={`${wordOf(e)} ${counts[e].total} : ${counts[e].mine ? 'retirer ma réaction' : choices.includes(e) ? 'réagir aussi' : 'réaction plus proposée'}`}
-              disabled={!counts[e].mine && !choices.includes(e)}
+              disabled={readOnly || (!counts[e].mine && !choices.includes(e))}
               onClick={() => onChip(e)}
             >
               {reactionText(e, labels)} <span key={counts[e].total} className="pop">{counts[e].total}</span>
             </button>
           ))}
         </div>
-        <button
+        {!readOnly && <button
           type="button"
           className="react-btn"
           draggable={false}
@@ -491,11 +510,26 @@ function QuestionItem({ question, counts, lifted, menuOpen, itemRef, onPrepare, 
             const r = e.currentTarget.getBoundingClientRect()
             onToggle(r.left + r.width / 2, r.top)
           }}
-          aria-label="Réagir"
+          aria-label="Réagir à cette question"
         >
-          {labels === 'mot' ? 'Réagir' : '😊+'}
-        </button>
-      </div>
+          {labels === 'mot' ? 'Réagir' : '😊 +'}
+        </button>}
+      </div>}
     </li>
   )
+}
+
+/** Texte d'aide du champ : la version la plus longue qui tient (« Pose ta question (anonyme) »…). */
+function usePlaceholder() {
+  const pick = () => {
+    const w = typeof window === 'undefined' ? 400 : window.innerWidth
+    return w >= 375 ? 'Pose ta question (anonyme)' : w >= 340 ? 'Ta question (anonyme)' : 'Question anonyme'
+  }
+  const [text, setText] = useState(pick)
+  useEffect(() => {
+    const onResize = () => setText(pick())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return text
 }

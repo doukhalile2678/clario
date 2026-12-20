@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Clario AI — L'assistant IA qui dit au prof ce que la salle n'a pas compris</title>
     <meta name="description" content="Les étudiants signalent anonymement qu'ils sont perdus, posent leurs questions et réagissent en direct ; l'IA regroupe les questions par thème pour que le prof sache quoi réexpliquer." />
     <meta property="og:title" content="Clario AI — L'assistant IA qui dit au prof ce que la salle n'a pas compris" />
@@ -18,13 +18,48 @@
     <link rel="icon" href="/brand/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#0B0B0C" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <meta name="theme-color" content="#f7f7f2" />
+    <link rel="preload" href="/fonts/dm-sans-400.woff2" as="font" type="font/woff2" crossorigin />
+    <!--
+      COULEURS DE CLARIO : seule source pour toute l'appli (maquette docs/maquettes-v3/index-menu-linear.html).
+      Le reste du code n'utilise que ces variables. Ici plutôt que dans styles.css : elles sont lues
+      dès le premier affichage (écran de chargement, barre du navigateur), même sur un réseau lent.
+      Ajouts à la maquette : --white, --mark, --coral, --coral-shadow, --paused-*, --shadow-sm, --shadow-pop.
+    -->
+    <style id="clario-couleurs">
+      :root{color-scheme:light;
+        --ink:#17251f;--lime:#c9f36a;--lime-h:#bdea58;--white:#fff;
+        --bg:#f7f7f2;--bar:#f7f7f2f2;--panel:#fff;--tile:#f8faf6;--pop:#fff;--hover:#f1f5ec;--mint:#edf5e4;
+        --line:#e5e9e0;--line2:#dfe5da;--edge:#8bb34c;--accent:#4f7332;
+        --text:#17251f;--text2:#39463e;--muted:#5f6b64;
+        --live:#eef6e5;--livetx:#47702a;--green:#6da642;--amber:#e5a823;--red:#d9573f;
+        --danger:#b23a26;--dangerbg:#fbeae5;--dangerln:#eac5bb;--track:#e6ecdf;--veil:#111c16a6;
+        --paused-bg:#fdf3dc;--paused-tx:#7a5200;
+        --mark:#17251f;--coral:#ff5a45;--coral-shadow:#c73a2a;
+        --shadow:0 24px 70px rgba(35,51,39,.16);--shadow-pop:0 18px 50px rgba(35,51,39,.18);--shadow-sm:0 1px 5px #17251f26}
+      :root[data-theme=dark]{color-scheme:dark;
+        --bg:#0f1813;--bar:#0f1813f2;--panel:#17251f;--tile:#1c2c25;--pop:#1d2d26;--hover:#273a31;--mint:#263a22;
+        --line:#2a3b32;--line2:#384c41;--edge:#7da04d;--accent:#c9f36a;
+        --text:#f4f7f0;--text2:#d3dcd2;--muted:#a3b1a7;
+        --live:#20371f;--livetx:#b7e66a;--green:#8fcb52;--amber:#f0bb45;--red:#f07a60;
+        --danger:#ff9c87;--dangerbg:#3b231d;--dangerln:#6b3d32;--track:#2a3b32;--veil:#060b08c9;
+        --paused-bg:#3a2f16;--paused-tx:#f0c468;
+        --mark:#263a30;
+        --shadow:0 24px 70px #0009;--shadow-pop:0 18px 50px #000a;--shadow-sm:0 1px 5px #0006}
+      /* Écran de chargement : visible jusqu'au premier affichage de React, qui le remplace */
+      html,body{margin:0;background:var(--bg)}
+      .boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg)}
+      .ia-mark{width:84px;height:84px;overflow:visible}
+      .ia-mark path{fill:none;stroke:var(--text);stroke-width:8;stroke-linecap:round;stroke-dasharray:240;stroke-dashoffset:240;animation:iaDraw .72s cubic-bezier(.2,.75,.3,1) forwards}
+      .ia-mark path+path{animation-delay:.12s}
+      .ia-mark circle{fill:var(--green);transform-box:fill-box;transform-origin:center;animation:iaDot .45s .48s both,iaPulse 1s 1s ease-in-out infinite}
+      @keyframes iaDraw{to{stroke-dashoffset:0}}@keyframes iaDot{from{opacity:0;transform:scale(.2)}}@keyframes iaPulse{50%{transform:scale(1.3)}}
+      @media (prefers-reduced-motion:reduce){.ia-mark path{stroke-dashoffset:0}.ia-mark *{animation:none!important}}
+    </style>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status" aria-label="Chargement de Clario"><svg class="ia-mark" viewBox="-11.4 0 100 100" aria-hidden="true"><path d="M58 15a36 36 0 1 0 0 70"/><path d="M50 34a17 17 0 1 0 0 32"/><circle cx="61" cy="50" r="6"/></svg></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

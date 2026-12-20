@@ -56,10 +56,9 @@ export function useFloats() {
   return { items, spawn, done }
 }
 
-// contained : la couche reste dans son conteneur (aperçu de la landing) au lieu de couvrir l'écran
-export default function FloatLayer({ items, onDone, contained = false }) {
+export default function FloatLayer({ items, onDone }) {
   return (
-    <div className={`float-layer${contained ? ' contained' : ''}`} aria-hidden="true">
+    <div className="float-layer" aria-hidden="true">
       {items.map((it) => (
         <span
           key={it.id}

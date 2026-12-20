@@ -93,10 +93,11 @@ export function useProf() {
   const prof = user && (!user.is_anonymous || isTrialProf(user)) ? user : null
   const trial = !!prof?.is_anonymous
   const meta = prof?.user_metadata ?? {}
+  // Nom choisi dans « Mon compte » (display_name) avant celui de Google, que Google réécrit à chaque connexion
   const displayName = prof && !trial
-    ? String(meta.full_name || meta.name || meta.display_name || prof.email?.split('@')[0] || 'prof').trim()
+    ? String(meta.display_name || meta.full_name || meta.name || prof.email?.split('@')[0] || 'prof').trim()
     : ''
-  return { prof, loading, displayName, trial }
+  return { prof, loading, displayName, trial, email: trial ? '' : prof?.email ?? '', meta }
 }
 
 /**

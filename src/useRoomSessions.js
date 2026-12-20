@@ -3,7 +3,8 @@ import { supabase } from './supabase.js'
 import { logStatus } from './realtime.js'
 
 /**
- * Séances d'une salle (la plus récente d'abord) et séance en cours.
+ * Séances d'une salle (la plus récente d'abord) et séance en cours (ouverte, en direct ou en pause :
+ * paused_at rempli = en pause, voir migration-pause.sql).
  * Realtime sur sessions = simple signal de relecture ; relecture de secours régulière.
  */
 export default function useRoomSessions(roomId, pollMs = 20000) {
@@ -17,7 +18,11 @@ export default function useRoomSessions(roomId, pollMs = 20000) {
       .select(columns)
       .eq('room_id', roomId)
       .order('started_at', { ascending: false })
-    let { data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct, subject')
+    let { data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct, subject, paused_at, resumed_at')
+    // migration-pause.sql pas encore collée : on relit sans la pause
+    if (error && /paused_at|resumed_at/.test(error.message)) {
+      ({ data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct, subject'))
+    }
     // migration-sujet.sql pas encore collée : on relit sans le sujet du jour
     if (error && /subject/.test(error.message)) {
       ({ data, error } = await query('id, room_id, started_at, ended_at, peak_lost_pct'))

@@ -5,7 +5,7 @@ import { saveWithGoogle } from './googleAuth.js'
 
 /**
  * Bandeau du prof en essai (« Mes salles », page d'une salle) : avertissement
- * + « Enregistrer avec Google ». Si ce compte Google est déjà inscrit sur Clario,
+ * + « Continuer avec Google » (bouton officiel). Si ce compte Google est déjà inscrit sur Clario,
  * la salle d'essai le rejoint automatiquement au retour (voir googleAuth.js).
  * Le message du retour de Google est affiché par l'appli (AuthNotice).
  * expired : l'essai est terminé (salle en lecture seule).
@@ -42,8 +42,9 @@ export default function AccountBanner({ trial, expired = false }) {
               ? 'Votre salle est en lecture seule, et sera supprimée 7 jours après la fin de l’essai. Enregistrez-vous avec Google pour la réactiver et la garder.'
               : 'Votre salle reste active 3 h à partir de sa première séance, et n’est gardée que sur cet appareil. Enregistrez-vous avec Google pour la garder.'}
           </span>
+          {busy && <span role="status">Redirection vers Google…</span>}
         </div>
-        <GoogleButton onClick={save} busy={busy} label="Enregistrer avec Google" />
+        <GoogleButton onClick={save} busy={busy} />
       </section>
     </>
   )
