@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import { presentIds, reactionText, scoreOf } from './reactions.js'
 import { MAX_REVEAL_STAGGER } from './analysisTiming.js'
-import { canLead, leadIdOf } from './themeUtils.js'
+import { canLead, leadIdOf, wallGroupOf } from './themeUtils.js'
 
 const STEP_MS = 250          // une marche (échange avec la question juste au-dessus)
 const MAX_CLIMB_MS = 2500    // une montée complète dure au plus 2,5 s
@@ -44,9 +44,6 @@ function planClimb(display, target) {
   return { base, steps }
 }
 
-// Groupes du mur, de haut en bas : à traiter, répondues
-const groupOf = (q) => (q.answered_at ? 1 : 0)
-
 /**
  * offTopicIds : questions classées « Hors sujet » : elles quittent le mur (elles vivent dans la
  * ligne « Hors sujet » des thèmes) ; le titre garde le total réel (« 24 questions · 1 hors sujet »).
@@ -64,8 +61,9 @@ export default function QuestionWall({
 }) {
   const reduce = useReducedMotion()
 
-  // Tri réel : score décroissant, la plus ancienne devant à égalité ; répondues en bas ;
-  // masquées et hors sujet absentes
+  // Tri réel par groupe (wallGroupOf : dans le sujet ou pas encore analysées, Organisation,
+  // Hors sujet, répondues), puis score décroissant, la plus ancienne devant à égalité.
+  // Masquées et hors sujet restent hors du mur (elles vivent dans le bloc Thèmes).
   const isOff = (q) => !!offTopicIds?.has(q.id) || tags?.[q.id]?.kind === 'hors_sujet'
   const visible = questions.filter((q) => !q.hidden_at)
   const offCount = visible.filter(isOff).length
@@ -73,7 +71,7 @@ export default function QuestionWall({
     questions
       .filter((q) => !q.hidden_at && !offTopicIds?.has(q.id) && tags?.[q.id]?.kind !== 'hors_sujet')
       .map((q) => ({ ...q, counts: reactions[q.id] ?? {}, score: scoreOf(reactions[q.id]) }))
-      .sort((a, b) => groupOf(a) - groupOf(b)
+      .sort((a, b) => wallGroupOf(a, tags) - wallGroupOf(b, tags)
         || b.score - a.score || new Date(a.created_at) - new Date(b.created_at)),
   [questions, reactions, offTopicIds, tags])
   const ranked = useMemo(() => (filterIds ? all.filter((q) => filterIds.has(q.id)) : all), [all, filterIds])

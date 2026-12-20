@@ -32,6 +32,16 @@ export function canLead(q, tags) {
   return kind !== KIND_ORG && kind !== KIND_OFF
 }
 
+/**
+ * Groupe d'une question dans le mur, de haut en bas : 0 dans le sujet ou pas encore analysée,
+ * 1 Organisation, 2 Hors sujet, 3 répondue. Dans un groupe : réactions puis ancienneté.
+ */
+export function wallGroupOf(q, tags) {
+  if (q.answered_at) return 3
+  const kind = tags?.[q.id]?.kind
+  return kind === KIND_OFF ? 2 : kind === KIND_ORG ? 1 : 0
+}
+
 /** Identifiant de la question mise en avant dans une liste déjà classée (ou null). */
 export function leadIdOf(list, tags) {
   return list.find((q) => canLead(q, tags))?.id ?? null
