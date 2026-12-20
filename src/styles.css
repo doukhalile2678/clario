@@ -261,7 +261,7 @@ body, .surface, .card, .btn { transition: background-color .25s, border-color .2
 
 .student-questions { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 .ask-form { display: flex; gap: 8px; }
-.ask-form input { flex: 1; min-width: 0; }
+.ask-form textarea { flex: 1; min-width: 0; }
 .q-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .q-item {
   position: relative;

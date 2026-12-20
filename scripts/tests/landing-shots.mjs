@@ -120,7 +120,7 @@ taps['etudiant-2'] = pct(await rect(p, '.st-lost'))
 await a.tap(p, '.st-lost', 900); await p.settle()
 await webp(p, 'etudiant-2')
 // 3. La question écrite ; 4. envoyée, elle apparaît dans la liste
-await p.eval(`document.querySelector('.ask-form input').focus()`)
+await p.eval(`document.querySelector('.ask-form textarea').focus()`)
 await p.send('Input.insertText', { text: MY_TEXT }); await sleep(1200); await p.settle()
 await webp(p, 'etudiant-3')
 taps['etudiant-4'] = pct(await rect(p, '.ask-form button'))

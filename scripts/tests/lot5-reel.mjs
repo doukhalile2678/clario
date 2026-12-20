@@ -55,7 +55,7 @@ async function finishAnimations(p) {
 }
 /** Envoie une question depuis un téléphone ; renvoie le message affiché (refus, erreur) ou ''. */
 async function ask(p, q) {
-  await typeIn(p, '.ask-form input', q)
+  await typeIn(p, '.ask-form textarea', q)
   await tap(p, '.ask-form button', 2500)
   return (await text(p, '.st-toast')).trim()
 }

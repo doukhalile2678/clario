@@ -63,7 +63,7 @@ const SCENES = [
   ['signal-envoye', '/s/ALG7Q2', {}, async (p) => { await tap(p, '.st-lost', 900); await p.settle() }],
   ['reactions', '/s/ALG7Q2', {}, async (p) => { await tap(p, '.q-item .react-btn', 700); await p.settle() }],
   ['saisie', '/s/ALG7Q2', {}, async (p) => {
-    await p.eval(`(() => { const i = document.querySelector('.ask-form input'); i.focus(); i.value = ''; })()`)
+    await p.eval(`(() => { const i = document.querySelector('.ask-form textarea'); i.focus(); i.value = ''; })()`)
     await p.send('Input.insertText', { text: 'Pourquoi la matrice doit-elle être carrée ?' }); await sleep(500)
   }],
   ['hors-ligne', '/s/ALG7Q2', {}, async (p) => {
@@ -107,7 +107,7 @@ for (const [scene, path, opt, act] of SCENES) {
   await p.addInitScript(SPY)
   await p.goto(BASE + '/s/ALG7Q2', 1500); await p.settle()
   await tap(p, '.st-lost', 600)
-  await p.eval(`document.querySelector('.ask-form input').focus()`)
+  await p.eval(`document.querySelector('.ask-form textarea').focus()`)
   await p.send('Input.insertText', { text: 'Une question de test ?' }); await sleep(900) // le champ finit de se placer
   await tap(p, '.ask-form button', 600)
   await tap(p, '.q-item .react-btn', 600)
@@ -126,7 +126,7 @@ for (const [scene, path, opt, act] of SCENES) {
     const r = await p.eval(`(() => { const f = document.querySelector('.ask-form').getBoundingClientRect(); return { bottom: Math.round(f.bottom), h: innerHeight } })()`)
     check(r.bottom <= r.h, `Champ de question visible sans défiler à ${w}×${h} (bas du champ ${r.bottom} / ${r.h})`)
     // Clavier ouvert : l'écran visible n'a plus que ~45 % de sa hauteur
-    await p.eval(`document.querySelector('.ask-form input').focus()`)
+    await p.eval(`document.querySelector('.ask-form textarea').focus()`)
     await sleep(300)
     await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: Math.round(h * 0.45), deviceScaleFactor: 1, mobile: true })
     await sleep(500)

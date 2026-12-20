@@ -99,24 +99,28 @@
 .st-state.is-off { background: var(--dangerbg); border-color: var(--dangerln); }
 .st-state.is-off b { color: var(--danger); }
 
-/* Question : champ + Envoyer sur une ligne */
+/* Question : zone qui grandit (1 à 5 lignes, puis défile) + Envoyer aligné en bas */
 .st .student-questions { gap: 12px; }
-.st .ask-form { display: flex; gap: 8px; }
-.st .ask-form input {
-  flex: 1; min-width: 0; height: 52px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line2);
-  background: var(--panel); color: var(--text); font-size: 16px;
+.st .ask-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.st .ask-form textarea {
+  flex: 1; min-width: 0; height: 52px; min-height: 52px; padding: 14px 18px; border-radius: 26px; border: 1px solid var(--line2);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 16px; line-height: 22px;
+  resize: none; overflow-y: hidden; overflow-wrap: anywhere; display: block;
 }
-.st .ask-form input::placeholder { color: var(--muted); opacity: 1; }
-.st .ask-form input:focus { outline: 0; border-color: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lime) 35%, transparent); }
+.st .ask-form textarea.is-multiline { border-radius: 20px; }
+.st .ask-form textarea::placeholder { color: var(--muted); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st .ask-form textarea:focus { outline: 0; border-color: var(--green); box-shadow: 0 0 0 4px color-mix(in srgb, var(--lime) 35%, transparent); }
 .st .ask-form button {
   flex: none; height: 52px; padding: 0 21px; border: 0; border-radius: 999px;
   background: var(--ink); color: var(--white); font-weight: 700; white-space: nowrap;
 }
 :root[data-theme=dark] .st .ask-form button { background: var(--lime); color: var(--ink); }
 .st .ask-form button:disabled { background: var(--hover); color: var(--muted); opacity: 1; }
-@media (max-width: 430px) { .st .ask-form input { padding: 0 15px; } .st .ask-form button { padding: 0 17px; } }
-@media (max-width: 380px) { .st .ask-form input { padding: 0 13px; letter-spacing: -.3px; } .st .ask-form button { padding: 0 14px; } }
-@media (max-width: 340px) { .st .ask-form { gap: 6px; } .st .ask-form input { padding: 0 10px; } .st .ask-form button { padding: 0 12px; } }
+.st .ask-count { flex-basis: 100%; margin: -2px 0 0; padding: 0 18px; font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.st .ask-count.is-max { color: var(--danger); font-weight: 600; }
+@media (max-width: 430px) { .st .ask-form textarea { padding: 14px 15px; } .st .ask-form button { padding: 0 17px; } .st .ask-count { padding: 0 15px; } }
+@media (max-width: 380px) { .st .ask-form textarea { padding: 14px 13px; letter-spacing: -.3px; } .st .ask-form button { padding: 0 14px; } .st .ask-count { padding: 0 13px; } }
+@media (max-width: 340px) { .st .ask-form { gap: 6px; } .st .ask-form textarea { padding: 14px 10px; } .st .ask-form button { padding: 0 12px; } .st .ask-count { padding: 0 10px; } }
 
 /* Cartes des questions */
 .st .q-list { gap: 10px; }

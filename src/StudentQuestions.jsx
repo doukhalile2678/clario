@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { supabase } from './supabase.js'
 import { DEFAULT_SETTINGS, presentIds, reactionText, wordOf } from './reactions.js'
@@ -10,6 +10,9 @@ const CLOSE_MS = 200           // fermeture douce de la barre et du voile
 const FLY_MS = 560             // saut + vol de l'emoji jusqu'au compteur
 const OPT_W = 64               // largeur d'une réaction (emoji + mot) dans la barre
 const BAR_H = 92               // hauteur de la barre d'emojis (pour choisir au-dessus / en dessous)
+const MAX_CHARS = 500          // même limite que la base (questions.texte)
+const COUNT_FROM = 400         // compteur affiché seulement près de la limite
+const MAX_LINES = 5            // le champ grandit jusqu'à 5 lignes, puis défile
 const WORD_ROW_H = 54          // une ligne de la barre en mots (2 mots par ligne)
 const REJECTED_NOTICE = 'Ta question n’a pas été publiée : reformule-la sans propos blessants.'
 
@@ -40,6 +43,7 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
     () => roomQuestions.filter((q) => q.session_id === sessionId),
     [roomQuestions, sessionId])
   const [texte, setTexte] = useState('')
+  const fieldRef = useRef(null)
   const placeholder = usePlaceholder()
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
@@ -64,8 +68,25 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
 
   useEffect(() => () => clearTimeout(closeTimer.current), [])
 
+  // Le champ grandit avec le texte (1 à MAX_LINES lignes), puis défile ; il reste en vue
+  useLayoutEffect(() => {
+    const el = fieldRef.current
+    if (!el) return
+    const css = getComputedStyle(el)
+    const line = parseFloat(css.lineHeight) || 22
+    const frame = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth)
+    const max = Math.ceil(line * MAX_LINES + frame)
+    const before = el.offsetHeight
+    el.style.height = 'auto'
+    const next = Math.min(el.scrollHeight + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth), max)
+    el.style.height = `${next}px`
+    el.style.overflowY = el.scrollHeight + parseFloat(css.borderTopWidth) + parseFloat(css.borderBottomWidth) > max ? 'auto' : 'hidden'
+    el.classList.toggle('is-multiline', next > line + frame + 2)
+    if (next !== before && document.activeElement === el) el.scrollIntoView({ block: 'nearest' })
+  }, [texte])
+
   async function send(e) {
-    e.preventDefault()
+    e?.preventDefault()
     const clean = texte.trim()
     if (!clean) return
     // Synchrone, avant tout await : vibration + petit « envol »
@@ -237,13 +258,23 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
   return (
     <section className="student-questions">
       {!paused && <form className="ask-form" onSubmit={send}>
-        <input
+        <textarea
+          ref={fieldRef}
+          rows={1}
           value={texte}
-          maxLength={500}
+          maxLength={MAX_CHARS}
           enterKeyHint="send"
           aria-label="Ta question"
+          aria-describedby={texte.length >= COUNT_FROM ? 'ask-count' : undefined}
           placeholder={placeholder}
-          onChange={(e) => setTexte(e.target.value)}
+          // Une question tient sur une « ligne » : les retours à la ligne collés deviennent des espaces
+          onChange={(e) => setTexte(e.target.value.replace(/\r?\n/g, ' '))}
+          // Entrée envoie (jamais de retour à la ligne) ; pas pendant la saisie d'un accent ou d'un caractère composé
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            if (!sending && texte.trim()) send()
+          }}
           onFocus={(e) => {
             if (!window.matchMedia('(max-width: 760px)').matches) return
             onTyping?.(true)
@@ -258,6 +289,11 @@ export default function StudentQuestions({ roomId, sessionId, data, settings = D
           }}
         />
         <button type="submit" disabled={sending || !texte.trim()}>Envoyer</button>
+        {texte.length >= COUNT_FROM && (
+          <p id="ask-count" className={`ask-count${texte.length >= MAX_CHARS ? ' is-max' : ''}`} aria-live="polite">
+            {texte.length} / {MAX_CHARS}
+          </p>
+        )}
       </form>}
 
       {/* Messages en position fixe : aucun décalage de la page */}

@@ -170,17 +170,59 @@ const SOUNDS = {
     ;[N.C4, N.E4, N.G4].forEach((f, i) =>
       note(c, { freq: f, dur: 0.3, gain: 0.09, start: i * 0.07, attack: 0.015, cutoff: 2000 }))
   },
-  // résultat de l'analyse : carillon doux de 2 notes
-  tada: (c) => {
+  // Fin de l'analyse : 3 variantes à écouter (scripts/tests/sons.html), toutes < 0,7 s,
+  // registre médium (330 à 660 Hz), attaque lente, filtrées : ni bip aigu, ni grésillement.
+  // A « Deux notes » : mi puis la, sinus feutrés, montants
+  analyseA: (c) => {
+    note(c, { freq: N.E4, dur: 0.32, gain: 0.07, attack: 0.03, cutoff: 1400 })
+    note(c, { freq: N.A4, dur: 0.42, gain: 0.07, start: 0.14, attack: 0.03, cutoff: 1400 })
+  },
+  // B « Carillon feutré » : sol puis do, triangle très filtré avec une octave grave en soutien
+  analyseB: (c) => {
+    note(c, { freq: N.G4, type: 'triangle', dur: 0.3, gain: 0.06, attack: 0.025, cutoff: 1100 })
+    note(c, { freq: N.C5, type: 'triangle', dur: 0.45, gain: 0.06, start: 0.15, attack: 0.025, cutoff: 1100 })
+    note(c, { freq: N.C4, dur: 0.5, gain: 0.04, start: 0.15, attack: 0.05, cutoff: 800 })
+  },
+  // C « Bulle » : une seule note qui glisse doucement de mi à la, puis s'éteint
+  analyseC: (c) => {
+    const t = c.currentTime
+    const osc = c.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(N.E4, t)
+    osc.frequency.exponentialRampToValueAtTime(N.A4, t + 0.12)
+    const filter = c.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 1300
+    const amp = c.createGain()
+    amp.gain.setValueAtTime(0, t)
+    amp.gain.linearRampToValueAtTime(0.08, t + 0.04)
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.5)
+    osc.connect(filter).connect(amp).connect(bus.input)
+    osc.start(t)
+    osc.stop(t + 0.55)
+  },
+  // Ancien son (pour comparer sur la page de test seulement)
+  ancien: (c) => {
     note(c, { freq: N.G5, dur: 0.26, gain: 0.07, attack: 0.01, cutoff: 3000 })
     note(c, { freq: N.C6, dur: 0.3, gain: 0.07, start: 0.13, attack: 0.01, cutoff: 3000 })
   },
-  // bouton « Tester le son »
+  // bouton « Tester le son » : une réaction, puis le son de fin d'analyse
   test: (c) => {
     SOUNDS['👍'](c)
-    note(c, { freq: N.G5, dur: 0.26, gain: 0.06, start: 0.2, cutoff: 3000 })
-    note(c, { freq: N.C6, dur: 0.3, gain: 0.06, start: 0.32, cutoff: 3000 })
+    setTimeout(() => SOUNDS[ANALYSIS_SOUND](c), 220)
   },
+}
+
+// Son de fin d'analyse retenu (variantes : analyseA, analyseB, analyseC)
+export const ANALYSIS_SOUND = 'analyseA'
+// Les sons de classement (marches, montée, 1re place) qui suivent une analyse sont coupés :
+// le mur se réordonne d'un coup, ce serait une cascade de notes.
+const QUIET_SOUNDS = new Set(['step', 'rise', 'first'])
+let quietUntil = 0
+
+/** Coupe les sons de classement pendant `ms` millisecondes. */
+export function quietRanks(ms) {
+  quietUntil = performance.now() + ms
 }
 
 /** Joue un son (respecte le choix 🔊/🔇 et les limites de fréquence). */
@@ -190,6 +232,7 @@ export function play(name, { force = false, step = 0 } = {}) {
   if (!c || !SOUNDS[name]) return
   if (c.state === 'suspended') c.resume()
   const now = performance.now()
+  if (!force && QUIET_SOUNDS.has(name) && now < quietUntil) return
   if (!force && now - lastAny < MIN_GAP_MS) return
   if (RANK_SOUNDS.has(name)) {
     if (now - lastRank < RANK_GAP_MS) return
@@ -197,52 +240,4 @@ export function play(name, { force = false, step = 0 } = {}) {
   }
   lastAny = now
   SOUNDS[name](c, { step })
-}
-
-/** Souffle filtré très léger pendant le scan de l'IA. Renvoie la fonction qui l'arrête. */
-export function startScan() {
-  const c = enabled ? getCtx() : null
-  if (!c) return () => {}
-  if (c.state === 'suspended') c.resume()
-  const t = c.currentTime
-
-  // Bruit en boucle (2 s)
-  const length = c.sampleRate * 2
-  const buffer = c.createBuffer(1, length, c.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1
-  const noise = c.createBufferSource()
-  noise.buffer = buffer
-  noise.loop = true
-
-  // Passe-bande doux qui se déplace lentement : un souffle
-  const band = c.createBiquadFilter()
-  band.type = 'bandpass'
-  band.frequency.value = 700
-  band.Q.value = 0.8
-  const lfo = c.createOscillator()
-  lfo.type = 'sine'
-  lfo.frequency.value = 0.35
-  const lfoDepth = c.createGain()
-  lfoDepth.gain.value = 260
-  lfo.connect(lfoDepth).connect(band.frequency)
-
-  const amp = c.createGain()
-  amp.gain.setValueAtTime(0, t)
-  amp.gain.linearRampToValueAtTime(0.05, t + 0.6)
-  noise.connect(band).connect(amp).connect(bus.input)
-  noise.start(t)
-  lfo.start(t)
-
-  let stopped = false
-  return () => {
-    if (stopped) return
-    stopped = true
-    const n = c.currentTime
-    amp.gain.cancelScheduledValues(n)
-    amp.gain.setValueAtTime(amp.gain.value, n)
-    amp.gain.linearRampToValueAtTime(0, n + 0.35)
-    noise.stop(n + 0.4)
-    lfo.stop(n + 0.4)
-  }
 }

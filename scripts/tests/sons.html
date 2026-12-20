@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clario · sons de fin d'analyse</title>
+  <!-- Page locale seulement (npm.cmd run dev, puis http://localhost:5173/scripts/tests/sons.html).
+       Elle utilise le vrai moteur de son de l'appli (src/sound.js) : même filtre, réverbération, volume. -->
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 20px; background: #f7f7f2; color: #17251f; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    p.hint { color: #55605a; margin-top: 0; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 10px 0; background: #fff; border: 1px solid #dfe3da; border-radius: 14px; }
+    .row div { flex: 1; }
+    .row b { display: block; }
+    .row span { color: #55605a; font-size: 14px; }
+    button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #17251f; background: #fff; cursor: pointer; }
+    button.sim { background: #c9f36a; border-color: #c9f36a; }
+    .old { opacity: .75; }
+    label { display: block; margin: 24px 0 6px; font-weight: 600; }
+    input[type=range] { width: 100%; }
+  </style>
+</head>
+<body>
+  <h1>Son de fin d'analyse</h1>
+  <p class="hint">« Écouter » joue le son seul. « Analyse » simule la vraie séquence : 2 s de silence (l'IA lit les questions), puis le son.</p>
+
+  <div class="row"><div><b>A · Deux notes</b><span>mi puis la, sinus feutrés, montants (0,56 s)</span></div>
+    <button data-play="analyseA">Écouter</button><button class="sim" data-sim="analyseA">Analyse</button></div>
+  <div class="row"><div><b>B · Carillon feutré</b><span>sol puis do, plus rond, une note grave en soutien (0,6 s)</span></div>
+    <button data-play="analyseB">Écouter</button><button class="sim" data-sim="analyseB">Analyse</button></div>
+  <div class="row"><div><b>C · Bulle</b><span>une seule note qui glisse de mi à la (0,5 s)</span></div>
+    <button data-play="analyseC">Écouter</button><button class="sim" data-sim="analyseC">Analyse</button></div>
+  <div class="row old"><div><b>Ancien son</b><span>pour comparer (sans le souffle de l'attente)</span></div>
+    <button data-play="ancien">Écouter</button></div>
+
+  <label for="vol">Volume · <output id="out"></output></label>
+  <input id="vol" type="range" min="0" max="1" step="0.05" />
+
+  <script type="module">
+    import * as sound from '/src/sound.js'
+    const vol = document.getElementById('vol')
+    const out = document.getElementById('out')
+    const show = () => { out.textContent = `${Math.round(sound.getVolume() * 100)} %` }
+    vol.value = sound.getVolume(); show()
+    vol.addEventListener('input', () => { sound.setVolume(vol.value); show() })
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return
+      sound.unlock()
+      if (b.dataset.play) sound.play(b.dataset.play, { force: true })
+      if (b.dataset.sim) { b.disabled = true; b.textContent = 'L’IA lit…'; setTimeout(() => { sound.play(b.dataset.sim, { force: true }); b.disabled = false; b.textContent = 'Analyse' }, 2000) }
+    })
+  </script>
+</body>
+</html>

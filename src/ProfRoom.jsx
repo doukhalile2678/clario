@@ -285,7 +285,6 @@ export default function ProfRoom({
     sound.unlock()
     setAiNote(null)
     setAnalysing(true)
-    const stopScanSound = sound.startScan()
     const startedAt = performance.now()
 
     const { data, error } = await supabase.functions.invoke('analyze-questions', { body: { room_id: room.id } })
@@ -303,11 +302,12 @@ export default function ProfRoom({
     } else {
       // Animation au moins MIN_SCAN_MS quand tout va bien ; un échec l'arrête tout de suite
       await wait(Math.max(0, MIN_SCAN_MS - (performance.now() - startedAt)))
+      // Le mur va se réordonner d'un coup : pas de cascade de notes pendant 4 s
+      sound.quietRanks(4000)
       // L'IA a pu cacher des questions : tout le monde relit tout de suite
       await Promise.all([loadThemes(), reloadQuestions(), loadModerated()])
       nudge?.('questions')
     }
-    stopScanSound()
     setAnalysing(false)
     quota.refresh()
 
@@ -320,7 +320,7 @@ export default function ProfRoom({
       setAiNote({ type: 'info', text: data.message })
       return
     }
-    sound.play('tada')
+    sound.play(sound.ANALYSIS_SOUND)
     setEnterKey((k) => k + 1)
     // Sous 1280 px : les thèmes dès qu'ils sont prêts
     if (!window.matchMedia?.(SIDE_BY_SIDE).matches) chooseTab('themes')
