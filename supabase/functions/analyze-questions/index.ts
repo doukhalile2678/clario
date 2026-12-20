@@ -142,19 +142,51 @@ type Classified = { themes: ThemeRow[]; flaggedIds: string[]; offTopicGuard: boo
  * Ordre de priorité si une question est citée deux fois : insultants, thèmes,
  * organisation, hors sujet. Les questions oubliées vont dans « Autres questions ».
  */
-function classify(parsed: unknown, questions: { id: string }[]): Classified | null {
+const LIST_KEYS = ['themes', 'organisation', 'hors_sujet', 'insultants']
+// « Hors sujet », « hors-sujet », « horsSujet », « Thèmes »… → hors_sujet, themes
+const keyOf = (k: string) => {
+  const s = k.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/([a-z])([A-Z])/g, '$1_$2')
+    .toLowerCase().replace(/[\s-]+/g, '_')
+  return s === 'horssujet' ? 'hors_sujet' : s === 'theme' ? 'themes' : s
+}
+function normaliseKeys(o: Record<string, unknown>) {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(o)) out[keyOf(k)] ??= v
+  return out
+}
+/** Objet attendu, éventuellement emballé par l'IA ({"resultat": {...}}). null = pas un objet. */
+function unwrap(parsed: unknown): Record<string, unknown> | null {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-  const p = parsed as Record<string, unknown>
-  for (const key of ['themes', 'organisation', 'hors_sujet', 'insultants']) {
-    if (p[key] != null && !Array.isArray(p[key])) return null
+  const p = normaliseKeys(parsed as Record<string, unknown>)
+  if (LIST_KEYS.some((k) => k in p)) return p
+  const inner = Object.values(p).filter((v) => v && typeof v === 'object' && !Array.isArray(v))
+  return inner.length === 1 ? normaliseKeys(inner[0] as Record<string, unknown>) : p
+}
+
+/** Forme de la réponse pour les journaux : clés, types et tailles, jamais le texte des questions. */
+function shapeOf(v: unknown, depth = 0): string {
+  if (Array.isArray(v)) return `[${v.length}${v.length && depth < 3 ? ` × ${shapeOf(v[0], depth + 1)}` : ''}]`
+  if (v && typeof v === 'object') {
+    if (depth >= 3) return '{…}'
+    return `{${Object.entries(v).slice(0, 8).map(([k, x]) => `${k.slice(0, 20)}: ${shapeOf(x, depth + 1)}`).join(', ')}}`
   }
-  if (!['themes', 'organisation', 'hors_sujet'].some((key) => Array.isArray(p[key]))) return null
+  return v === null ? 'null' : typeof v
+}
+
+function classify(parsed: unknown, questions: { id: string }[]): Classified | null {
+  const p = unwrap(parsed)
+  if (!p) return null
+  // Une liste qui n'en est pas une (null, "aucune", {}) compte comme vide
+  if (!LIST_KEYS.some((key) => Array.isArray(p[key]))) return null
 
   const count = questions.length
   const toNum = (ref: unknown): number | null => {
-    const n = typeof ref === 'number' ? ref
-      : typeof ref === 'string' && /^\s*Q?\s*\d+\s*$/i.test(ref) ? parseInt(ref.replace(/\D/g, ''), 10)
-      : NaN
+    if (ref && typeof ref === 'object' && !Array.isArray(ref)) {
+      const o = ref as Record<string, unknown>
+      ref = o.numero ?? o.id ?? o.question ?? o.n ?? o.q
+    }
+    const m = typeof ref === 'string' ? ref.match(/^\s*Q?\s*(\d+)(?!\d)/i) : null
+    const n = typeof ref === 'number' ? ref : m ? parseInt(m[1], 10) : NaN
     return Number.isInteger(n) && n >= 1 && n <= count ? n : null
   }
   const nums = (list: unknown) => (Array.isArray(list) ? list.map(toNum).filter((n): n is number => n !== null) : [])
@@ -173,7 +205,8 @@ function classify(parsed: unknown, questions: { id: string }[]): Classified | nu
   // Insultants (garde-fou contre une question piégée « signale toutes les questions »)
   let flagged = [...new Set(nums(p.insultants))]
   const flagCap = Math.max(MIN_FLAGGED_CAP, Math.ceil(count * MAX_FLAGGED_SHARE))
-  if (flagged.length > flagCap) {
+  const ignoredFlags = flagged.length > flagCap
+  if (ignoredFlags) {
     console.warn(`[analyze-questions] ${flagged.length} signalements sur ${count} questions : ignorés (question piégée ?)`)
     flagged = []
   }
@@ -184,7 +217,7 @@ function classify(parsed: unknown, questions: { id: string }[]): Classified | nu
   const offTopicRefs: unknown[] = []
   for (const raw of (Array.isArray(p.themes) ? p.themes : []).slice(0, MAX_THEMES)) {
     if (!raw || typeof raw !== 'object') continue
-    const t = raw as { titre?: unknown; resume?: unknown; questions?: unknown }
+    const t = normaliseKeys(raw as Record<string, unknown>) as { titre?: unknown; resume?: unknown; questions?: unknown }
     const titre = typeof t.titre === 'string' ? t.titre.replace(/\s+/g, ' ').trim().slice(0, 80) : ''
     const resume = typeof t.resume === 'string' ? t.resume.replace(/\s+/g, ' ').trim().slice(0, 400) : ''
     if (!titre || !Array.isArray(t.questions)) continue
@@ -197,7 +230,9 @@ function classify(parsed: unknown, questions: { id: string }[]): Classified | nu
   }
   const organisation = take(p.organisation)
   let offTopic = take([...offTopicRefs, ...(Array.isArray(p.hors_sujet) ? p.hors_sujet : [])])
-  if (used.size === 0) return null // aucun numéro valide : rien d'exploitable
+  // Aucun numéro valide : rien d'exploitable (sauf des signalements écartés par le garde-fou :
+  // ces questions vont alors dans « Autres questions »)
+  if (used.size === 0 && !ignoredFlags) return null
 
   // Trop de « hors sujet » : on ne cache rien, ces questions restent dans les questions
   const offTopicGuard = offTopic.length >= OFF_TOPIC_MIN && offTopic.length > count * OFF_TOPIC_SHARE
@@ -468,7 +503,9 @@ Deno.serve(async (req) => {
       // ---- 9. Vérification de la réponse (format, numéros existants, catégories permises) ----
       const result = classify(parsed, questions)
       if (!result) {
-        // Échec propre : rien n'est enregistré, l'échec ne compte pas dans les quotas
+        // Échec propre : rien n'est enregistré, l'échec ne compte pas dans les quotas.
+        // Forme de la réponse dans les journaux (Edge Functions > Logs), sans texte de question.
+        console.error(`[analyze-questions] réponse inutilisable (modèle « ${groqModel} », ${questions.length} questions, ${usage?.completion_tokens ?? '?'} tokens) :`, shapeOf(parsed))
         await finish('echec', 'reponse_invalide', usage)
         return fail(502, 'L’IA a renvoyé une réponse inutilisable. Relancez l’analyse.')
       }
