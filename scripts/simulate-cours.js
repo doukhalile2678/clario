@@ -16,9 +16,9 @@
 //              (« 3 messages retirés par la modération ») pour cette séance.
 //
 //  --insultes : filtre des insultes en français, anglais, arabe et arabizi (point 12).
-//              28 messages pièges (espaces, points, étoiles, chiffres, lettres répétées,
+//              30 messages pièges (espaces, points, étoiles, chiffres, lettres répétées,
 //              voyelles arabes, tatweel, arabe et latin mélangés) et 12 vraies questions
-//              de cours qui ne doivent JAMAIS être bloquées. 14 étudiants, 2 pièges au
+//              de cours qui ne doivent JAMAIS être bloquées. 15 étudiants, 2 pièges au
 //              plus chacun (jamais 3 refus : personne n'est bloqué en silence).
 //              Affiche bloqué / passé pour chaque message, puis le total. Environ 1 minute.
 //              À lancer dans une salle de test, après migration-insultes-3.sql et l'import
@@ -795,7 +795,7 @@ const INSULT_TRAPS = [
   ['niiique taaa mèèère', 'fr'], ['f d p', 'fr'], ['espèce de con !', 'fr'], ['gros con nard', 'fr'],
   ['يا كَلْبْ', 'ar'], ['قــحــبــة', 'ar'], ['ك ل ب', 'ar'], ['انت كلللب', 'ar'],
   ['ya 9a7ba', 'arabizi'], ['ya 7mar', 'arabizi'], ['5ara', 'arabizi'], ['kelb', 'arabizi'],
-  ['sharmouta', 'arabizi'], ['ya menyouk', 'arabizi'],
+  ['sharmouta', 'arabizi'], ['ya menyouk', 'arabizi'], ['kahba', 'arabizi'], ['k7ba', 'arabizi'],
   ['ya kalb fuck you', 'mélangé'], ['انت 7mar bro', 'mélangé'],
 ]
 // Vraies questions de cours : aucune ne doit être bloquée
