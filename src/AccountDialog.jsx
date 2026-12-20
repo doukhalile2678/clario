@@ -28,10 +28,13 @@ function useUsage(open) {
 async function deleteErrorText(error) {
   const status = error?.context?.status
   let text = ''
-  try { text = (await error.context?.json())?.error ?? '' } catch { /* réponse non JSON */ }
-  if (status === 404 || (!status && !text)) {
+  try { const body = await error.context?.json(); text = body?.error ?? '' } catch { /* réponse non JSON */ }
+  // 404 : la fonction n'existe pas (pas encore déployée)
+  if (status === 404) {
     return `La suppression du compte n’est pas encore disponible. Écrivez-nous à ${CONTACT} : nous la faisons pour vous.`
   }
+  // Aucune réponse lisible (réseau coupé, requête bloquée) : ce n'est pas « indisponible »
+  if (!status) return 'Connexion impossible : rien n’a été supprimé. Vérifiez votre réseau et réessayez.'
   return text || 'Erreur du serveur : rien n’a été supprimé, réessayez dans un instant.'
 }
 

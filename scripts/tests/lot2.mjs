@@ -83,7 +83,7 @@ const SCENES = [
   ['actions-son', SEANCE, {}, async (p) => { await p.click('.pv-actions-btn'); await p.click('[aria-controls="pv-am-sound"]') }],
   ['actions-sujet', SEANCE, {}, async (p) => { await p.click('.pv-actions-btn'); await p.click('[aria-controls="pv-am-topic"]') }],
   ['actions-masquees', SEANCE, {}, async (p) => { await p.click('.pv-actions-btn'); await p.click('[aria-controls="pv-am-hidden"]') }],
-  ['actions-terminer', SEANCE, {}, async (p) => { await p.click('.pv-actions-btn'); await p.click('[aria-controls="pv-am-end"]') }],
+  ['terminer', SEANCE, {}, (p) => p.click('.pv-end-btn')],
   ['quitter-seance', SEANCE, {}, (p) => p.click('.pv-back')],
   ['analyse-en-cours', SEANCE, { analyzeDelay: 15000 }, async (p) => { await p.click('.pv-analyze', 900); await p.settle() }],
   ['analyse-echec', SEANCE, { analyzeFail: true }, async (p) => { await p.click('.pv-analyze', 900); await sleep(2500); await p.settle() }],
@@ -177,7 +177,8 @@ for (const [scene, path, extra, act, opt = {}] of SCENES) {
   check(!(await p.eval(`document.querySelector('.pv-analyze')?.classList.contains('primary')`)), 'Séance en pause : « Analyser avec l’IA » sans lime')
   await p.close()
   p = await open('/s/ALG7Q2', { width: 390, user: STUDENT, state: pausedState(), storage: student('light') })
-  check(await p.eval(`!!document.querySelector('.st-paused') && !document.querySelector('textarea')`), 'Étudiant en pause : message, pas de formulaire')
+  for (let t = 0; t < 20000 && !(await p.eval(`!!document.querySelector('.st-state')`)); t += 300) await sleep(300)
+  check(await p.eval(`!!document.querySelector('.st-state.is-paused') && !document.querySelector('.ask-form')`), 'Étudiant en pause : message, pas de formulaire')
   await p.close()
   // Animations réduites (pages et menus ouverts)
   for (const [path, act, label] of [

@@ -5,7 +5,7 @@ import { supabase } from './supabase.js'
 import LostRing, { lostPercent } from './LostRing.jsx'
 import QuestionWall from './QuestionWall.jsx'
 import SessionThemes from './SessionThemes.jsx'
-import SessionActions from './SessionActions.jsx'
+import SessionActions, { SessionBarButtons } from './SessionActions.jsx'
 import ProfShell, { BackButton } from './ProfShell.jsx'
 import { QrFull } from './RoomDialogs.jsx'
 import { ClarioLoader } from './ClarioLogo.jsx'
@@ -358,12 +358,9 @@ export default function ProfRoom({
     sound.unlock()
     sound.play('test', { force: true })
   }
-  function toggleFullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen()
-    else document.documentElement.requestFullscreen?.()
-  }
-
   const [ending, setEnding] = useState(false)
+  // « Terminer » (barre de séance) : même choix que pour quitter (pause / terminer / rester)
+  const [endAsk, setEndAsk] = useState(false)
   async function endSession() {
     setEnding(true)
     const problem = await onEndSession()
@@ -565,14 +562,13 @@ export default function ProfRoom({
             hiddenQuestions={hiddenQuestions}
             moderated={moderated}
             onUnhide={(q) => setHidden(q, false)}
-            onFullscreen={toggleFullscreen}
             paused={paused}
             onPause={() => pause(null)}
             onResume={resume}
-            onEnd={endSession}
-            ending={ending}
           />
-          <span className="pv-session-spacer" />
+          <div className="pv-session-tools">
+            <SessionBarButtons onEnd={() => { setActions({ open: false, sub: null, sub2: null }); setEndAsk(true) }} ending={ending} />
+          </div>
         </div>
 
         {paused && (
@@ -698,6 +694,23 @@ export default function ProfRoom({
             Terminer la séance<small>Elle est rangée dans l’historique de la salle</small>
           </button>
           <button type="button" className="btn flat" onClick={() => setLeaveTo(null)}>Rester dans la séance</button>
+        </div>
+      </Dialog>
+
+      <Dialog open={endAsk} onClose={() => setEndAsk(false)} title="Terminer la séance ?" labelId="pv-end-title" className="pv-leave">
+        <p className="pv-dlg-text">
+          {plural(n, 'question')} · {connectedCount} étudiant{connectedCount > 1 ? 's' : ''} connecté{connectedCount > 1 ? 's' : ''}. Les étudiants ne pourront plus envoyer de questions ni réagir.
+        </p>
+        <div className="pv-leave-actions">
+          {!paused && (
+            <button type="button" className="btn primary" onClick={() => { setEndAsk(false); pause(null) }} disabled={pausing}>
+              Mettre en pause plutôt<small>Tout est enregistré, vous reprenez quand vous voulez</small>
+            </button>
+          )}
+          <button type="button" className="btn danger" onClick={() => { setEndAsk(false); endSession() }} disabled={ending}>
+            Terminer la séance<small>Elle est rangée dans l’historique de la salle</small>
+          </button>
+          <button type="button" className="btn flat" onClick={() => setEndAsk(false)}>Annuler</button>
         </div>
       </Dialog>
 

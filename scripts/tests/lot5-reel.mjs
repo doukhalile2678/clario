@@ -240,9 +240,8 @@ try {
   }
   if (await prof.eval(`!!document.querySelector('.pv-am-row')`)) await prof.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await sleep(500)
-  await tap(prof, '.pv-actions-btn', 600)
-  await tap(prof, '[aria-controls="pv-am-end"]', 600)
-  await tap(prof, '.pv-am-pad .btn.stop', 3000)
+  await tap(prof, '.pv-end-btn', 800)
+  await tapJs(prof, byText('dialog[open] .pv-leave-actions button', '/Terminer la séance/'), 3000)
   const ended = await waitFor(prof, `!location.pathname.endsWith('/seance')`, 20000)
   const room = (await prof.eval(`document.querySelector('main')?.innerText ?? ''`)).replace(/\s+/g, ' ')
   note(6, ended, `Fin de séance → page de la salle (${await prof.eval('location.pathname')})`)
