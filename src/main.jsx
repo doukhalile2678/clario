@@ -7,6 +7,7 @@ import ErrorBoundary from './ErrorBoundary.jsx'
 import './styles.css'
 import './prof.css'
 import './student.css'
+import './landing.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

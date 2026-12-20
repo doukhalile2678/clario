@@ -261,7 +261,15 @@ export function fakeSupabase(state = defaultState(), { user = PROF, log } = {}) 
         return null
       }
       case 'set_answered': case 'set_hidden': case 'unmark_off_topic': case 'set_room_reactions': case 'set_session_subject': return null
-      case 'post_question': return 'ok'
+      case 'post_question': {
+        // Comme la base : un texte refusé n'est jamais enregistré ni visible ; sinon la question s'ajoute en tête
+        const texte = String(a.p_texte ?? '').trim()
+        if ((state.rejectWords ?? []).some((w) => texte.toLowerCase().includes(w))) { state.rejected = (state.rejected ?? 0) + 1; return JSON.stringify('rejected') }
+        const live = state.sessions.find((x) => x.room_id === a.p_room_id && !x.ended_at)
+        state.questions.unshift({ id: state.nextQuestionId ?? `eeeeeeee-0000-4000-8000-9${String(Date.now()).slice(-11)}`, room_id: a.p_room_id, session_id: live?.id ?? null, texte, created_at: new Date().toISOString(), answered_at: null, hidden_at: null })
+        delete state.nextQuestionId
+        return JSON.stringify('sent')
+      }
       default: return room(a.p_room_id) ? null : undefined
     }
   }

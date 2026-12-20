@@ -99,11 +99,11 @@ export async function createAudit({ out, base = process.argv.find((a) => a.start
   }
 
   /** Ouvre une page avec un état de départ (session, stockage) et le faux Supabase. */
-  async function open(path, { width = 1280, height, user = null, storage = {}, colorScheme, reducedMotion, state, fake: given } = {}) {
+  async function open(path, { width = 1280, height, scale, user = null, storage = {}, colorScheme, reducedMotion, state, fake: given } = {}) {
     const fake = given ?? fakeSupabase(state ?? defaultState(), { user: user ?? STUDENT })
     let p
     const onRequest = (req) => { if (p) p.lastRequest = Date.now(); return fake.onRequest(req) }
-    p = await browser.page({ width, height: height ?? HEIGHT(width), mobile: width <= 768, colorScheme, reducedMotion, onRequest })
+    p = await browser.page({ width, height: height ?? HEIGHT(width), scale, mobile: width <= 768, colorScheme, reducedMotion, onRequest })
     const init = { ...(user ? { [AUTH_KEY]: JSON.stringify(sessionFor(user)) } : {}), ...storage }
     await p.addInitScript(`if (!sessionStorage.getItem('__init')) { sessionStorage.setItem('__init', '1'); localStorage.clear();
       for (const [k, v] of Object.entries(${JSON.stringify(init)})) localStorage.setItem(k, v) }
