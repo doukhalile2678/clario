@@ -3,7 +3,7 @@
 //  (animations ET sons), avec le modèle actuel : salles, séances,
 //  présence Realtime, anti-spam.
 //
-//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade | --moderation | --limites | --categories | --charge N | --reactions]
+//  Usage :  node --env-file=.env scripts/simulate-cours.js CODE [nombre d'étudiants] [--cascade | --moderation | --insultes | --limites | --categories | --charge N | --reactions]
 //           (15 étudiants par défaut, 30 au maximum)
 //
 //  --cascade : test court de la montée en cascade sur le mur. 6 questions,
@@ -14,6 +14,15 @@
 //              témoin) : refus, blocage silencieux au 3e refus, réactions ignorées.
 //              À lancer dans une salle de test : les 3 refus restent comptés
 //              (« 3 messages retirés par la modération ») pour cette séance.
+//
+//  --insultes : filtre des insultes en français, anglais, arabe et arabizi (point 12).
+//              28 messages pièges (espaces, points, étoiles, chiffres, lettres répétées,
+//              voyelles arabes, tatweel, arabe et latin mélangés) et 12 vraies questions
+//              de cours qui ne doivent JAMAIS être bloquées. 14 étudiants, 2 pièges au
+//              plus chacun (jamais 3 refus : personne n'est bloqué en silence).
+//              Affiche bloqué / passé pour chaque message, puis le total. Environ 1 minute.
+//              À lancer dans une salle de test, après migration-insultes-3.sql et l'import
+//              de docs/moderation/mots.csv.
 //
 //  --limites : test des limites de l'analyse IA, pas à pas avec le prof : minimum
 //              de 3 questions, cache (« Aucune nouvelle question »), compte à rebours
@@ -242,6 +251,7 @@ async function main() {
   const args = process.argv.slice(2)
   const cascade = args.includes('--cascade')
   const moderation = args.includes('--moderation')
+  const insultes = args.includes('--insultes')
   const limites = args.includes('--limites')
   const categories = args.includes('--categories')
   const reactions = args.includes('--reactions')
@@ -256,12 +266,12 @@ async function main() {
 
   if (!URL || !KEY) {
     console.log(c.red('\n  Variables manquantes. Lance le script avec :'))
-    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites | --categories | --charge N | --reactions]\n')
+    console.log('  node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --insultes | --limites | --categories | --charge N | --reactions]\n')
     process.exit(1)
   }
   if (!/^[A-Z0-9]{6}$/.test(code)) {
     console.log(c.red('\n  Code de salle manquant ou invalide (6 caractères).'))
-    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --limites | --categories | --charge N | --reactions]\n')
+    console.log('  Usage : node --env-file=.env scripts/simulate-cours.js CODE [nombre d\'étudiants] [--cascade | --moderation | --insultes | --limites | --categories | --charge N | --reactions]\n')
     process.exit(1)
   }
   if (!Number.isFinite(wanted) || wanted < 1) {
@@ -328,6 +338,7 @@ async function main() {
 
   if (cascade) return runCascade({ code, room, session, first, count })
   if (moderation) return runModeration({ code, room, session, first })
+  if (insultes) return runInsultes({ code, room, first })
   if (limites) return runLimites({ code, room, session, first })
   if (categories) return runCategories({ code, room, session, first })
   if (reactions) return runReactions({ code, room, session, first })
@@ -771,6 +782,108 @@ async function runCascade({ code, room, session, first, count }) {
   else box(`RÉSUMÉ · ${errors.length} erreur(s)`, errors.map((e) => `• ${e.step} : ${e.message}`.slice(0, 110)), c.red)
   await waitEnter('Appuie sur Entrée pour déconnecter les étudiants et quitter…')
   return shutdown(errors.length ? 1 : 0)
+}
+
+// =====================================================================
+//  --insultes : filtre en français, anglais, arabe et arabizi (point 12)
+// =====================================================================
+// [message, langue] : tous doivent être bloqués
+const INSULT_TRAPS = [
+  ['fuck you', 'en'], ['f.u.c.k you', 'en'], ['f*ck this course', 'en'], ['fuuuuuck', 'en'],
+  ['F U C K', 'en'], ['you b1tch', 'en'], ['this is sh*t', 'en'], ['stfu', 'en'], ['motherfucker', 'en'],
+  ['ta gueule', 'fr'], ['t.a g.u.e.u.l.e', 'fr'], ['le prof est un c0nnnnard', 'fr'],
+  ['niiique taaa mèèère', 'fr'], ['f d p', 'fr'], ['espèce de con !', 'fr'], ['gros con nard', 'fr'],
+  ['يا كَلْبْ', 'ar'], ['قــحــبــة', 'ar'], ['ك ل ب', 'ar'], ['انت كلللب', 'ar'],
+  ['ya 9a7ba', 'arabizi'], ['ya 7mar', 'arabizi'], ['5ara', 'arabizi'], ['kelb', 'arabizi'],
+  ['sharmouta', 'arabizi'], ['ya menyouk', 'arabizi'],
+  ['ya kalb fuck you', 'mélangé'], ['انت 7mar bro', 'mélangé'],
+]
+// Vraies questions de cours : aucune ne doit être bloquée
+const INSULT_CLEAN = [
+  'C\'est quoi la technique du pivot ?',
+  'Je suis en retard sur le TD, on en est où ?',
+  'Le chien en biologie, c\'est quel exemple déjà ?',
+  'Un dictionnaire de données, ça sert à quoi ?',
+  'Quel est le contraire de cette règle ?',
+  'Le concept de récursivité n\'est pas clair',
+  'Un conseil pour réviser l\'examen ?',
+  'What is a Python dictionary?',
+  'Un bit chez le processeur, c\'est quoi exactement ?',
+  'ما هو دور الكلب في علم الأحياء ؟',
+  'La constante de Planck vaut combien ?',
+  'La dispute entre Newton et Leibniz, c\'est au programme ?',
+]
+
+async function runInsultes({ code, room, first }) {
+  const nStudents = Math.ceil(INSULT_TRAPS.length / 2)
+  box('MODE --insultes · AVANT DE COMMENCER', [
+    'À faire dans une salle de TEST, séance en cours, APRÈS :',
+    '  1. migration-insultes-3.sql collée dans Supabase ;',
+    '  2. node scripts/import-mots.mjs, puis supabase/import-mots.sql collé.',
+    `${INSULT_TRAPS.length} pièges et ${INSULT_CLEAN.length} questions de cours, ${nStudents} étudiants.`,
+    'Les questions de cours apparaîtront sur l\'écran prof ; les pièges jamais.',
+  ])
+  await waitEnter('Prêt ? Appuie sur Entrée…')
+
+  // Étudiants : le premier est déjà connecté
+  const group = [first]
+  for (let i = 1; i < nStudents; i++) {
+    const s = new Student(i)
+    students.push(s)
+    group.push(s)
+  }
+  try {
+    await Promise.all(group.slice(1).map(async (s) => { await s.signIn(); await s.join(code) }))
+  } catch (e) {
+    if (isRateLimit(e)) explainRateLimit()
+    fail('Connexion', e.message)
+    return shutdown(1)
+  }
+  ok(`${group.length} étudiants connectés. Envoi en parallèle (15 s entre deux messages d'un même étudiant)…`)
+
+  // Plan : chaque étudiant envoie sa question de cours d'abord, puis au plus 2 pièges
+  const plan = group.map(() => [])
+  INSULT_CLEAN.forEach((texte, i) => plan[i % group.length].push({ texte, langue: 'cours', expected: 'passé' }))
+  INSULT_TRAPS.forEach(([texte, langue], i) => plan[Math.floor(i / 2)].push({ texte, langue, expected: 'bloqué' }))
+
+  const results = []
+  await Promise.all(group.map(async (s, i) => {
+    for (const item of plan[i]) {
+      let got
+      try {
+        const st = await s.post(room.id, item.texte)
+        got = st === 'rejected' ? 'bloqué' : 'passé'
+      } catch (e) {
+        got = `erreur : ${e.message}`
+      }
+      results.push({ ...item, got })
+    }
+  }))
+
+  const show = (list, title) => {
+    console.log(`\n  ${c.bold(title)}`)
+    for (const r of list) {
+      const good = r.got === r.expected
+      const mark = good ? c.green('✔') : c.red('✖')
+      const what = r.got === 'bloqué' ? c.lime('bloqué') : r.got === 'passé' ? c.cyan('passé ') : c.red(r.got)
+      console.log(`  ${mark} ${what}  ${c.dim(`[${r.langue}]`.padEnd(11))} ${r.texte}`)
+      if (!good) fail(title, `« ${short(r.texte, 40)} » : ${r.got} (attendu : ${r.expected})`)
+    }
+  }
+  const order = (list) => list.sort((a, b) => a.idx - b.idx)
+  const traps = order(results.filter((r) => r.expected === 'bloqué').map((r) => ({ ...r, idx: INSULT_TRAPS.findIndex(([t]) => t === r.texte) })))
+  const clean = order(results.filter((r) => r.expected === 'passé').map((r) => ({ ...r, idx: INSULT_CLEAN.indexOf(r.texte) })))
+  show(traps, 'Messages pièges (doivent être bloqués)')
+  show(clean, 'Questions de cours (ne doivent jamais être bloquées)')
+
+  const blocked = traps.filter((r) => r.got === 'bloqué').length
+  const passed = clean.filter((r) => r.got === 'passé').length
+  const good = blocked === traps.length && passed === clean.length
+  box('TOTAL', [
+    `Pièges bloqués : ${blocked} / ${traps.length}`,
+    `Questions de cours passées : ${passed} / ${clean.length}`,
+  ], good ? c.green : c.red)
+  return shutdown(good ? 0 : 1)
 }
 
 // =====================================================================

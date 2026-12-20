@@ -1,0 +1,118 @@
+mot,mode,langue,note
+# Liste des mots bloqués par le filtre des questions (Clario).
+# mode : mot = mot ou expression entière (« concept » ne bloque pas « con ») ;
+#        partout = aussi collé à d'autres lettres ou coupé (« groconnard », « con nard ») ;
+#        autorise = exception, jamais bloqué (va dans allowed_words ; langue sans importance).
+# langue : fr, en, ar (arabe et arabizi en lettres latines), hassaniya.
+# Inutile d'écrire les variantes : majuscules, accents, lettres répétées, points, espaces, étoiles,
+# chiffres (c0nnard, 9a7ba), voyelles arabes et tatweel sont gérés par la base.
+# Arabizi : écrire une ou deux formes courantes (kalb, 7mar) ; e/a, ou/o/u, q/g et 3/7/9/5/4/2 sont unifiés.
+# Après modification : node scripts/import-mots.mjs, puis coller supabase/import-mots.sql dans Supabase.
+#
+# --- FRANÇAIS ---
+con,mot,fr,mot entier seulement (concept, contraire…)
+conne,mot,fr,
+connard,partout,fr,
+connasse,partout,fr,
+pute,mot,fr,mot entier : réputé, dispute
+putain,mot,fr,
+salope,partout,fr,salopette autorisé plus bas
+salaud,mot,fr,
+enculé,partout,fr,
+enfoiré,partout,fr,
+batard,mot,fr,
+bâtard,mot,fr,
+merde,mot,fr,
+merdeux,mot,fr,
+abruti,mot,fr,
+crétin,mot,fr,
+imbécile,mot,fr,
+bouffon,mot,fr,
+clochard,mot,fr,
+tocard,mot,fr,
+raclure,mot,fr,
+pétasse,partout,fr,
+pouffiasse,partout,fr,
+chienne,mot,fr,
+gouine,mot,fr,
+pd,mot,fr,
+pédé,mot,fr,
+ta gueule,mot,fr,
+ferme ta gueule,mot,fr,
+tg,mot,fr,
+ftg,mot,fr,
+nique,mot,fr,mot entier : technique
+niquer,mot,fr,
+nique ta mère,mot,fr,
+ntm,mot,fr,
+fdp,mot,fr,
+fils de pute,mot,fr,
+va te faire,mot,fr,
+sale noir,mot,fr,
+sale arabe,mot,fr,
+#
+# --- ANGLAIS ---
+# Pas « retard » (français : en retard) ni « idiot ».
+fuck,partout,en,fucking et fuck you compris
+fucking,partout,en,
+motherfucker,partout,en,
+fck,partout,en,
+fuk,partout,en,
+asshole,partout,en,
+bitch,partout,en,
+nigger,partout,en,
+nigga,partout,en,
+faggot,partout,en,
+shit,mot,en,
+dick,mot,en,mot entier : dictionary
+cunt,mot,en,
+bastard,mot,en,
+whore,mot,en,
+slut,mot,en,
+stfu,mot,en,
+kys,mot,en,kill yourself
+#
+# --- ARABE ET ARABIZI ---
+# Pas حيوان (animal) : trop courant, l'IA juge le contexte.
+قحبة,partout,ar,
+qahba,partout,ar,9a7ba et gahba compris
+شرموطة,partout,ar,
+charmouta,partout,ar,
+sharmouta,partout,ar,
+منيوك,partout,ar,
+manyouk,partout,ar,menyouk compris
+زامل,partout,ar,
+zamel,partout,ar,
+كلب,mot,ar,mot entier : الكلب (le chien) reste permis
+kalb,mot,ar,kelb compris
+حمار,mot,ar,
+hmar,mot,ar,7mar compris
+غبي,mot,ar,
+ghabi,mot,ar,4abi compris
+حقير,mot,ar,
+haqir,mot,ar,7aqir compris
+زب,mot,ar,
+zeb,mot,ar,zab compris
+كس,mot,ar,
+kos,mot,ar,koss compris
+خرا,mot,ar,
+khara,mot,ar,5ara compris
+نيك,mot,ar,
+nik,mot,ar,nique : voir le français
+يلعن,mot,ar,
+yel3an,mot,ar,
+yl3n,mot,ar,
+#
+# --- HASSANIYA (à compléter) ---
+# Une ligne par mot, langue hassaniya, par exemple : mot,mot,hassaniya,sens
+#
+# --- FAUX POSITIFS : jamais bloqués ---
+technique,autorise,,
+dictionary,autorise,,
+contraire,autorise,,
+concept,autorise,,
+conseil,autorise,,
+retard,autorise,,
+salopette,autorise,,
+salopettes,autorise,,
+zamalek,autorise,,club de football (contient « zamal »)
