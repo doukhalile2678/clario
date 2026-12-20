@@ -21,6 +21,22 @@ export function isOffTopic(theme) {
   return kindOf(theme) === KIND_OFF
 }
 
+/**
+ * Une question peut-elle recevoir « Priorité » et la mise en avant de la 1re place ?
+ * Seulement si elle n'est pas répondue et qu'elle est « dans le sujet » ou pas encore analysée.
+ * Organisation et Hors sujet gardent leur place dans le mur, sans jamais être mises en avant.
+ */
+export function canLead(q, tags) {
+  if (!q || q.answered_at) return false
+  const kind = tags?.[q.id]?.kind
+  return kind !== KIND_ORG && kind !== KIND_OFF
+}
+
+/** Identifiant de la question mise en avant dans une liste déjà classée (ou null). */
+export function leadIdOf(list, tags) {
+  return list.find((q) => canLead(q, tags))?.id ?? null
+}
+
 /** Catégorie d'un bloc ; les anciennes analyses (« Hors sujet » en titre) restent comprises. */
 export function kindOf(theme) {
   if (theme.kind === KIND_ORG || theme.kind === KIND_OFF) return theme.kind

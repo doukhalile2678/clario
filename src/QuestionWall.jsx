@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
 import { presentIds, reactionText, scoreOf } from './reactions.js'
 import { MAX_REVEAL_STAGGER } from './analysisTiming.js'
+import { canLead, leadIdOf } from './themeUtils.js'
 
 const STEP_MS = 250          // une marche (échange avec la question juste au-dessus)
 const MAX_CLIMB_MS = 2500    // une montée complète dure au plus 2,5 s
@@ -119,7 +120,7 @@ export default function QuestionWall({
       return copy
     }), RISE_MS)
     // Devient première : couronne qui tombe, particules, double pulsation, accord
-    const leader = finalOrder.find((id) => !byId.get(id)?.answered_at)
+    const leader = finalOrder.find((id) => canLead(byId.get(id), tags))
     if (leader && ups[leader]) {
       setBurst({ id: leader, stamp })
       rankCallback.current?.('first')
@@ -183,6 +184,8 @@ export default function QuestionWall({
   }, [ranked, order, settled, reduce])
 
   const shown = order.map((id) => byId.get(id)).filter(Boolean)
+  // Mise en avant (« Priorité », couronne) : 1re question dans le sujet ou pas encore analysée
+  const leadId = leadIdOf(shown, tags)
   const n = visible.length // total réel, hors sujet compris
 
   return (
@@ -217,6 +220,7 @@ export default function QuestionWall({
                 key={q.id}
                 q={q}
                 index={i}
+                lead={q.id === leadId}
                 reduce={reduce}
                 tag={tags?.[q.id]}
                 lifted={climber === q.id}
@@ -244,7 +248,7 @@ export default function QuestionWall({
 }
 
 // ---------- Une carte du mur (motion : glisse vers sa place, jamais de saut) ----------
-function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStamp: passedIn, rise: riseIn, burst, onToggleAnswered, onHide, screen, labels, ref }) {
+function WallCard({ q, index, lead, reduce, tag, lifted, flashing: flashIn, passedStamp: passedIn, rise: riseIn, burst, onToggleAnswered, onHide, screen, labels, ref }) {
   // Masquées : la carte change de place sans signal (ni « Monte au rang », ni ↓, ni éclair)
   const calm = screen === 'masquees'
   const rise = calm ? null : riseIn
@@ -252,7 +256,6 @@ function WallCard({ q, index, reduce, tag, lifted, flashing: flashIn, passedStam
   const flashing = calm ? false : flashIn
   const scale = useMotionValue(1)
   const answered = !!q.answered_at
-  const lead = index === 0 && !answered
   const animated = screen === 'animees'
   const marked = lead && screen !== 'masquees' // « Priorité » (et couronne si animées)
   const bursting = lead && animated && !!burst
