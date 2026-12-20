@@ -170,41 +170,11 @@ const SOUNDS = {
     ;[N.C4, N.E4, N.G4].forEach((f, i) =>
       note(c, { freq: f, dur: 0.3, gain: 0.09, start: i * 0.07, attack: 0.015, cutoff: 2000 }))
   },
-  // Fin de l'analyse : 3 variantes à écouter (scripts/tests/sons.html), toutes < 0,7 s,
-  // registre médium (330 à 660 Hz), attaque lente, filtrées : ni bip aigu, ni grésillement.
-  // A « Deux notes » : mi puis la, sinus feutrés, montants
-  analyseA: (c) => {
+  // Fin de l'analyse : « deux notes », mi puis la, sinus feutrés et montants (< 0,6 s),
+  // registre médium, attaque lente, filtrés : ni bip aigu, ni grésillement.
+  analyse: (c) => {
     note(c, { freq: N.E4, dur: 0.32, gain: 0.07, attack: 0.03, cutoff: 1400 })
     note(c, { freq: N.A4, dur: 0.42, gain: 0.07, start: 0.14, attack: 0.03, cutoff: 1400 })
-  },
-  // B « Carillon feutré » : sol puis do, triangle très filtré avec une octave grave en soutien
-  analyseB: (c) => {
-    note(c, { freq: N.G4, type: 'triangle', dur: 0.3, gain: 0.06, attack: 0.025, cutoff: 1100 })
-    note(c, { freq: N.C5, type: 'triangle', dur: 0.45, gain: 0.06, start: 0.15, attack: 0.025, cutoff: 1100 })
-    note(c, { freq: N.C4, dur: 0.5, gain: 0.04, start: 0.15, attack: 0.05, cutoff: 800 })
-  },
-  // C « Bulle » : une seule note qui glisse doucement de mi à la, puis s'éteint
-  analyseC: (c) => {
-    const t = c.currentTime
-    const osc = c.createOscillator()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(N.E4, t)
-    osc.frequency.exponentialRampToValueAtTime(N.A4, t + 0.12)
-    const filter = c.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = 1300
-    const amp = c.createGain()
-    amp.gain.setValueAtTime(0, t)
-    amp.gain.linearRampToValueAtTime(0.08, t + 0.04)
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.5)
-    osc.connect(filter).connect(amp).connect(bus.input)
-    osc.start(t)
-    osc.stop(t + 0.55)
-  },
-  // Ancien son (pour comparer sur la page de test seulement)
-  ancien: (c) => {
-    note(c, { freq: N.G5, dur: 0.26, gain: 0.07, attack: 0.01, cutoff: 3000 })
-    note(c, { freq: N.C6, dur: 0.3, gain: 0.07, start: 0.13, attack: 0.01, cutoff: 3000 })
   },
   // bouton « Tester le son » : une réaction, puis le son de fin d'analyse
   test: (c) => {
@@ -213,8 +183,8 @@ const SOUNDS = {
   },
 }
 
-// Son de fin d'analyse retenu (variantes : analyseA, analyseB, analyseC)
-export const ANALYSIS_SOUND = 'analyseA'
+// Son de fin d'analyse (à écouter : scripts/tests/sons.html, en local)
+export const ANALYSIS_SOUND = 'analyse'
 // Les sons de classement (marches, montée, 1re place) qui suivent une analyse sont coupés :
 // le mur se réordonne d'un coup, ce serait une cascade de notes.
 const QUIET_SOUNDS = new Set(['step', 'rise', 'first'])

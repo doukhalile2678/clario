@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Clario · sons de fin d'analyse</title>
+  <title>Clario · son de fin d’analyse</title>
   <!-- Page locale seulement (npm.cmd run dev, puis http://localhost:5173/scripts/tests/sons.html).
        Elle utilise le vrai moteur de son de l'appli (src/sound.js) : même filtre, réverbération, volume. -->
   <style>
@@ -16,7 +16,6 @@
     .row span { color: #55605a; font-size: 14px; }
     button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #17251f; background: #fff; cursor: pointer; }
     button.sim { background: #c9f36a; border-color: #c9f36a; }
-    .old { opacity: .75; }
     label { display: block; margin: 24px 0 6px; font-weight: 600; }
     input[type=range] { width: 100%; }
   </style>
@@ -25,14 +24,8 @@
   <h1>Son de fin d'analyse</h1>
   <p class="hint">« Écouter » joue le son seul. « Analyse » simule la vraie séquence : 2 s de silence (l'IA lit les questions), puis le son.</p>
 
-  <div class="row"><div><b>A · Deux notes</b><span>mi puis la, sinus feutrés, montants (0,56 s)</span></div>
-    <button data-play="analyseA">Écouter</button><button class="sim" data-sim="analyseA">Analyse</button></div>
-  <div class="row"><div><b>B · Carillon feutré</b><span>sol puis do, plus rond, une note grave en soutien (0,6 s)</span></div>
-    <button data-play="analyseB">Écouter</button><button class="sim" data-sim="analyseB">Analyse</button></div>
-  <div class="row"><div><b>C · Bulle</b><span>une seule note qui glisse de mi à la (0,5 s)</span></div>
-    <button data-play="analyseC">Écouter</button><button class="sim" data-sim="analyseC">Analyse</button></div>
-  <div class="row old"><div><b>Ancien son</b><span>pour comparer (sans le souffle de l'attente)</span></div>
-    <button data-play="ancien">Écouter</button></div>
+  <div class="row"><div><b>Deux notes</b><span>mi puis la, sinus feutrés, montants (0,56 s)</span></div>
+    <button data-play="analyse">Écouter</button><button class="sim" data-sim="analyse">Analyse</button></div>
 
   <label for="vol">Volume · <output id="out"></output></label>
   <input id="vol" type="range" min="0" max="1" step="0.05" />
