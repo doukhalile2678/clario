@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ClarioLogo from './ClarioLogo.jsx'
 import GoogleButton from './GoogleButton.jsx'
-import LandingHero, { goToCreate } from './LandingHero.jsx'
+import LandingHero, { CREATE_INPUT_ID, RotatingWord, goToCreate, useCreateRoom } from './LandingHero.jsx'
 import { PHONE_FRAMES, ZOOMS } from './landingShots.js'
+import { PHONE_SHOTS } from './landingPhoneShots.js'
 import { useReducedMotionPref, useReveal, useScene, useSectionSpy } from './landingMotion.js'
 import { continueWithGoogle } from './googleAuth.js'
 import { authErrorMessage } from './authErrors.js'
@@ -26,7 +27,7 @@ function goToCode(e) {
 }
 
 /** Barre du haut, collante ; menu ☰ au téléphone. */
-function LandingNav() {
+function LandingNav({ phone = false }) {
   const [small, setSmall] = useState(false)
   const [open, setOpen] = useState(false)
   const here = useSectionSpy(SECTIONS)
@@ -60,7 +61,8 @@ function LandingNav() {
       <div className="lp-navright">
         <a className="lp-login lp-login-st" href="#rejoindre" onClick={goToCode}>Je suis étudiant</a>
         <Link className="lp-login" to="/prof">Mes salles</Link>
-        <a className="lp-btn lp-nav-cta" href="#haut" onClick={goToCreate}>Créer ma salle <span aria-hidden="true">↗</span></a>
+        {/* Téléphone : un seul bouton principal, sous le titre (pas dans la barre du haut) */}
+        {!phone && <a className="lp-btn lp-nav-cta" href="#haut" onClick={goToCreate}>Créer ma salle <span aria-hidden="true">↗</span></a>}
         <button
           ref={burger}
           type="button"
@@ -76,10 +78,20 @@ function LandingNav() {
       <nav className="lp-m-menu" id="lp-menu" aria-label="Menu" hidden={!open}>
         <a href="#rejoindre" onClick={(e) => { close(); goToCode(e) }}><b>Je suis étudiant</b><small>J’ai un code de salle</small></a>
         <Link to="/prof" onClick={close}><b>Mes salles</b><small>Je suis enseignant</small></Link>
-        <a href="#prof" onClick={close}>Pour les profs</a>
-        <a href="#etudiants" onClick={close}>Pour les étudiants</a>
-        <a href="#comment" onClick={close}>Comment ça marche</a>
-        <a href="#compte" onClick={close}>Avec ou sans compte</a>
+        {phone ? (
+          <>
+            <a href="#comment" onClick={close}>Comment ça marche</a>
+            <a href="#prof" onClick={close}>Ce que voit le prof</a>
+            <a href="#etudiants" onClick={close}>Ce que voit l’étudiant</a>
+          </>
+        ) : (
+          <>
+            <a href="#prof" onClick={close}>Pour les profs</a>
+            <a href="#etudiants" onClick={close}>Pour les étudiants</a>
+            <a href="#comment" onClick={close}>Comment ça marche</a>
+            <a href="#compte" onClick={close}>Avec ou sans compte</a>
+          </>
+        )}
       </nav>
     </header>
   )
@@ -224,7 +236,7 @@ const FAQ = [
  * Le prof crée sa salle en haut (vrai parcours, LandingHero) ; l'étudiant tape son code plus bas.
  * `join` = le parcours étudiant existant : { code, setCode, busy, error, setError, submit }
  */
-export default function Landing({ join }) {
+function LandingDesktop({ join }) {
   const root = useRef(null)
   const calm = useReducedMotionPref()
   useReveal(root, calm)
@@ -388,6 +400,137 @@ export default function Landing({ join }) {
         <span>L’IA qui aide la classe à se comprendre.</span>
         <nav className="lp-foot-links" aria-label="Liens du bas de page">
           <a href="#rejoindre" onClick={goToCode}>Étudiants</a>
+          <Link to="/prof/connexion">Enseignants</Link>
+          <Link to="/confidentialite">Confidentialité</Link>
+          <a href={`mailto:${CONTACT_EMAIL}`}>Nous écrire</a>
+        </nav>
+      </footer>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Téléphone (≤ 600 px) : une landing pensée pour le téléphone, pas la version ordinateur rétrécie.
+// Un seul bouton principal (sous le titre), 3 étapes, une capture de téléphone par section, le code.
+// La version ordinateur (LandingDesktop) n'est pas rendue à ces largeurs.
+// ---------------------------------------------------------------------------------------------------
+const PHONE_QUERY = '(max-width: 600px)'
+
+function usePhoneLayout() {
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(PHONE_QUERY).matches)
+  useEffect(() => {
+    const m = window.matchMedia?.(PHONE_QUERY)
+    if (!m) return undefined
+    const on = () => setPhone(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return phone
+}
+
+/**
+ * Landing (docs/maquettes-v3/landing-animee.html), toujours claire ; version téléphone à part.
+ * `join` = le parcours étudiant existant : { code, setCode, busy, error, setError, submit }
+ */
+export default function Landing({ join }) {
+  return usePhoneLayout() ? <LandingPhone join={join} /> : <LandingDesktop join={join} />
+}
+
+/** Un écran de l'appli pris sur téléphone (jamais une capture d'ordinateur), dans un cadre simple ; légende facultative. */
+function PhoneShot({ shot }) {
+  return (
+    <figure className="lpm-shot" data-rv>
+      <div className="lpm-frame">
+        <img src={shot.src} width={shot.width} height={shot.height} alt={shot.alt} loading="lazy" decoding="async" />
+      </div>
+      {shot.caption && <figcaption>{shot.caption}</figcaption>}
+    </figure>
+  )
+}
+
+const PHONE_STEPS = [
+  ['Vous', 'Écrivez le nom du cours : le QR code s’affiche.'],
+  ['Les étudiants', 'Ils scannent, sans compte ni nom, et disent quand ils bloquent.'],
+  ['Ensemble', 'Vous voyez où ça coince et reprenez au bon endroit.'],
+]
+
+function LandingPhone({ join }) {
+  const root = useRef(null)
+  const calm = useReducedMotionPref()
+  useReveal(root, calm)
+  const { titre, setTitre, busy, error, setError, inputRef, submit } = useCreateRoom()
+
+  useEffect(() => {
+    document.body.classList.add('landing-body')
+    return () => document.body.classList.remove('landing-body')
+  }, [])
+
+  return (
+    <div className="lp lpm" ref={root}>
+      <LandingNav phone />
+      <main>
+        <section className="lp-wrap lpm-hero" id="haut">
+          <h1>
+            <span className="lp-sr">Sachez quand votre amphi doute, a une question, décroche, est perdu ou a compris.</span>
+            <span className="lp-h1-vis" aria-hidden="true">
+              <span className="lp-h1-start">Sachez quand votre amphi</span>
+              <RotatingWord calm={calm} />
+            </span>
+          </h1>
+          <p className="lpm-lede">Vos étudiants signalent, sans se montrer, quand ils bloquent. L’IA fait remonter l’essentiel.</p>
+          <form className="lpm-create" onSubmit={submit} noValidate>
+            <label className="lpm-label" htmlFor={CREATE_INPUT_ID}>Nom du cours</label>
+            <input
+              ref={inputRef}
+              id={CREATE_INPUT_ID}
+              type="text"
+              dir="auto"
+              maxLength={200}
+              autoComplete="off"
+              enterKeyHint="go"
+              aria-describedby="lp-create-msg"
+              aria-invalid={error ? true : undefined}
+              placeholder="Ex. : Biologie L1"
+              value={titre}
+              onChange={(e) => { setTitre(e.target.value); if (error) setError('') }}
+              disabled={busy}
+            />
+            <button type="submit" className="lp-btn" disabled={busy}>
+              {busy ? 'Ouverture…' : <>Créer ma salle <span aria-hidden="true">→</span></>}
+            </button>
+          </form>
+          <p id="lp-create-msg" className={`lpm-msg${error ? ' is-error' : ''}`} role={error ? 'alert' : 'status'} aria-live="polite">
+            {error || 'Gratuit, sans compte. Votre QR code s’affiche tout de suite.'}
+          </p>
+          <a className="lpm-st-link" href="#rejoindre" onClick={goToCode}>Étudiant ? Entre ton code</a>
+        </section>
+
+        <section className="lp-wrap lpm-section" id="comment">
+          <h2 data-rv>Comment ça marche</h2>
+          <ol className="lpm-steps" data-rv>
+            {PHONE_STEPS.map(([who, what]) => <li key={who}><b>{who}</b><span>{what}</span></li>)}
+          </ol>
+          <PhoneShot shot={PHONE_SHOTS.qr} />
+        </section>
+
+        <section className="lp-wrap lpm-section" id="prof">
+          <h2 data-rv>Ce que vous voyez</h2>
+          <p className="lpm-p" data-rv>La part d’étudiants perdus, en direct, et leurs questions rangées par l’IA, du thème le plus urgent au moins urgent.</p>
+          <PhoneShot shot={PHONE_SHOTS.prof} />
+        </section>
+
+        <section className="lp-wrap lpm-section" id="etudiants">
+          <h2 data-rv>Ce que voit l’étudiant</h2>
+          <p className="lpm-p" data-rv>Un grand bouton « Je suis perdu » et ses questions, sans son nom. Il est prévenu quand vous répondez.</p>
+          <PhoneShot shot={PHONE_SHOTS.etudiant} />
+        </section>
+
+        <JoinSection join={join} />
+      </main>
+
+      <footer className="lp-wrap lpm-footer">
+        <a className="lp-brand" href="#haut" aria-label="Clario AI, haut de la page"><ClarioLogo size={21} /></a>
+        <nav className="lpm-foot-links" aria-label="Liens du bas de page">
           <Link to="/prof/connexion">Enseignants</Link>
           <Link to="/confidentialite">Confidentialité</Link>
           <a href={`mailto:${CONTACT_EMAIL}`}>Nous écrire</a>

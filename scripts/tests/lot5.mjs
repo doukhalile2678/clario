@@ -5,6 +5,7 @@
 // titre immobile quand le mot change et mot toujours dans sa colonne ; animations réduites ; liens ;
 // menu ☰ ; code étudiant (messages, vrai parcours, lien collé) ; « Créer ma salle » → QR en 1 champ + 1 clic ;
 // redirections (prof → Mes salles, étudiant → sa salle, /?code= → la salle) ; images (taille, chargement).
+// Sous 600 px, c'est la version téléphone (vérifiée en détail par landing-tel.mjs).
 import { sleep } from './chrome.mjs'
 import { createAudit, WIDTHS as ALL, HEIGHT } from './audit.mjs'
 import { PROF, STUDENT, R1 } from './fake-supabase.mjs'
@@ -21,6 +22,7 @@ const waitFor = async (p, expr, ms = 8000) => {
 }
 /** Fait défiler toute la page pour que chaque bloc apparaisse, puis revient en haut. */
 async function revealAll(p, width) {
+  await waitFor(p, `!!document.querySelector('.lp [data-rv]')`, 20000)   // démarrage à froid de Vite
   const vh = HEIGHT(width)
   const total = await p.eval('document.documentElement.scrollHeight')
   for (let y = 0; y < total; y += Math.round(vh * 0.6)) { await p.eval(`scrollTo(0, ${y})`); await sleep(160) }
@@ -67,7 +69,7 @@ for (const width of [1440, 390, 320]) {
     samples.push(await p.eval(`(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height), Math.round(b.left)] }
       const box = document.querySelector('.lp-h1-vis').getBoundingClientRect()
       const over = [...document.querySelectorAll('.lp-rot-w')].some((w) => w.getBoundingClientRect().right > box.right + 1)
-      return { h1: r('.lp-h1-vis'), start: r('.lp-h1-start'), lede: r('.lp-lede'), form: r('.lp-create'), gauge: r('.lp-rot-g'), word: document.querySelector('.lp-rot-w.in, .lp-rot-w:not(.out)')?.textContent, over } })()`))
+      return { h1: r('.lp-h1-vis'), start: r('.lp-h1-start'), lede: r('.lp-lede, .lpm-lede'), form: r('.lp-create, .lpm-create'), gauge: r('.lp-rot-g'), word: document.querySelector('.lp-rot-w.in, .lp-rot-w:not(.out)')?.textContent, over } })()`))
     words.add(samples.at(-1).word)
     await sleep(900)
   }
@@ -88,7 +90,7 @@ for (const width of [1280, 390]) {
     motion: document.querySelector('.lp').classList.contains('lp-motion'), hero: document.querySelectorAll('.lp-frames img').length,
     words: document.querySelectorAll('.lp-rot-w').length, placeholder: document.getElementById('lp-matiere').placeholder })`)
   const w1 = await text(p, '.lp-rot')
-  check(r.running === 0 && r.hidden === 0 && !r.motion && r.words === 1 && w0 === w1 && r.hero === 1,
+  check(r.running === 0 && r.hidden === 0 && !r.motion && r.words === 1 && w0 === w1 && r.hero === (width > 600 ? 1 : 0),
     `Animations réduites ${width} px : rien ne bouge (${r.running} animation, mot « ${w1} » fixe, ${r.hidden} bloc caché, ${r.hero} image du prof, exemple « ${r.placeholder} »)`)
   await audit(p, `landing-animations-reduites-${width}`, width)
   await p.shot(`${OUT}/landing-animations-reduites-${width}.png`)
@@ -174,13 +176,13 @@ for (const width of [390, 1280]) {
 // --- « Créer ma salle » : 1 champ + 1 clic jusqu'au QR (vrai parcours) -----------------------------
 for (const width of [1280, 390]) {
   const p = await open('/', { width, user: null })
-  await tap(p, '.lp-create button', 600)
+  await tap(p, '.lp-create button, .lpm-create button', 600)
   const empty = await text(p, '#lp-create-msg')
   check(/Écrivez d’abord le nom de votre cours/.test(empty) && (await p.eval(`document.activeElement?.id === 'lp-matiere'`)), `Créer ${width} px, champ vide : « ${empty} », le champ est sélectionné`)
   if (width === 390) { await audit(p, 'landing-creer-vide-390', 390); await p.shot(`${OUT}/landing-creer-vide-390.png`) }
-  const fields = await p.eval(`document.querySelectorAll('.lp-create input').length`)
+  const fields = await p.eval(`document.querySelectorAll('.lp-create input, .lpm-create input').length`)
   await typeInto(p, 'lp-matiere', 'Test lot 5')
-  await tap(p, '.lp-create button', 300)
+  await tap(p, '.lp-create button, .lpm-create button', 300)
   const qr = await waitFor(p, `!!document.querySelector('.pv-qr-full')`, 10000)
   const room = p.fake.state.rooms.find((r) => r.titre === 'Test lot 5')
   check(fields === 1 && qr && !!room, `Créer ${width} px : 1 champ + 1 clic → QR plein écran (${await path(p)}, salle « ${room?.titre} », code ${room?.code ?? '—'})`)

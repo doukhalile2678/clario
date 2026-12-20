@@ -36,7 +36,7 @@ const BUBBLES = [
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** Mot qui change dans le titre, lettre par lettre. Rien autour ne bouge (hauteur fixe, mot posé par-dessus). */
-function RotatingWord({ calm }) {
+export function RotatingWord({ calm }) {
   const [list, setList] = useState([{ i: 0, key: 0, state: 'on' }])
   const [bar, setBar] = useState(calm ? 0 : -1)
   const ref = useRef(null)
@@ -178,44 +178,9 @@ function HeroShot({ calm }) {
  * séance, puis l'écran du QR. Aucun écran intermédiaire. Le compte Google se fait plus tard.
  */
 export default function LandingHero() {
-  const navigate = useNavigate()
   const calm = useReducedMotionPref()
-  const [titre, setTitre] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const inputRef = useRef(null)
+  const { titre, setTitre, busy, error, setError, inputRef, submit } = useCreateRoom()
   const [placeholder, stopTyping] = useTypedPlaceholder(calm)
-
-  async function submit(e) {
-    e.preventDefault()
-    const name = titre.replace(/\s+/g, ' ').trim()
-    if (busy) return
-    // Champ vide : le bouton reste le bouton principal ; on montre ce qu'il manque
-    if (!name) {
-      setError('Écrivez d’abord le nom de votre cours.')
-      inputRef.current?.focus()
-      return
-    }
-    setBusy(true)
-    setError('')
-    // Pendant la création, l'adresse / ne doit pas renvoyer vers « Mes salles »
-    setCreatingRoom(true)
-    let target = null
-    try {
-      await startTrial()
-      const { room, error: createError } = await createRoom(name)
-      if (createError) throw new Error(createError)
-      const startError = await startSession(room.id)
-      // Salle créée mais séance pas démarrée : sa page, avec « Démarrer la séance »
-      target = startError ? profRoomPath(room.id) : sessionPath(room.id)
-    } catch (err) {
-      setError(authErrorMessage(err))
-      setBusy(false)
-    }
-    if (target) navigate(target)
-    // Après le changement de page seulement (sinon / redirigerait vers « Mes salles »)
-    setTimeout(() => setCreatingRoom(false), 0)
-  }
 
   return (
     <section className="lp-wrap lp-hero" id="haut">
@@ -270,4 +235,49 @@ export default function LandingHero() {
       <HeroShot calm={calm} />
     </section>
   )
+}
+
+/**
+ * Le vrai parcours « Créer ma salle » (ordinateur et téléphone) : essai sans compte, salle (style
+ * Classique), séance, puis l'écran du QR. Champ vide : message, et le champ est sélectionné.
+ */
+export function useCreateRoom() {
+  const navigate = useNavigate()
+  const [titre, setTitre] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const inputRef = useRef(null)
+
+  async function submit(e) {
+    e.preventDefault()
+    const name = titre.replace(/\s+/g, ' ').trim()
+    if (busy) return
+    // Champ vide : le bouton reste le bouton principal ; on montre ce qu'il manque
+    if (!name) {
+      setError('Écrivez d’abord le nom de votre cours.')
+      inputRef.current?.focus()
+      return
+    }
+    setBusy(true)
+    setError('')
+    // Pendant la création, l'adresse / ne doit pas renvoyer vers « Mes salles »
+    setCreatingRoom(true)
+    let target = null
+    try {
+      await startTrial()
+      const { room, error: createError } = await createRoom(name)
+      if (createError) throw new Error(createError)
+      const startError = await startSession(room.id)
+      // Salle créée mais séance pas démarrée : sa page, avec « Démarrer la séance »
+      target = startError ? profRoomPath(room.id) : sessionPath(room.id)
+    } catch (err) {
+      setError(authErrorMessage(err))
+      setBusy(false)
+    }
+    if (target) navigate(target)
+    // Après le changement de page seulement (sinon / redirigerait vers « Mes salles »)
+    setTimeout(() => setCreatingRoom(false), 0)
+  }
+
+  return { titre, setTitre, busy, error, setError, inputRef, submit }
 }

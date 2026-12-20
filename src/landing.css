@@ -377,3 +377,65 @@ body.landing-body { background: #f7f7f2; }
   .lp-nav-cta span { display: none; }
   .lp-brand sup { display: none; }
 }
+
+/* =====================================================================
+   Téléphone (≤ 600 px) : landing à part (LandingPhone dans Landing.jsx), préfixe « lpm- ».
+   Marges de 20 px, titres 32–36 px, texte 16 px ; la version ordinateur n'est pas rendue ici.
+   ===================================================================== */
+.lpm .lp-wrap { width: auto; margin-inline: 20px; }
+.lpm .lp-nav { height: 64px; }
+.lpm .lp-nav.small { height: 56px; }
+.lpm section[id] { scroll-margin-top: 64px; }
+
+.lpm-hero { padding: 28px 0 0; }
+.lpm-hero h1 { margin: 0 0 16px; font: 800 clamp(32px, 9.6vw, 36px)/1.1 var(--font-title); letter-spacing: -.035em; }
+.lpm-hero .lp-rot-g { height: 6px; }
+.lpm-lede { margin: 0 0 26px; color: var(--lp-muted); font-size: 16px; line-height: 1.6; }
+.lpm-create { display: grid; gap: 10px; }
+.lpm-label { font-size: 14px; font-weight: 700; }
+.lpm-create input {
+  box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border: 1px solid #c3ccbd; border-radius: 14px; outline: 0;
+  background: #fff; color: var(--lp-ink); font: 16px var(--font-text); text-align: left;
+}
+.lpm-create input::placeholder { color: #6b756e; opacity: 1; }
+.lpm-create input:focus { border-color: var(--lp-green-dark); box-shadow: 0 0 0 3px #c9f36a99; }
+.lpm-create input[aria-invalid] { border-color: #9b2a17; }
+.lpm-create .lp-btn { width: 100%; height: 48px; min-height: 48px; border-radius: 14px; }
+.lpm-msg { min-height: 22px; margin: 10px 0 0; color: var(--lp-muted); font-size: 14px; line-height: 1.5; }
+.lpm-msg.is-error { color: #9b2a17; font-weight: 700; }
+.lpm-st-link {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font-size: 15px; font-weight: 700;
+  text-decoration: underline !important; text-decoration-color: #a9cf5c !important; text-decoration-thickness: 2px !important; text-underline-offset: 5px;
+}
+
+.lpm-section { padding: 52px 0 0; }
+.lpm h2 { margin: 0 0 14px; font: 800 32px/1.12 var(--font-title); letter-spacing: -.03em; }
+.lpm-p { margin: 0 0 26px; color: var(--lp-muted); font-size: 16px; line-height: 1.6; }
+.lpm-steps { display: grid; gap: 18px; margin: 6px 0 30px; padding: 0; list-style: none; counter-reset: lpm-step; }
+.lpm-steps li { counter-increment: lpm-step; display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 14px; font-size: 16px; line-height: 1.55; }
+.lpm-steps li::before {
+  content: counter(lpm-step); grid-row: span 2; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--lp-green); font: 800 15px/1 var(--font-text);
+}
+.lpm-steps b { font-weight: 800; }
+.lpm-steps span { color: var(--lp-muted); }
+
+/* Une capture de téléphone : l'écran entier de la largeur, prise en 320 px (304 px gardés), affichée jusqu’à 352 px, dans un cadre simple */
+.lpm-shot { display: grid; justify-items: center; gap: 12px; margin: 0; }
+.lpm-frame { width: min(100%, 360px); border: 4px solid var(--lp-ink); border-radius: 30px; background: var(--lp-ink); overflow: hidden; box-shadow: 0 18px 44px rgba(35, 51, 39, .16); }
+.lpm-frame img { display: block; width: 100%; height: auto; border-radius: 26px; }
+.lpm-shot figcaption { color: var(--lp-muted); font-size: 14px; line-height: 1.4; text-align: center; }
+
+/* « Ton prof utilise Clario ? » */
+.lpm #rejoindre { padding-top: 52px; }
+.lpm .lp-join { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 28px 20px; border-radius: 24px; }
+.lpm .lp-join h2 { margin-bottom: 10px; }
+.lpm .lp-join p { font-size: 16px; }
+.lpm .lp-join-row { flex-direction: column; }
+.lpm .lp-join input { flex: none; height: 56px; text-align: center; }
+.lpm .lp-join .lp-btn { height: 52px; }
+.lpm #lp-join-msg { font-size: 14px; }
+
+.lpm-footer { display: grid; justify-items: start; gap: 6px; padding: 40px 0 28px; color: var(--lp-muted); font-size: 14px; }
+.lpm-foot-links { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.lpm-foot-links a { display: inline-flex; align-items: center; min-height: 44px; }
