@@ -4,6 +4,7 @@ import { startTrial } from './googleAuth.js'
 import { authErrorMessage } from './authErrors.js'
 import { createRoom, profRoomPath, sessionPath, setCreatingRoom, startSession } from './profRooms.js'
 import { HERO_FRAMES } from './landingShots.js'
+import { cover, uncover } from './coverScreen.js'
 import { useScene, useReducedMotionPref } from './landingMotion.js'
 
 export const CREATE_INPUT_ID = 'lp-matiere'
@@ -215,7 +216,7 @@ export default function LandingHero() {
             disabled={busy}
           />
           <button type="submit" className="lp-btn" disabled={busy}>
-            {busy ? 'Ouverture…' : <>Créer ma salle <span aria-hidden="true">→</span></>}
+            {busy ? 'Création…' : <>Créer ma salle <span aria-hidden="true">→</span></>}
           </button>
         </form>
         {/* Hauteur réservée : le message n'insère rien dans la page */}
@@ -240,6 +241,8 @@ export default function LandingHero() {
 /**
  * Le vrai parcours « Créer ma salle » (ordinateur et téléphone) : essai sans compte, salle (style
  * Classique), séance, puis l'écran du QR. Champ vide : message, et le champ est sélectionné.
+ * Le bouton passe à « Création… », puis l'écran de transition recouvre tout jusqu'au QR (coverScreen.js) ;
+ * une étape échoue : il disparaît et la landing montre le message sous le champ.
  */
 export function useCreateRoom() {
   const navigate = useNavigate()
@@ -247,6 +250,8 @@ export function useCreateRoom() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const inputRef = useRef(null)
+  // Sortie de la landing (ou abandon) : « / » peut de nouveau mener à « Mes salles »
+  useEffect(() => () => setCreatingRoom(false), [])
 
   async function submit(e) {
     e.preventDefault()
@@ -260,8 +265,10 @@ export function useCreateRoom() {
     }
     setBusy(true)
     setError('')
-    // Pendant la création, l'adresse / ne doit pas renvoyer vers « Mes salles »
+    // Pendant la création (et tant qu'on reste ici après une erreur), / ne renvoie pas vers « Mes salles »
     setCreatingRoom(true)
+    // « Création… » se voit un instant, puis l'écran de transition (thème de l'espace prof d'emblée)
+    cover({ delay: 150, space: 'prof' })
     let target = null
     try {
       await startTrial()
@@ -271,12 +278,14 @@ export function useCreateRoom() {
       // Salle créée mais séance pas démarrée : sa page, avec « Démarrer la séance »
       target = startError ? profRoomPath(room.id) : sessionPath(room.id)
     } catch (err) {
+      uncover({ cancelled: true })
       setError(authErrorMessage(err))
       setBusy(false)
+      return
     }
-    if (target) navigate(target)
-    // Après le changement de page seulement (sinon / redirigerait vers « Mes salles »)
-    setTimeout(() => setCreatingRoom(false), 0)
+    // Sous l'écran de transition (tout de suite, même si tout a été très vite) ; il s'efface sur le QR
+    cover({ space: 'prof' })
+    navigate(target)
   }
 
   return { titre, setTitre, busy, error, setError, inputRef, submit }

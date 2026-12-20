@@ -2262,3 +2262,12 @@ body.prof .themes-empty { color: var(--muted); }
   .chips .chip, .react-btn { min-width: 44px; }
   a.discreet { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* Écran de transition (« Créer ma salle », « Démarrer », « Créer une salle ») : opaque dès sa première
+   image, au-dessus de tout (popover) ; il s'efface seulement par-dessus l'écran d'arrivée (opaque lui aussi). */
+.cover-screen {
+  z-index: 2147483000; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  color: var(--text); overflow: hidden;
+}
+.cover-screen.is-leaving { opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cover-screen.is-leaving { transition: none; } }

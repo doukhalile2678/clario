@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AuthNotice, RequireProf, useAuth, useProf, useProfHome } from './auth.jsx'
@@ -11,7 +11,8 @@ import PrivacyPage from './Privacy.jsx'
 import Logo from './Logo.jsx'
 import usePageTitle from './pageTitle.js'
 import { applyTheme, spaceOfPath } from './theme.js'
-import { BootScreen } from './ClarioLogo.jsx'
+import { BootScreen, ClarioLoader } from './ClarioLogo.jsx'
+import { useCover } from './coverScreen.js'
 
 // Le navigateur ne remet pas lui-même le défilement : chaque nouvelle page s'ouvre en haut
 if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
@@ -127,8 +128,8 @@ export default function App() {
     if (goHome && location.pathname.replace(/\/+$/, '') === '/prof') homeReached()
   }, [goHome, location.pathname, homeReached])
   // Vérification en cours (prof qui ouvre le site) : écran de chargement, sans montrer la landing
-  if (redirect?.wait) return <BootScreen />
-  if (redirect) return <Navigate to={redirect.to} state={redirect.state} replace />
+  if (redirect?.wait) return <><BootScreen /><CoverScreen /></>
+  if (redirect) return <><Navigate to={redirect.to} state={redirect.state} replace /><CoverScreen /></>
   return (
     <>
       {/* Message du retour de Google (salle ajoutée, annulation…), sur n'importe quelle page */}
@@ -138,7 +139,30 @@ export default function App() {
           <AppRoutes location={location} />
         </Page>
       </AnimatePresence>
+      <CoverScreen />
     </>
+  )
+}
+
+/**
+ * Écran de transition (coverScreen.js) : fond uni + « C » animé, comme l'écran de chargement.
+ * Dans la couche du dessus du navigateur (popover) : il passe aussi devant une fenêtre ouverte
+ * (« Créer une salle »). Sans popover (vieux navigateur) : simple calque fixe tout en haut.
+ */
+function CoverScreen() {
+  const { shown, leaving } = useCover()
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el?.showPopover && !el.matches(':popover-open')) {
+      try { el.showPopover() } catch { /* déjà affiché */ }
+    }
+  }, [shown])
+  if (!shown) return null
+  return (
+    <div ref={ref} popover="manual" className={`boot cover-screen${leaving ? ' is-leaving' : ''}`} role="status" aria-label="Préparation de votre salle…" aria-busy="true">
+      <ClarioLoader />
+    </div>
   )
 }
 

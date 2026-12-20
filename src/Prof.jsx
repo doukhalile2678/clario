@@ -14,6 +14,7 @@ import {
   createRoom, defaultStyleOf, fetchAll, profRoomPath, resumeSession, roomStats, sessionPath, startSession,
 } from './profRooms.js'
 import { trialExpired } from './useAnalysisStatus.js'
+import { cover, uncover } from './coverScreen.js'
 
 // ---------- /prof/connexion : Google (un cours sans compte se crée sur la landing) ----------
 export function ProfLoginPage() {
@@ -158,9 +159,15 @@ export function DashboardPage() {
     if (busy) return
     setError('')
     setBusy(room.id)
+    // « Démarrage… » un instant, puis l'écran de transition jusqu'au QR (coverScreen.js)
+    cover({ delay: 150 })
     const problem = await startSession(room.id)
-    setBusy('')
-    if (problem) return setError(problem)
+    if (problem) {
+      uncover({ cancelled: true })
+      setBusy('')
+      return setError(problem)
+    }
+    cover() // tout de suite, même si le démarrage a été très rapide
     navigate(sessionPath(room.id))
   }
 
@@ -311,15 +318,18 @@ function CreateRoomDialog({ open, onClose, defaultStyle }) {
     if (!clean || busy) return
     setBusy(true)
     setError('')
+    // « Création… » un instant, puis l'écran de transition (au-dessus de cette fenêtre) jusqu'au QR
+    cover({ delay: 150 })
     const { room, error: createError } = await createRoom(clean, style)
     if (createError) {
+      uncover({ cancelled: true })
       setBusy(false)
       return setError(createError)
     }
     const problem = await startSession(room.id, subject)
-    setBusy(false)
-    onClose()
-    // Séance démarrée : le QR en grand ; sinon la salle, qui affiche le problème au démarrage
+    // Séance démarrée : le QR en grand ; sinon la salle, qui affiche le problème au démarrage.
+    // La fenêtre et « Mes salles » partent sous l'écran de transition (jamais revus en chemin).
+    cover()
     navigate(problem ? profRoomPath(room.id) : sessionPath(room.id))
   }
 

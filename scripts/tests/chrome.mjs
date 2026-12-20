@@ -85,6 +85,8 @@ export async function launch({ port = 9300 + Math.floor(Math.random() * 500) } =
       errors,
       send: (method, params) => send(method, params, s),
       eval: evaluate,
+      /** Événements du navigateur pour cette page (ex. Page.screencastFrame) ; renvoie le désabonnement. */
+      onEvent(fn) { const h = (m) => { if (m.sessionId === s && m.method) fn(m) }; listeners.add(h); return () => listeners.delete(h) },
       async goto(url, wait = 1500) { await send('Page.navigate', { url }, s); await sleep(wait) },
       async addInitScript(source) { await send('Page.addScriptToEvaluateOnNewDocument', { source }, s) },
       async click(selector, wait = 400) {

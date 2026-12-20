@@ -496,7 +496,7 @@ function LandingPhone({ join }) {
               disabled={busy}
             />
             <button type="submit" className="lp-btn" disabled={busy}>
-              {busy ? 'Ouverture…' : <>Créer ma salle <span aria-hidden="true">→</span></>}
+              {busy ? 'Création…' : <>Créer ma salle <span aria-hidden="true">→</span></>}
             </button>
           </form>
           <p id="lp-create-msg" className={`lpm-msg${error ? ' is-error' : ''}`} role={error ? 'alert' : 'status'} aria-live="polite">

@@ -10,6 +10,7 @@ import { useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
 import { endSession as endRoomSession, pauseSession, profRoomPath, resumeSession, sessionPath, startSession } from './profRooms.js'
 import Logo from './Logo.jsx'
+import { cover, uncover, uncoverWhenPainted } from './coverScreen.js'
 
 /**
  * Réactions de la salle (réglages du prof) : enregistrées par le serveur, puis les
@@ -58,6 +59,8 @@ function useProfRoom(id) {
 }
 
 function RoomMessage({ text, error }) {
+  // Salle introuvable après « Démarrer » : l'écran de transition laisse voir le message
+  useEffect(() => (error ? uncoverWhenPainted() : undefined), [error])
   return (
     <main className="page">
       {/* Écran de chargement : le logo se dessine une fois */}
@@ -96,6 +99,8 @@ function RoomView({ room, onRoomChange }) {
   nudgeRef.current = nudge
   const [starting, setStarting] = useState(false)
   const [actionError, setActionError] = useState('')
+  // Arrivée ici après « Créer une salle » sans séance démarrée : l'écran de transition s'efface sur la salle
+  useEffect(() => (loaded ? uncoverWhenPainted() : undefined), [loaded])
 
   // Séance dépliée dans l'historique : ?seance=ID (« aucune » = tout replié ; absent = la plus récente)
   const [params, setParams] = useSearchParams()
@@ -113,10 +118,16 @@ function RoomView({ room, onRoomChange }) {
   async function start(subject) {
     setStarting(true)
     setActionError('')
+    // Comme « Démarrer » dans Mes salles : écran de transition jusqu'au QR
+    cover({ delay: 150 })
     const problem = await startSession(room.id, subject)
-    setStarting(false)
-    if (problem) return setActionError(problem)
+    if (problem) {
+      uncover({ cancelled: true })
+      setStarting(false)
+      return setActionError(problem)
+    }
     nudge('sessions')
+    cover()
     navigate(sessionPath(room.id))
   }
 

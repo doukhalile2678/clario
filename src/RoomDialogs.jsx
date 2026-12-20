@@ -6,6 +6,7 @@ import { openPrintQr } from './PrintQr.jsx'
 import { deleteRoom, renameRoom } from './profRooms.js'
 import { STYLES } from './reactions.js'
 import { useRoomPresence } from './presence.js'
+import { uncoverWhenPainted } from './coverScreen.js'
 
 const STYLE_HINTS = { sobre: 'Des mots, sans émoji', classique: 'Émojis et compteurs', anime: 'Émojis en mouvement' }
 
@@ -130,6 +131,8 @@ export function QrFull({ code, count = null, fresh = false, onClose, onStart }) 
     ref.current?.querySelector('button')?.focus({ preventScroll: true })
     return () => document.removeEventListener('keydown', onKey)
   }, [])
+  // Arrivée après « Créer ma salle » / « Démarrer » : l'écran de transition s'efface sur le QR
+  useEffect(() => uncoverWhenPainted(ref.current), [])
 
   return (
     <div

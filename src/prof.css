@@ -407,8 +407,10 @@ li.is-done > span:first-child { color: var(--muted); }
 /* QR en grand */
 .pv-qr-full {
   position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh;
-  padding: 24px; box-sizing: border-box; background: var(--bg); cursor: zoom-out; animation: pv-fade .18s ease-out;
+  padding: 24px; box-sizing: border-box; background: var(--bg); cursor: zoom-out;
 }
+/* Fond opaque dès la première image (jamais la page d’avant derrière) : seul le contenu apparaît en fondu */
+.pv-qr-full > * { animation: pv-fade .18s ease-out; }
 .pv-qr-full.is-fresh { cursor: default; gap: 2.4vh; }
 .pv-qr-big { width: min(64vh, 86vw); aspect-ratio: 1; box-sizing: border-box; padding: 1.2vh; border-radius: 28px; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); }
 .pv-qr-full.is-fresh .pv-qr-big { width: min(54vh, 86vw); }
@@ -581,7 +583,7 @@ li.is-done > span:first-child { color: var(--muted); }
 
 /* ---------- Mouvements réduits ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .pv-am-root, .pv-am-sub, .pv-toast, .pv-qr-full, .pv-ia-loader, .pv-enter .pv-theme, .pv-dots i,
+  .pv-am-root, .pv-am-sub, .pv-toast, .pv-qr-full, .pv-qr-full > *, .pv-ia-loader, .pv-enter .pv-theme, .pv-dots i,
   .pv-actions.is-open::before { animation: none !important; }
   .pv-room, .pv-stats, .pv-theme-row > svg, .pv-accordion-toggle svg, .pv-qr-preview svg { transition: none !important; }
 }
