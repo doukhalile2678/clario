@@ -146,11 +146,6 @@ const SOUNDS = {
   '🔥': (c) => {
     note(c, { freq: N.E4, type: 'triangle', dur: 0.09, gain: 0.15, attack: 0.006, cutoff: 1400 })
   },
-  // 💡 cristallin mais doux
-  '💡': (c) => {
-    note(c, { freq: N.A5, dur: 0.28, gain: 0.08, attack: 0.01, cutoff: 3200 })
-    note(c, { freq: N.E6, dur: 0.18, gain: 0.02, start: 0.01, cutoff: 3200 })
-  },
   // 🙋 et 🔁 : doux, proches de 👍
   '🙋': (c) => {
     note(c, { freq: N.C4, dur: 0.18, gain: 0.16, cutoff: 1400 })

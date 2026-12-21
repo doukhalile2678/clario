@@ -242,9 +242,9 @@ const QUESTIONS = [
   'Fibonacci récursif, pourquoi c’est si lent ?', // 9
 ]
 const OFF_TOPIC = 8
-const EMOJIS = ['👍', '🤯', '🔥', '💡']
-// Les 6 réactions possibles (= private.reaction_catalog() et src/reactions.js)
-const CATALOG = ['👍', '🤯', '🔥', '💡', '🙋', '🔁']
+const EMOJIS = ['👍', '🤯', '🔥', '🙋']
+// Les 5 réactions possibles (= private.reaction_catalog() et src/reactions.js ; 💡 retirée)
+const CATALOG = ['👍', '🤯', '🔥', '🙋', '🔁']
 
 // ---------- Programme principal ----------
 async function main() {
@@ -474,9 +474,9 @@ async function main() {
   const B = 4 // remonte et passe première
   const C = 7 // remonte de quelques rangs
   box('PHASE 4 · RÉACTIONS — À VÉRIFIER', [
-    'Les 4 emojis (👍 🤯 🔥 💡) arrivent un par un :',
+    'Les 4 emojis (👍 🤯 🔥 🙋) arrivent un par un :',
     '☐ chaque réaction fait flotter son emoji à droite de l\'écran',
-    '☐ un son différent par emoji (👍, 🤯, 🔥, 💡 ne sonnent pas pareil)',
+    '☐ un son différent par emoji (👍, 🤯, 🔥, 🙋 ne sonnent pas pareil)',
     '☐ les compteurs des puces font « pop » quand ils augmentent',
     `☐ « ${short(QUESTIONS[A])} » monte en tête :`,
     '    reclassement animé, couronne 👑, fanfare quand elle passe 1re',
@@ -502,14 +502,14 @@ async function main() {
   // 4a. A monte en tête avec les 4 emojis
   log(c.bold('4a. Une question monte en tête'))
   const aCount = Math.min(pool.length, 6)
-  const aEmojis = ['👍', '🔥', '💡', '👍', '🔥', '👍']
+  const aEmojis = ['👍', '🔥', '🙋', '👍', '🔥', '👍']
   for (let i = 0; i < aCount; i++) await reactStep(pool[i], A, aEmojis[i])
   const aPoints = aCount // aucun 🤯 : 1 point par réaction
 
   // 4b. Quelques réactions éparses (les autres questions bougent un peu)
   log(c.bold('4b. Réactions éparses'))
   if (pool.length > 1) {
-    await reactStep(pool[pool.length - 1], 0, '💡')
+    await reactStep(pool[pool.length - 1], 0, '🙋')
     await reactStep(pool[Math.max(0, pool.length - 2)], 2, '👍')
   }
 
@@ -652,7 +652,7 @@ async function main() {
     '☐ Compteur de présents qui baisse aux départs, anneau recalculé',
     '',
     'SONS',
-    '☐ Un son différent pour 👍, 🤯, 🔥 et 💡',
+    '☐ Un son différent pour 👍, 🤯, 🔥 et 🙋',
     '☐ Son montant quand une question gagne des rangs',
     '☐ Fanfare quand une question passe première',
     '☐ Son du scan pendant l\'analyse, « ta-da » à la fin',

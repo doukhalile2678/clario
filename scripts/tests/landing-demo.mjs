@@ -36,7 +36,7 @@ export function demoState({ withThemes = true, count = QUESTIONS.length, mine = 
     { question_id: qid(0), emoji: '🤯', total: 9, is_mine: false },
     { question_id: qid(1), emoji: '👍', total: 6, is_mine: false },
     { question_id: qid(5), emoji: '👍', total: 4, is_mine: false },
-    { question_id: qid(2), emoji: '💡', total: 2, is_mine: false },
+    { question_id: qid(2), emoji: '🙋', total: 2, is_mine: false },
     ...(mine?.reactions ? [{ question_id: MINE, emoji: '👍', total: 7, is_mine: false }] : []),
   ].filter((r) => qs.some((q) => q.id === r.question_id))
   st.themes = withThemes ? [

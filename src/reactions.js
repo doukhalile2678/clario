@@ -6,15 +6,20 @@ export const REACTIONS = [
   { id: '👍', mot: 'Moi aussi', points: 1 },
   { id: '🤯', mot: 'Pas compris', points: 2 },
   { id: '🔥', mot: 'À l’examen\u00a0?', points: 1 },
-  { id: '💡', mot: 'Presque', points: 1 },
   { id: '🙋', mot: 'Un exemple\u00a0?', points: 1 },
   { id: '🔁', mot: 'Réexpliquer', points: 1 },
 ]
 export const REACTION_IDS = REACTIONS.map((r) => r.id)
-const BY_ID = new Map(REACTIONS.map((r) => [r.id, r]))
+// Réactions retirées (migration-sans-presque.sql) : plus proposées ni envoyables, mais celles
+// déjà envoyées gardent leur mot et leurs points dans l'historique et le classement.
+const RETIRED = [
+  { id: '💡', mot: 'Presque', points: 1 },
+]
+const BY_ID = new Map([...REACTIONS, ...RETIRED].map((r) => [r.id, r]))
+const ACTIVE = new Set(REACTION_IDS)
 
 export const MAX_CHOICES = 5
-export const BASE_CHOICES = ['👍', '🤯', '🔥', '💡']
+export const BASE_CHOICES = ['👍', '🤯', '🔥', '🙋']
 
 // Les 3 styles de la création de salle (et du panneau rapide de la séance)
 export const STYLES = [
@@ -46,7 +51,7 @@ export function settingsOfStyle(key) {
 /** Colonnes de rooms → réglages ; valeurs absentes ou inconnues → Classique. */
 export function readSettings(row) {
   const choices = Array.isArray(row?.reaction_choices)
-    ? row.reaction_choices.filter((id) => BY_ID.has(id)).slice(0, MAX_CHOICES)
+    ? row.reaction_choices.filter((id) => ACTIVE.has(id)).slice(0, MAX_CHOICES)
     : []
   return {
     choices: choices.length ? choices : [...DEFAULT_SETTINGS.choices],
@@ -81,8 +86,8 @@ export function scoreOf(counts) {
   return score
 }
 
-/** Réactions présentes dans des compteurs, dans l'ordre du tableau (puis les inconnues). */
+/** Réactions présentes dans des compteurs, dans l’ordre du tableau (puis les retirées et les inconnues). */
 export function presentIds(counts) {
   const ids = Object.keys(counts ?? {}).filter((id) => counts[id]?.total > 0)
-  return [...REACTION_IDS.filter((id) => ids.includes(id)), ...ids.filter((id) => !BY_ID.has(id))]
+  return [...REACTION_IDS.filter((id) => ids.includes(id)), ...ids.filter((id) => !ACTIVE.has(id))]
 }
