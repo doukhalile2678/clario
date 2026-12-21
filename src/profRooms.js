@@ -62,6 +62,14 @@ export async function endSession(roomId) {
   return error ? `Impossible de terminer la séance : ${error.message}` : null
 }
 
+/** Prolonge d'1 h la séance ouverte (pas une salle d'essai). Renvoie un message d'erreur, ou null. */
+export async function extendSession(roomId) {
+  const { error } = await supabase.rpc('extend_session', { p_room_id: roomId })
+  if (!error) return null
+  if (/extend_session/.test(error.message)) return 'La prolongation n’est pas encore activée sur le serveur (migration-duree-seance.sql).'
+  return dbMessage(error, 'Impossible de prolonger la séance')
+}
+
 /** Renomme une salle. Renvoie { titre } ou { error }. */
 export async function renameRoom(room, next) {
   const clean = String(next ?? '').replace(/\s+/g, ' ').trim()

@@ -27,6 +27,7 @@ const QUESTIONS_POLL_MS = 3000
 const MODERATION_POLL_MS = 10000
 const MAX_FLOATS_PER_UPDATE = 15
 const UNDO_MS = 6000
+const END_WARNING_MS = 10 * 60 * 1000   // bandeau « La séance se terminera à … »
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Refus du serveur dont le message se suffit (sans « Analyse impossible : »)
 const CLEAR_REFUSALS = new Set(['busy', 'prof_daily', 'global_daily', 'trial_limit', 'trial_daily', 'trial_expired'])
@@ -40,7 +41,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
  * ferme seulement le QR). Quitter propose : mettre en pause, terminer, ou rester.
  */
 export default function ProfRoom({
-  room, session, sessions = [], onEndSession, onPause, onResume, nudge,
+  room, session, sessions = [], onEndSession, onPause, onResume, onExtend, nudge,
   reactionSettings = DEFAULT_SETTINGS, onSaveReactions,
 }) {
   // Réactions sur l'écran projeté : 'animees' (flottants), 'discretes' (compteurs), 'masquees'
@@ -386,6 +387,18 @@ export default function ProfRoom({
     if (problem) setNotice(problem)
   }
 
+  // Fin automatique (migration-duree-seance.sql) : bandeau 10 min avant, prolongeable d'1 h
+  // (pas en essai : l'essai a sa propre fin)
+  const [extending, setExtending] = useState(false)
+  const autoEnd = session.auto_end_at ? new Date(session.auto_end_at).getTime() : null
+  const endingSoon = !room.is_trial && !!onExtend && autoEnd !== null && autoEnd - now <= END_WARNING_MS
+  async function extend() {
+    setExtending(true)
+    const problem = await onExtend()
+    setExtending(false)
+    if (problem) setNotice(problem)
+  }
+
   // Quitter la séance (retour, fil d'Ariane, logo) : en direct, on demande ; en pause, on part
   const requestLeave = (to) => {
     if (paused) navigate(to)
@@ -575,6 +588,14 @@ export default function ProfRoom({
           <div className="pv-paused" role="status">
             <p><b>Séance en pause.</b> Les étudiants voient « Séance en pause » : ni questions, ni signaux, ni réactions. Tout est enregistré.</p>
             <button type="button" className="btn primary" onClick={resume} disabled={pausing}>{pausing ? 'Reprise…' : 'Reprendre la séance'}</button>
+          </div>
+        )}
+        {endingSoon && (
+          <div className="pv-ending" role="status">
+            <p>La séance se terminera à {new Date(autoEnd).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
+            <button type="button" className="btn" onClick={extend} disabled={extending}>
+              {extending ? 'Prolongation…' : 'Prolonger d’1 h'}
+            </button>
           </div>
         )}
         {(questionsError || notice) && (

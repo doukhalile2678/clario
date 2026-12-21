@@ -243,6 +243,13 @@ export function fakeSupabase(state = defaultState(), { user = PROF, log } = {}) 
         state.sessions.unshift(se)
         return se
       }
+      case 'extend_session': {
+        const se = state.sessions.find((x) => x.room_id === a.p_room_id && !x.ended_at)
+        if (!se) return null
+        state.extended = (state.extended ?? 0) + 1
+        se.auto_end_at = new Date(Math.max(new Date(se.auto_end_at ?? Date.now()).getTime(), Date.now()) + 3600e3).toISOString()
+        return se
+      }
       case 'end_session': {
         const se = state.sessions.find((x) => x.room_id === a.p_room_id && !x.ended_at)
         if (se) { se.ended_at = new Date().toISOString(); se.paused_at = null }

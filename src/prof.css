@@ -196,6 +196,13 @@ button.pv-code:hover { background: var(--mint); color: var(--accent); }
   padding: 14px 18px; border-radius: 18px; background: var(--paused-bg); color: var(--paused-tx);
 }
 .pv-paused p { margin: 0; flex: 1 1 320px; line-height: 1.45; }
+/* Fin automatique proche : bandeau discret, bouton « Prolonger d’1 h » */
+.pv-ending {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 16px;
+  padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text2);
+}
+.pv-ending p { margin: 0; font-size: var(--t-sm); }
+
 .pv-notice { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--dangerbg); }
 .pv-notice button { margin-left: auto; min-width: 44px; min-height: 44px; border: 0; background: none; color: inherit; font-size: 20px; }
 

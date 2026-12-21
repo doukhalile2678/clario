@@ -8,7 +8,7 @@ import useReactionSettings from './useReactionSettings.js'
 import { useRoomNudges } from './realtime.js'
 import { useAuth, useProf } from './auth.jsx'
 import usePageTitle from './pageTitle.js'
-import { endSession as endRoomSession, pauseSession, profRoomPath, resumeSession, sessionPath, startSession } from './profRooms.js'
+import { endSession as endRoomSession, extendSession, pauseSession, profRoomPath, resumeSession, sessionPath, startSession } from './profRooms.js'
 import Logo from './Logo.jsx'
 import { cover, uncover, uncoverWhenPainted } from './coverScreen.js'
 
@@ -214,6 +214,16 @@ function SessionView({ room }) {
     return problem
   }
 
+  // Prolonger d'1 h la fin automatique (pas en essai)
+  async function extend() {
+    const problem = await extendSession(room.id)
+    if (!problem) {
+      nudge('sessions')
+      await reload()
+    }
+    return problem
+  }
+
   if (!loaded) {
     return error ? <RoomMessage text={error} error /> : <RoomMessage text="Chargement de la séance…" />
   }
@@ -229,6 +239,7 @@ function SessionView({ room }) {
       onEndSession={endSession}
       onPause={pause}
       onResume={resume}
+      onExtend={extend}
       nudge={nudge}
       reactionSettings={reactions.settings}
       onSaveReactions={reactions.save}
